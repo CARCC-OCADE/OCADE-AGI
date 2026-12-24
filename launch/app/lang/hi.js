@@ -1089,5 +1089,17 @@ export default {
   "Waiting for your answer": "आपके जवाब का इंतज़ार है",
   "Stopping": "रोका जा रहा है",
   "Check before OCADE starts": "OCADE के शुरू करने से पहले जाँचें",
-  "Nothing has changed yet. Untick what you do not want.": "अभी कुछ नहीं बदला है। जो नहीं चाहिए, उससे निशान हटाएँ।"
+  "Nothing has changed yet. Untick what you do not want.": "अभी कुछ नहीं बदला है। जो नहीं चाहिए, उससे निशान हटाएँ।",
+  "Task options": "काम के विकल्प",
+  "How freely OCADE acts": "OCADE कितनी आज़ादी से काम करे",
+  "Auto: Asks only before irreversible steps": "स्वचालित: सिर्फ़ वापस न होने वाले कदमों से पहले पूछता है",
+  "Ask first: Confirms every step that changes something": "पहले पूछें: हर बदलाव से पहले पुष्टि करता है",
+  "Full access: Acts without asking inside the allowed apps": "पूरी पहुँच: अनुमति वाले ऐप में बिना पूछे काम करता है",
+  "Turn Swarm on": "स्वार्म चालू करें",
+  "Turn Swarm off": "स्वार्म बंद करें",
+  "Up to ten agents on one goal. Uses 4 tasks.": "एक लक्ष्य पर दस एजेंट तक। 4 काम गिने जाते हैं।",
+  "Rewrites your words clearly": "आपके शब्दों को साफ़ लिखता है",
+  "Talk with OCADE hands-free": "बिना हाथ लगाए OCADE से बात करें",
+  "Stop task": "काम रोकें",
+  "Task options in OCADE Control": "OCADE Control में काम के विकल्प"
 }

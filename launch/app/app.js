@@ -146,7 +146,8 @@ function ask({ title, text = '', ok = 'Continue', input, value = '', danger = fa
 }
 
 /** A menu anchored to a button; arrow keys move, Escape closes and returns focus. */
-function openMenu(anchor, items) {
+/** `at`: where a right-click or long press happened; else the menu opens from its button. */
+function openMenu(anchor, items, at) {
   const menu = $('#menu')
   menu.replaceChildren(
     ...items.filter(Boolean).map(item =>
@@ -157,7 +158,7 @@ function openMenu(anchor, items) {
           item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
   )
   menu.hidden = false
-  const box = anchor.getBoundingClientRect()
+  const box = at || anchor.getBoundingClientRect()
   const { width, height } = menu.getBoundingClientRect()
   menu.style.left = Math.max(8, Math.min(box.left, innerWidth - width - 8)) + 'px'
   menu.style.top = (box.bottom + height + 8 > innerHeight ? Math.max(8, box.top - height - 4) : box.bottom + 4) + 'px'
@@ -520,7 +521,7 @@ async function shareConversation(c) {
 const SUGGEST = {
   online: ['Explain a concept simply', 'Draft a polite follow-up email', 'Summarise a long text I paste', 'Plan a week of meals on a budget'],
   offline: ['Describe an image I attach', 'Rewrite this paragraph more clearly', 'Brainstorm names for a project', 'Explain an error message'],
-  control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode', 'Take a screenshot of my screen']
+  control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode']
 }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
@@ -530,7 +531,7 @@ function openConversation(conv) {
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
   $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
-  $('#device').hidden = $('#perm').hidden = mode !== 'control'
+  $('#device').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
   $('#prompt').placeholder = mode === 'control' ? 'Describe a task for your device' : mode === 'offline' ? 'Message OCADE offline' : 'Message OCADE'
@@ -540,7 +541,7 @@ function openConversation(conv) {
   actions.replaceChildren()
   if (conv) {
     actions.append(iconButton('more', 'Chat options', e => openMenu(e.currentTarget, conversationMenu(conv)), { ariaHasPopup: 'menu' }))
-    if (conv.mode !== 'offline') actions.prepend(conv.mode === 'online' && flagOn('share')
+    if (conv.mode === 'online') actions.prepend(flagOn('share')
       ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
   }
   if (mode === 'control') renderDeviceSelect()
@@ -558,12 +559,13 @@ function renderEmpty() {
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     ...(mode === 'control' ? deviceHint() : []),
-    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
+    mode === 'control' && !(state.devicesRead && state.devices.length) ? '' : el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
 }
 const notTranslated = node => { node.dataset.noTranslate = ''; return node }
 /** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
 function deviceHint() {
-  if (state.devicesRead === undefined) return [el('p', { className: 'muted', role: 'status', textContent: 'Finding your devices…' })]
+  if (state.devicesRead === undefined) return [el('p', { className: 'sr', role: 'status', textContent: 'Finding your devices…' }),
+    el('div', { className: 'suggest', ariaHidden: 'true' }, ...SUGGEST.control.map(() => el('div', { className: 'skeleton' })))]
   if (state.devicesRead === false) return [el('p', { className: 'muted', role: 'status', textContent: 'Your devices did not load. Check your connection. OCADE tries again by itself.' })]
   if (!state.devices.length) return [el('p', { className: 'muted', textContent: 'Connect your computer or phone once. Then type a task here and watch OCADE do it.' }),
     el('button', { type: 'button', className: 'btn primary', textContent: 'Connect a device', onclick: () => ctx.pair() })]
@@ -603,6 +605,7 @@ function redrawTask(old, fresh) {
     before.forEach((b, i) => { b.disabled = after[i].disabled })
     return
   }
+  if (old.contains($('#menu').anchor)) closeMenu() // its list was for the task as it was
   const focused = old.contains(document.activeElement)
   const name = document.activeElement?.dataset.ui
   fresh.style.animation = 'none'
@@ -634,6 +637,11 @@ function messageNode(conv, m, index) {
     node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show more', onclick: () => { m.expanded = true; rerender(conv, m) } }))
   } else if ((m.text || '').length > LONG) node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show less', onclick: () => { m.expanded = false; rerender(conv, m) } }))
   if (!busy) node.append(messageActions(conv, m, index))
+  if (m.taskId) node.oncontextmenu = e => {
+    if (e.target.closest('a, details[open]') || String(getSelection())) return // the browser's own menu for links and selected text
+    e.preventDefault()
+    node.querySelector('.actions').openAt(e.clientX, e.clientY)
+  }
   return node
 }
 function fileChip(f) {
@@ -658,10 +666,10 @@ function messageActions(conv, m, index) {
   const bar = el('div', { className: 'actions' })
   const add = (name, label, run, extra) => bar.append(iconButton(name, label, run, extra))
   if (m.role === 'user') {
-    add('copy', 'Copy', e => copy(m.text, e.currentTarget))
+    if (conv.mode !== 'control') add('copy', 'Copy', e => copy(m.text, e.currentTarget))
     if (conv.mode !== 'control') add('edit', 'Edit', () => editMessage(conv, m))
   } else if (m.taskId) {
-    add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
+    if (!isLive(m)) add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
     if ('speechSynthesis' in window && m.text) add('speaker', 'Read aloud', e => readAloud(m.text, e.currentTarget))
@@ -670,7 +678,9 @@ function messageActions(conv, m, index) {
     if (last) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
   }
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
-  add('more', 'More actions', e => openMenu(e.currentTarget, [
+  const items = () => [
+    ...(m.taskId ? [...taskItems(conv, m), '-'] : []),
+    conv.mode === 'control' && m.role === 'user' && { text: 'Copy', icon: 'copy', run: () => copy(m.text) },
     m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
     m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
@@ -683,8 +693,28 @@ function messageActions(conv, m, index) {
     m.files?.length && { text: 'Download attachments', icon: 'download', run: () => m.files.forEach(f => files.get(f.id).then(r => r && download(r.name, r.blob))) },
     '-',
     { text: 'Delete message', icon: 'trash', danger: true, run: () => deleteMessage(conv, m) }
-  ]), { ariaHasPopup: 'menu' })
+  ]
+  add('more', 'More actions', e => openMenu(e.currentTarget, items()), { ariaHasPopup: 'menu' })
+  bar.openAt = (x, y) => openMenu(bar.lastChild, items(), { left: x, right: x, top: y, bottom: y })
   return bar
+}
+const isLive = m => ['queued', 'running'].includes(state.tasks.get(m.taskId)?.status)
+/** What can be done with a task: the same list in its menu, on right-click or long press, and in the command palette. */
+function taskItems(conv, m) {
+  const t = state.tasks.get(m.taskId)
+  if (isLive(m)) return [{ text: 'Change instructions', icon: 'edit', run: () => steerTask(t) }, { text: 'Stop task', icon: 'stop', danger: true, run: () => cancelTask(t) }]
+  const { undo } = taskReceipt(conv, m)
+  return [
+    ['failed', 'cancelled'].includes(t?.status) && { text: 'Try again', icon: 'refresh', disabled: !navigator.onLine, run: () => retryTask(conv, m) },
+    undo && !m.undone && { text: 'Undo this task', icon: 'history', run: () => undo.click() },
+    t?.goal && { text: 'Save as recipe', icon: 'spark', run: () => saveRecipe(t.goal) }].filter(Boolean)
+}
+const taskReceipt = (conv, m) => speedCard(ctx, state.tasks.get(m.taskId), text => { m.undone = text; state.store.save(); rerender(conv, m) })
+/** The palette's own lines for the Control screen: the options of the next task, then the newest task's actions. */
+function controlCommands() {
+  if (state.route?.view !== 'control') return []
+  const m = state.conv?.messages.findLast(x => x.taskId)
+  return [...taskOptions(), ...(m ? taskItems(state.conv, m) : [])].map(i => [i.text, i.run, i.icon])
 }
 /** Branches a chat into OCADE Control: the task carries what was agreed in the chat, so the agent picks up
  * from there. The person reads and can edit it before sending. */
@@ -1119,9 +1149,9 @@ function taskCard(conv, m) {
     if (stopping || asks) progressLine.firstChild.dataset.ui = '' // OCADE's own words, not a step or a name
     box.append(progressLine, ...swarmLanes(t),
       el('div', { className: 'task-controls' },
-        asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, t), 'btn small primary') : '',
+        asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, t), 'btn small primary') : '', // the rest is in the menu
         uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
-        t ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
+        t && !asks ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
     return box
   }
   // The newest task shows its receipt and buttons; older ones keep them one press away, so a long history stays readable.
@@ -1130,11 +1160,10 @@ function taskCard(conv, m) {
   const result = m.undone || t?.result || m.text // after Undo: what was put back
   box.append(el('p', { className: 'task-state ' + tone }, icon(glyph, 16), ui('strong', label)))
   if (result && result !== STATUS[status][0]) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
-  const { receipt, undo, note } = speedCard(ctx, t, text => { m.undone = text; state.store.save(); rerender(conv, m) })
+  const { receipt, undo, note } = taskReceipt(conv, m)
   const actions = [
     newest && ['failed', 'cancelled'].includes(status) ? uiButton('Try again', () => retryTask(conv, m), 'btn small primary', { disabled: !navigator.onLine }) : '',
-    undo,
-    status === 'done' && t?.goal ? uiButton('Save as recipe', () => saveRecipe(t.goal), 'btn small') : ''].filter(Boolean)
+    undo].filter(Boolean)
   const row = actions.length ? [el('div', { className: 'task-controls' }, ...actions)] : []
   const facts = [receipt, ...row, note]
   const steps = t?.log?.length ? el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action }))) : ''
@@ -1253,7 +1282,7 @@ function renderDeviceSelect() {
   const blocked = new Set(state.store.settings().blocked)
   const usable = state.devices.filter(d => !blocked.has(d.id))
   const none = state.devicesRead && !state.devices.length
-  select.hidden = $('#perm').hidden = none
+  select.hidden = none
   // Without an earlier choice, a device that is on comes first.
   const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice') || usable.find(ctx.deviceOnline)?.id
   // Redrawn only when something changed: an open list must not close every few seconds.
@@ -1344,8 +1373,9 @@ showModel()
 // How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
 const PERMISSIONS = { ask: ['Ask first', 'Confirms every step that changes something'], auto: ['Auto', 'Asks only before irreversible steps'], full: ['Full access', 'Acts without asking inside the allowed apps'] }
 const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().permission || 'auto'][0])
-$('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
-  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
+const permissionItems = () => Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
+  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); updateComposer(); $('#prompt').focus() } }))
+$('#perm').onclick = e => openMenu(e.currentTarget, permissionItems())
 showPermission()
 const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => {})
 
@@ -1391,13 +1421,21 @@ function updateComposer() {
   $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
-  $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
+  // In Control the box holds the device, one menu, the microphone and Send. What was changed from the usual, or is
+  // at work, shows beside them.
+  const control = mode === 'control'
+  const usable = control && state.devices.length > 0
+  $('#task-more').hidden = !control
+  $('#perm').hidden = !usable || (prefs().permission || 'auto') === 'auto'
+  $('#enhance').hidden = !canEnhance() || (control && !$('#enhance').classList.contains('working'))
   $('#attach').hidden ||= !flagOn('attachments')
   $('#mic').hidden = !canListen || mode === 'offline'
   $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
+  $('#task-more').dataset.talk = $('#talk').hidden ? '' : 'on'
+  $('#talk').hidden ||= control && !state.talk
   $('#mic').hidden ||= !flagOn('voice')
   $('#model').hidden = mode !== 'online'
-  $('#team').hidden = mode !== 'control' || !flagOn('swarm') || Boolean(state.devicesRead && !state.devices.length)
+  $('#team').hidden = !usable || !flagOn('swarm') || $('#team').getAttribute('aria-pressed') !== 'true'
   const web = $('#web')
   web.hidden = mode !== 'online' || !flagOn('web_search')
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
@@ -1420,7 +1458,20 @@ $('#temporary').onclick = () => {
   renderEmpty()
   $('#prompt').focus()
 }
-$('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
+$('#team').onclick = e => {
+  e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
+  updateComposer()
+}
+const canEnhance = () => flagOn('enhance') && state.mode !== 'offline' && Boolean(state.session)
+/** Everything about the next task that is not the device, the words or Send. Also in the command palette. */
+const taskOptions = () => [
+  state.devices.length && { text: 'How freely OCADE acts', sub: PERMISSIONS[prefs().permission || 'auto'].join(': '), icon: 'shield', run: () => openMenu($('#task-more'), permissionItems()) },
+  state.devices.length && flagOn('swarm') && { text: $('#team').getAttribute('aria-pressed') === 'true' ? 'Turn Swarm off' : 'Turn Swarm on', sub: 'Up to ten agents on one goal. Uses 4 tasks.', icon: 'devices', run: () => { $('#team').click(); $('#prompt').focus() } },
+  canEnhance() && { text: 'Enhance prompt (Ctrl+E)', sub: 'Rewrites your words clearly', icon: 'wand', run: () => $('#enhance').click() },
+  $('#task-more').dataset.talk && !state.talk && { text: 'Voice conversation', sub: 'Talk with OCADE hands-free', icon: 'speaker', run: () => $('#talk').click() }
+].filter(Boolean)
+$('#task-more').onclick = e => openMenu(e.currentTarget, taskOptions())
+$('#talk').addEventListener('click', () => updateComposer())
 let draftTimer
 let draftFor // the chat the unsaved text belongs to, which may no longer be the one on screen
 $('#prompt').oninput = () => {
@@ -1663,6 +1714,7 @@ function openPalette() {
   $('#palette').showModal()
 }
 const COMMANDS = () => [
+  ...controlCommands(),
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
@@ -1721,7 +1773,8 @@ addEventListener('keydown', e => {
   else if (mod && e.shiftKey && k === 'o') run(() => newChat())
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
   else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => $('#file').click())
-  else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && !$('#enhance').hidden) run(() => $('#enhance').click())
+  else if (mod && !e.shiftKey && k === '.' && !$('#task-more').hidden && !$('#chat-view').hidden) run(() => $('#task-more').click())
+  else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && canEnhance()) run(() => $('#enhance').click())
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)
     last ? copy(last.text) : say('No reply to copy yet.')
@@ -1846,6 +1899,7 @@ $('#enhance').onclick = async () => {
   const button = $('#enhance')
   button.disabled = true
   button.classList.add('working')
+  updateComposer()
   try {
     const { text } = await api('enhance', { text: before, mode: state.mode })
     box.value = text
@@ -1857,6 +1911,7 @@ $('#enhance').onclick = async () => {
   } finally {
     button.disabled = false
     button.classList.remove('working')
+    updateComposer()
     box.focus()
   }
 }

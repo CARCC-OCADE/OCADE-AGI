@@ -1569,8 +1569,14 @@ body:has(#form-panel:not([hidden])) .task-controls .btn.primary { background: va
 @media (min-width: 561px) { body[data-view=control] .form-panel:not(.popped) { bottom: 150px; max-height: min(660px, calc(100dvh - 220px)); } }
 body[data-view=control] .toast { bottom: 150px; }
 @media (max-width: 560px) { body[data-view=control] .toast { bottom: 180px; } }
-@media (max-width: 520px) {
-  /* Phones: where the task runs has its own line; how it is written and sent sits under it. */
-  .composer-bar .device-select { flex: 1 1 calc(100% - 52px); max-width: none; }
-  .team-pick { padding-inline: 8px; }
-}
+body[data-view=control] .suggest { grid-template-columns: 1fr; max-width: 400px; }
+body[data-view=control] .suggest .skeleton { height: 40px; border-radius: 14px; }
+.composer-bar .device-select { font-weight: 500; }
+/* One line on the left: the icons under a task start where its text starts. */
+body[data-view=control] .msg.assistant .actions { margin-inline-start: -8px; }
+@media (pointer: coarse) { body[data-view=control] .msg.assistant .actions { margin-inline-start: -12px; } }
+@media (max-width: 560px) { .composer-bar .device-select { max-width: none; } }
+/* A running task has no copy button: its time takes that place. The three dots hold most actions here, so they are easy to see. */
+body[data-view=control] .msg.assistant .actions > time:first-child { margin-inline-start: 8px; }
+@media (pointer: coarse) { body[data-view=control] .msg.assistant .actions > time:first-child { margin-inline-start: 12px; } }
+body[data-view=control] :is(.actions, .top-actions) [aria-haspopup=menu] .icon { stroke-width: 3; }

@@ -145,7 +145,8 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
 test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.getByRole('button', { name: 'Task options' }).click()
+  await page.getByRole('menuitem', { name: 'Turn Swarm on' }).click()
   await page.fill('#prompt', 'Research and write a report')
   await page.keyboard.press('Enter')
   const lanes = page.locator('#messages .task .swarm li')
@@ -158,7 +159,8 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
 test('a Swarm task shows plain agent lanes, no stage box and no Take over', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.getByRole('button', { name: 'Task options' }).click()
+  await page.getByRole('menuitem', { name: 'Turn Swarm on' }).click()
   await page.fill('#prompt', 'Edit the launch video')
   await page.keyboard.press('Enter')
   await expect(page.locator('#messages .task .swarm li')).toHaveCount(4)
@@ -247,7 +249,8 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
 test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.getByRole('button', { name: 'Task options' }).click()
+  await page.getByRole('menuitem', { name: 'Turn Swarm on' }).click()
   await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
   await page.keyboard.press('Enter')
   // On the chat that shows the task in full, the bar is only a pill, so it covers nothing.
@@ -271,7 +274,9 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await expect(page).toHaveURL(/#\/control\//)
   backend.tasks[0].status = 'done'
   await expect(bar).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Save as recipe' })).toBeVisible()
+  await expect(page.locator('#messages .task-state')).toHaveText('Done')
+  await page.locator('#messages .msg').last().getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Save as recipe' })).toBeVisible()
 })
 
 test('voice conversation listens, answers aloud and listens again, hands-free', async ({ page }) => {
@@ -852,7 +857,8 @@ test('the interface language changes the whole app, right to left for Arabic, an
 test('@ picks the apps a Control task may use, and the permission mode travels with it', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
-  await page.locator('#perm').click()
+  await page.getByRole('button', { name: 'Task options' }).click()
+  await page.getByRole('menuitem', { name: 'How freely OCADE acts' }).click()
   await page.getByRole('menuitem', { name: /Ask first/ }).click()
   await expect(page.locator('#perm')).toContainText('Ask first')
   await page.locator('#prompt').pressSequentially('Total the budget @exc')

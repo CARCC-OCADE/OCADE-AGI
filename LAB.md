@@ -32,11 +32,15 @@ New features and bigger design improvements, on branch `ocade-lab`. Nothing here
 
 ## Ready to try
 
-Nothing yet.
+- **OCADE Control, calmer** (`#/control`). The task box holds four things: one menu (+, or Ctrl+.), the device, the microphone
+  and Send. A task shows one main action: Stop while it runs, Answer when it waits, Try again when it failed, Undo when it
+  is done. The rest is in the task's menu, on right-click or long press, and in Ctrl+K. Send and Stop answer at once, also
+  on a slow network. Pictures: `launch/lab-shots/designer-r1/`.
 
 ## Rounds
 
 | Round | What changed | Proof | Open |
 |---|---|---|---|
+| Designer 1: OCADE Control | Every state has one main action; loading no longer says "no device"; messages at the bottom were white on white in light mode and can be read; a failed task no longer claims time saved; Undo says what was put back; running tasks update in place, so a button never moves under the finger; Hindi inside tasks | `control.spec.js`, 9 new tests at 4 sizes; before and after pictures | Pause exists only on the device itself: the server has no pause for a task sent from the web |
 
 ## Ideas not built
