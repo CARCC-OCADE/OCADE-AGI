@@ -5,7 +5,7 @@
 // Everything that reaches the page passes the sanitiser: no scripts, no event handlers, no remote content.
 import { writeDocx, readDocx } from './office-ooxml.js'
 import { store } from './office-home.js'
-import { keycap } from './detect.js'
+import { keycap, SAFARI } from './detect.js'
 import { Calc, display } from './office-book.js'
 import { moreDoc } from './office-doc-more.js'
 
@@ -363,7 +363,26 @@ export function docEditor(root, ctx, file, persist) {
   }
   const lineSpacing = v => { for (const b of blocksInSelection()) b.style.lineHeight = v; save() }
   const caretCell = () => { focusBack(); const s = getSelection(); return s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement)?.closest('td,th') }
-  const insertHtml = html => { focusBack(); document.execCommand('insertHTML', false, live(html)); hydrate(page); save() }
+  const insertHtml = html => {
+    focusBack()
+    const s = getSelection()
+    // Safari's insertHTML keeps how a field, citation or footnote looks and drops what it is (its class and data), so
+    // there these small pieces go straight into the page.
+    if (SAFARI && /^<(span|sup|a) /.test(html) && s.rangeCount) {
+      const box = document.createElement('template')
+      box.innerHTML = live(html)
+      const last = box.content.lastChild
+      const r = s.getRangeAt(0)
+      r.deleteContents()
+      r.insertNode(box.content)
+      r.setStartAfter(last)
+      r.collapse(true)
+      s.removeAllRanges()
+      s.addRange(r)
+    } else document.execCommand('insertHTML', false, live(html))
+    hydrate(page)
+    save()
+  }
   const fileToDataUrl = f => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f) })
   const picker = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, ariaLabel: 'Insert picture', onchange: async () => { const f = picker.files[0]; picker.value = ''; if (f) insertHtml(`<img src="${await fileToDataUrl(f)}" alt="${f.name.replace(/"/g, '')}" style="width:60%">`) } })
   const table = async () => {
@@ -465,7 +484,7 @@ export function docEditor(root, ctx, file, persist) {
       e.preventDefault()
       if (s.isCollapsed) s.modify('extend', /Backward/.test(t) ? 'backward' : 'forward', /Word/.test(t) ? 'word' : 'character')
       const r = s.getRangeAt(0)
-      if (r.collapsed) return
+      if (r.collapsed || (!r.toString() && !r.cloneContents().querySelector('img, table, br, hr'))) return // nothing there to delete
       const inside = (r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement).closest('ins[data-change]')
       if (inside && inside.dataset.author === author) { r.deleteContents(); if (!inside.textContent) inside.remove() } else if ((r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement).closest('del[data-change]')) { /* already deleted */ } else {
         const del = mark('del', r.extractContents())
@@ -719,7 +738,7 @@ export function docEditor(root, ctx, file, persist) {
     d.onclose = () => d.remove()
     document.body.append(d); d.showModal()
   }
-  const insertCitation = src => { focusBack(); document.execCommand('insertHTML', false, live(`<span class="cite" data-source="${src.id}" contenteditable="false">${escT(styleOf().cite(src))}</span>`)); save() }
+  const insertCitation = src => insertHtml(`<span class="cite" data-source="${src.id}" contenteditable="false">${escT(styleOf().cite(src))}</span>`)
   function bibliography() {
     const used = new Set([...page.querySelectorAll('.cite[data-source]')].map(c => c.dataset.source))
     const list = data.sources.filter(src => used.has(src.id) || !used.size).sort((a, b) => surname(a).localeCompare(surname(b)))
@@ -804,7 +823,7 @@ export function docEditor(root, ctx, file, persist) {
         btn('Page break', pageBreak, { title: 'Page break (Ctrl+Enter)' })),
       group('Header & footer', btn('Edit header', () => header.focus()), btn('Edit footer', () => footer.focus()),
         btn('Page numbers', () => { setHtml(footer, `<p style="text-align:center">Page ${FIELD('page')} of ${FIELD('pages')}</p>`); save(); paginate() }, { title: 'Page X of Y in the footer' }),
-        btn('Insert field', () => openMenu(ribbon, [['page', 'Page number'], ['pages', 'Number of pages'], ['date', 'Date'], ['title', 'Document title']].map(([f, t]) => ({ text: t, run: () => { focusBack(); document.execCommand('insertHTML', false, live(FIELD(f))); save(); paginate() } })))),
+        btn('Insert field', () => openMenu(ribbon, [['page', 'Page number'], ['pages', 'Number of pages'], ['date', 'Date'], ['title', 'Document title']].map(([f, t]) => ({ text: t, run: () => { insertHtml(FIELD(f)); paginate() } })))),
         btn('Remove header and footer', () => { header.innerHTML = ''; footer.innerHTML = ''; save(); paginate() })),
       group('Background', btn(data.watermark ? 'Remove watermark' : 'Watermark…', async () => {
         if (data.watermark) data.watermark = ''
@@ -824,7 +843,7 @@ export function docEditor(root, ctx, file, persist) {
     ],
     Mailings: () => [
       group('Start mail merge', btn(merge.book ? `Recipients: ${merge.name}` : 'Select recipients', chooseRecipients, { title: 'Use a Sheets workbook as the recipient list' })),
-      group('Write & insert fields', btn('Insert merge field', () => { if (!merge.fields.length) return say('Select recipients first.'); openMenu(ribbon, merge.fields.map(f => ({ text: f, run: () => { focusBack(); document.execCommand('insertHTML', false, live(`<span class="merge" data-field="${f.replace(/"/g, '')}" contenteditable="false">«${f.replace(/[<>&]/g, '')}»</span>`)); save() } }))) })),
+      group('Write & insert fields', btn('Insert merge field', () => { if (!merge.fields.length) return say('Select recipients first.'); openMenu(ribbon, merge.fields.map(f => ({ text: f, run: () => insertHtml(`<span class="merge" data-field="${f.replace(/"/g, '')}" contenteditable="false">«${f.replace(/[<>&]/g, '')}»</span>`) }))) })),
       group('Preview results', btn(merge.preview ? 'Stop preview' : 'Preview results', () => { merge.preview = !merge.preview; showMerge(); drawRibbon() }), btn('◀', () => { merge.at = Math.max(0, merge.at - 1); showMerge() }, { title: 'Previous record' }), btn('▶', () => { merge.at = Math.min(merge.rows.length - 1, merge.at + 1); showMerge() }, { title: 'Next record' })),
       group('Finish', btn('Finish & merge', finishMerge, { title: 'Make one document with a page per recipient' }))
     ],

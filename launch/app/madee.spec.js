@@ -379,7 +379,7 @@ test('MADEE images in agent chat, rename symbol across files (F2), logpoints (Sh
   await term(page, 'echo "const total = 1; console.log(total, subtotal)" > a.js && echo "total += 2" > b.js && open a.js')
   await page.locator('.mgroup').first().locator('.cm-content').click()
   await page.keyboard.press('ControlOrMeta+Home')
-  await page.keyboard.press('ControlOrMeta+ArrowRight')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Alt+ArrowRight' : 'Control+ArrowRight') // one word on
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('F2')
   await page.locator('#ask-dialog input').fill('sum')

@@ -135,7 +135,7 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('.cue')).toBeHidden()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab') // Safari reaches links with Option+Tab
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('#origin')).toBeInViewport()

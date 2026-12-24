@@ -80,6 +80,8 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       }
       expect(await ask('Cafes near me')).not.toContain('18.5') // the browser said no
       await context.grantPermissions(['geolocation'])
+      await page.reload() // Safari keeps the browser's no until then
+      await expect(page.locator('#app')).toBeVisible()
       await page.locator('#new-chat').evaluate(b => b.click())
       expect(await ask('Cafes near me')).toContain('18.52')
       await page.locator('#new-chat').evaluate(b => b.click())

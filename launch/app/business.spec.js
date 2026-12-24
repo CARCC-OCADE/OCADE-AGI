@@ -365,7 +365,7 @@ test('Docs: formatting, tables, tracked changes with accept, comments, and a .do
   await page.keyboard.press('End')
   await page.keyboard.type(' 2027')
   await expect(body.locator('ins[data-change]')).toHaveText(' 2027')
-  await page.keyboard.press('Home')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
   await page.keyboard.press('Shift+ArrowRight')
   await page.keyboard.press('Backspace')
   await expect(body.locator('del[data-change]')).toHaveText('Q')
@@ -767,6 +767,7 @@ test('Docs: a long paragraph splits between lines, a tall table between rows wit
     b.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await expect.poll(() => page.locator('.doc-body p .pg-gap').count()).toBeGreaterThan(0)
+  await page.evaluate(async () => { await document.querySelector('.doc-body img').decode(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r)))) }) // laid out again with the picture
   const r = await page.evaluate(() => {
     const sheets = [...document.querySelectorAll('.doc-sheet')].map(s => s.getBoundingClientRect())
     const inside = rect => sheets.some(s => rect.top >= s.top - 1 && rect.bottom <= s.bottom + 1)

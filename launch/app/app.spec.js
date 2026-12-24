@@ -279,6 +279,7 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   await page.addInitScript(() => {
     let turn = 0
     window.__spoken = []
+    window.__voice = window.speechSynthesis // held, or WebKit makes a new one without the stand-ins
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       start() {
         const heard = turn++ === 0 ? 'Show me some formatting please' : ''
@@ -952,6 +953,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   await page.addInitScript(() => {
     let turn = 0
     window.__cancelled = 0
+    window.__voice = window.speechSynthesis // held, or WebKit makes a new one without the stand-ins
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       start() {
         const heard = ['Show me some formatting please', 'Wait, what about tables', ''][turn++] ?? ''
@@ -974,7 +976,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
 })
 
 test('accessibility: every answer can be read aloud at a chosen speed', async ({ page }) => {
-  await page.addInitScript(() => { window.__said = []; window.speechSynthesis.speak = u => window.__said.push([u.text, u.rate]) })
+  await page.addInitScript(() => { window.__said = []; window.__voice = window.speechSynthesis; window.speechSynthesis.speak = u => window.__said.push([u.text, u.rate]) })
   await mockBackend(page)
   await open(page, '#/settings/accessibility')
   await page.getByLabel('Read every answer aloud').check()

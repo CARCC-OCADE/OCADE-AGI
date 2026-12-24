@@ -22,5 +22,8 @@ export function detectDevice(env = globalThis) {
 
 export const MOBILE_PLATFORMS = new Set(['android', 'ios'])
 
+/** Safari's engine, on a Mac, iPhone or iPad. Only for its own ways that no feature check can see. */
+export const SAFARI = /^(?!.*(chrom|android)).*safari/i.test(globalThis.navigator?.userAgent || '')
+
 /** The pressed key as printed on the keycap: a Mac's Option key turns letters and digits into symbols (Option+1 is ¡). */
 export const keycap = e => (e.altKey && /^(Key.|Digit\d)$/.test(e.code) && /^(Dead|[^\x00-\x7f])$/.test(e.key) ? e.code.at(-1).toLowerCase() : e.key)

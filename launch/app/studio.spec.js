@@ -35,8 +35,8 @@ async function point(page, x, y) {
   const box = await page.locator('.studio-overlay').boundingBox()
   const [w, h] = await studio(page, S => [S.doc.width, S.doc.height])
   const spot = [box.x + (x / w) * box.width, box.y + (y / h) * box.height]
-  if (page.context().browser().browserType().name() !== 'firefox') return spot
-  // Firefox's test mouse knows whole pixels only, and one rounded off the edge would miss the picture.
+  if (page.context().browser().browserType().name() === 'chromium') return spot
+  // The test mouse of Firefox and WebKit knows whole pixels only, and one rounded off the edge would miss the picture.
   const [low, high] = [[box.x, box.y].map(Math.ceil), [box.x + box.width, box.y + box.height].map(v => Math.ceil(v) - 1)]
   return spot.map((v, i) => { const inside = [x, y][i] >= 0 && [x, y][i] <= [w, h][i]; return inside ? Math.min(high[i], Math.max(low[i], Math.round(v))) : Math.round(v) })
 }
@@ -112,7 +112,7 @@ test('painting tools: brush, pencil, eraser, bucket and gradient change the pixe
   expect(close(await pixel(page, 100, 50), [255, 0, 0])).toBe(true)
 })
 
-// Within one picture pixel: the test mouse of Firefox moves by whole screen pixels.
+// Within one picture pixel: the test mouse of Firefox and WebKit moves by whole screen pixels.
 const about = n => ({ asymmetricMatch: v => Math.abs(v - n) <= 1.5, toString: () => 'about ' + n })
 test('selections limit painting; marquee, ellipse, wand, lasso, inverse, feather and the move tool work', async ({ page }) => {
   await openStudio(page)

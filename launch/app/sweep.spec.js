@@ -9,8 +9,9 @@ test('no console errors on any page', async ({ page }) => {
   for (const h of ['#/online', '#/control', '#/offline', '#/library', '#/recipes', '#/files', '#/projects', '#/devices', '#/apps', '#/settings', '#/settings/appearance', '#/settings/language', '#/settings/keys', '#/code', '#/studio', '#/business', '#/study', '#/create', '#/admin']) {
     await page.goto('/app' + h); await page.waitForTimeout(1200)
   }
-  for (const p of ['/', '/privacy', '/terms', '/docs/']) { await page.goto(p); await page.waitForTimeout(800) }
+  const docs = (await page.request.get('/docs/')).ok() ? ['/docs/'] : [] // built apart from the site, so absent on a test computer
+  for (const p of ['/', '/privacy', '/terms', ...docs]) { await page.goto(p); await page.waitForTimeout(800) }
   console.log(errors.join('\n'))
-  // Test-only noise: the stub has no realtime socket, no docs build, and /admin answers 404 to non-staff by design.
-  expect(errors.filter(e => !/realtime\/v1\/websocket|\/docs\/ Failed|#\/admin Failed to load resource/.test(e))).toEqual([])
+  // Test-only noise: the stub has no realtime socket, and /admin answers 404 to non-staff by design.
+  expect(errors.filter(e => !/realtime\/v1\/websocket|#\/admin Failed to load resource/.test(e))).toEqual([])
 })

@@ -164,22 +164,37 @@ const tx = async (mode, fn) => {
     req.onerror = () => reject(req.error)
   })
 }
+/** Safari's private windows refuse to store a file as it is, but take its bytes. */
+async function keep(record) {
+  try {
+    await tx('readwrite', s => s.put(record))
+  } catch {
+    const { blob, ...rest } = record
+    const bytes = await blob.arrayBuffer()
+    await tx('readwrite', s => s.put({ ...rest, bytes }))
+  }
+}
+const whole = r => {
+  if (!r?.bytes) return r
+  const { bytes, ...rest } = r
+  return { ...rest, blob: new File([bytes], r.name, { type: r.type }) }
+}
 export const files = {
   async add(account, file, source = 'upload') {
     const record = { id: uid(), account, name: file.name || 'file', type: file.type || 'application/octet-stream', size: file.size,
       added: Date.now(), source, favorite: false, folder: '', blob: file }
-    await tx('readwrite', s => s.put(record))
+    await keep(record)
     return record
   },
   /** A file that came along with a synced chat, under the id its message names. */
   async receive(account, { id, name, type, size }, blob) {
-    if (!(await files.get(id))) await tx('readwrite', s => s.put({ id, account, name, type, size, added: Date.now(), source: 'chat', favorite: false, folder: '', blob }))
+    if (!(await files.get(id))) await keep({ id, account, name, type, size, added: Date.now(), source: 'chat', favorite: false, folder: '', blob })
   },
-  list: account => tx('readonly', s => s.index('account').getAll(account)),
-  get: id => tx('readonly', s => s.get(id)),
+  list: async account => (await tx('readonly', s => s.index('account').getAll(account))).map(whole),
+  get: async id => whole(await tx('readonly', s => s.get(id))),
   async update(id, patch) {
     const record = await files.get(id)
-    if (record) await tx('readwrite', s => s.put({ ...record, ...patch }))
+    if (record) await keep({ ...record, ...patch })
   },
   remove: id => tx('readwrite', s => s.delete(id)),
   async clear(account) {
