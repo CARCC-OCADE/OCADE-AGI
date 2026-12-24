@@ -117,9 +117,8 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     await expect(page.locator('#' + id)).toBeInViewport()
   }
   const button = page.locator('.end > a[href="/app"]')
-  await button.focus()
   await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
-  await page.keyboard.press('Enter')
+  await button.press('Enter') // focus and key together: the jump to #team may still take the focus
   await expect(page).toHaveURL(/\/app$/)
 })
 
@@ -135,7 +134,7 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('.cue')).toBeHidden()
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab') // Safari reaches links with Option+Tab
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab') // Safari reaches links with Option+Tab
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('#origin')).toBeInViewport()

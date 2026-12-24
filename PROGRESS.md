@@ -54,7 +54,22 @@ how well a model plans.
 
 ## Suites
 
-SUITES
+| Suite | Where | Result |
+|---|---|---|
+| Web app and landing page, Chrome | Linux | 393 passed, 165 skipped |
+| The same, Chrome | Windows | 392 passed, 165 skipped (one needed a second try) |
+| The same, Firefox | Linux | 341 passed, 217 skipped |
+| The same, Safari's engine | Mac | WEBKIT |
+| Companion | Windows / Mac / Linux | 328 / 312 / 313 passed |
+| Android app, then the cable page against the same phone | Android 11, 14, 16 | 14 of 14 and 9 of 9 on each |
+| Server on a real Postgres | Linux | 25 of 25 |
+| Browser, server and Companion together, and the real Chrome install | Linux | 12 of 12 |
+| Site and plugin checks | all | 38 of 38 |
+
+Skipped tests set their own screen sizes and so run once instead of twice, or need a tool only one browser has (real
+installing, USB, frame timing). Lighthouse on the landing page: performance 99, accessibility 100, best practices 100,
+search 100. Known holes in Companion and web packages: none (`pip-audit`, `npm audit`). `scripts/check` ruff and health:
+0 blocking.
 
 ## Needs the owner
 
