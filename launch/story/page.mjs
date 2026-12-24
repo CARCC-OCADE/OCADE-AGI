@@ -93,7 +93,7 @@ const scenes = [
         <button class="pill bright" type="submit">Join the waitlist</button></div>
         <p class="status" role="status" aria-live="polite"></p><p class="count" hidden></p>
       </form>
-      <p class="hero-link"><a href="/app">Try OCADE Preview ${arrow}</a></p>
+      <p class="hero-link"><button class="pill" id="install" type="button" hidden>Install app</button><a href="/app">Try OCADE Preview ${arrow}</a></p>
     </div>
 `
   ],
@@ -187,7 +187,7 @@ export const html = `<!doctype html><html lang="en"><head>
 <meta property="og:image:alt" content="A hand holding a glowing green planet, with the words: We are creating an inventor."><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#060807">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 HERO_PRELOAD
 <link rel="preload" as="font" href="/investor-assets/display.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
