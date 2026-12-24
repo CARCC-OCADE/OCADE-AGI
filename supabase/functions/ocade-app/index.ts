@@ -820,7 +820,7 @@ async function linkStart(request: Request, body: Record<string, unknown>) {
   const token = newToken();
   const claim = newToken().slice(4);
   const { error } = await db.from("ocade_app_links").insert({ claim_hash: await sha256(claim), token_hash: await sha256(token),
-    name: String(body.name ?? "Computer").slice(0, 80) || "Computer", platform: String(body.platform ?? "unknown").slice(0, 40) || "unknown", ip_hash: ip });
+    name: String(body.name ?? "Computer").slice(0, 80) || "Computer", platform: String(body.platform ?? "unknown").slice(0, 40) || "unknown" });
   if (error) throw error;
   return reply(200, { token, claim });
 }
@@ -835,8 +835,8 @@ async function linkStatus(request: Request) {
 }
 
 /**
- * The signed-in browser approves a Companion's claim. Same network as the Companion: no question asked.
- * From another network the page must confirm first, so a link sent by someone else cannot attach their computer silently.
+ * The signed-in browser approves a Companion's claim. The page always asks first, so a link sent by someone else cannot
+ * attach their computer silently.
  */
 async function linkApprove(request: Request, origin: string, body: Record<string, unknown>) {
   const userId = await userFrom(request);
@@ -846,7 +846,7 @@ async function linkApprove(request: Request, origin: string, body: Record<string
   const { data: link } = await db.from("ocade_app_links").select("*").eq("claim_hash", await sha256(claim))
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!link?.token_hash) return reply(404, { error: "link_expired" }, origin);
-  if (link.ip_hash !== await ipHash(request) && body.confirm !== true) {
+  if (body.confirm !== true) {
     return reply(409, { error: "confirm", name: link.name, platform: link.platform }, origin);
   }
   const { data: device, error } = await db.from("ocade_app_devices")
@@ -862,7 +862,7 @@ async function linkOffer(request: Request, origin: string) {
   if (!userId) return reply(401, { error: "sign_in_required" }, origin);
   const claim = newToken().slice(4);
   await db.from("ocade_app_links").delete().eq("user_id", userId);
-  const { error } = await db.from("ocade_app_links").insert({ claim_hash: await sha256(claim), user_id: userId, ip_hash: await ipHash(request) });
+  const { error } = await db.from("ocade_app_links").insert({ claim_hash: await sha256(claim), user_id: userId });
   if (error) throw error;
   return reply(200, { claim }, origin);
 }
@@ -870,10 +870,13 @@ async function linkOffer(request: Request, origin: string) {
 async function linkRedeem(request: Request, body: Record<string, unknown>) {
   const claim = String(body.claim ?? "");
   if (!LINK.test(claim)) return reply(400, { error: "bad_claim" });
-  // A web page can open ocade://connect with a stranger's claim, which would hand this device to that stranger. A claim
-  // made on another network needs a yes on the device itself.
-  const { data: offer } = await db.from("ocade_app_links").select("ip_hash").eq("claim_hash", await sha256(claim)).maybeSingle();
-  if (offer && offer.ip_hash !== await ipHash(request) && body.confirm !== true) return reply(409, { error: "confirm" });
+  // A web page can open ocade://connect with a stranger's claim, which would hand this device to that stranger. So the
+  // device itself always asks first; a link that no longer works is said to be so without a question.
+  if (body.confirm !== true) {
+    const { data: offer } = await db.from("ocade_app_links").select("claim_hash").eq("claim_hash", await sha256(claim))
+      .gt("expires_at", new Date().toISOString()).not("user_id", "is", null).maybeSingle();
+    return offer ? reply(409, { error: "confirm" }) : reply(404, { error: "link_expired" });
+  }
   const { data: link } = await db.from("ocade_app_links").delete().eq("claim_hash", await sha256(claim))
     .gt("expires_at", new Date().toISOString()).not("user_id", "is", null).select("user_id").maybeSingle();
   if (!link) return reply(404, { error: "link_expired" });

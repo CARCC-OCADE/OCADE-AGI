@@ -64,6 +64,8 @@ const send = async (page, text) => {
   await page.fill('#prompt', text)
   await page.locator('#send').click()
 }
+/** The one press that connects a device. */
+const yes = page => page.locator('#ask-dialog').getByRole('button', { name: 'Add my device' }).click()
 const noCode = async page => expect(await page.locator('body').innerText()).not.toMatch(/pairing code|enter the code|6-digit code|device code:/i)
 
 test('a new person goes from Connect to a finished task in under two minutes, with no code', async ({ browser }) => {
@@ -77,6 +79,7 @@ test('a new person goes from Connect to a finished task in under two minutes, wi
   const url = /OPEN https:\/\/ocade\.in(\S+)/.exec(await start.says('OPEN'))[1]
   await noCode(page)
   await page.goto(url)
+  await yes(page)
   await expect(page.locator('#notice')).toContainText('is connected', { timeout: 15000 })
   expect(await start.ended).toBe(0)
   const serve = companion('pc', 'serve')
@@ -138,11 +141,10 @@ test('the phone is a remote: an iPhone signs in, sends a task, allows a step, an
 test("a stranger's link names the account and the device, and Cancel adds nothing", async ({ browser }) => {
   const victim = s.person('victim@example.com')
   const { page, context } = await browserOf(browser, victim)
-  const { body } = await s.device('link-start', { name: "Mallory's PC", platform: 'Windows' }, '', '203.0.113.9')
+  const { body } = await s.device('link-start', { name: "Mallory's PC", platform: 'Windows' })
   await page.goto('/app#/connect/' + body.claim)
   const ask = page.locator('#ask-dialog')
-  await expect(ask).toContainText('Add a device to victim@example.com?')
-  await expect(ask).toContainText("Mallory's PC on another network")
+  await expect(ask).toContainText("Mallory's PC asked to join your account victim@example.com")
   await ask.getByRole('button', { name: 'Cancel' }).click()
   expect((await s.device('link-status', {}, body.token)).body.paired).toBe(false)
   await context.close()
@@ -163,6 +165,7 @@ test('signed in to the wrong account: the device joins that account only, and ca
   const url = /OPEN https:\/\/ocade\.in(\S+)/.exec(await first.says('OPEN'))[1]
   const a = await browserOf(browser, wrong)
   await a.page.goto(url)
+  await yes(a.page)
   await expect(a.page.locator('#notice')).toContainText('is connected', { timeout: 15000 })
   await first.ended
   const serve = companion('laptop', 'serve')
@@ -177,6 +180,7 @@ test('signed in to the wrong account: the device joins that account only, and ca
   expect(await serve.ended).toBe(1)
   const again = companion('laptop', 'connect')
   await b.page.goto(/OPEN https:\/\/ocade\.in(\S+)/.exec(await again.says('OPEN'))[1])
+  await yes(b.page)
   await expect(b.page.locator('#notice')).toContainText('is connected', { timeout: 15000 })
   await a.context.close(); await b.context.close()
 })

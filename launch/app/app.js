@@ -126,7 +126,7 @@ addEventListener('ocade:quota', () => say('This browser is out of storage space.
 function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text', long = false }) {
   const d = $('#ask-dialog')
   $('#ask-title').textContent = title
-  $('#ask-text').textContent = text
+  $('#ask-text').replaceChildren(...[text].flat())
   $('#ask-text').hidden = !text
   $('#ask-ok').textContent = ok
   $('#ask-ok').className = 'btn ' + (danger ? 'danger solid' : 'primary')

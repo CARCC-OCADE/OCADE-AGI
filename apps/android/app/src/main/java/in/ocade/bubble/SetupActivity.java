@@ -54,7 +54,7 @@ public final class SetupActivity extends Activity {
         redeem(claim, false);
     }
 
-    /** `sure`: the person said yes to a link that was made on another network. */
+    /** `sure`: the person said yes to the question of confirm(). */
     private void redeem(String claim, boolean sure) {
         message = "Connecting to your account…";
         new Thread(() -> {
@@ -80,9 +80,9 @@ public final class SetupActivity extends Activity {
         message = "This phone was not connected.";
         if (isDestroyed()) return;
         draw();
-        new AlertDialog.Builder(this).setTitle("Connect this phone?")
-            .setMessage("This link was made on another network. It lets that OCADE account control this phone. Continue only if you tapped Connect on ocade.in yourself just now.")
-            .setNegativeButton("Do not connect", null).setPositiveButton("Connect my phone", (d, w) -> { redeem(claim, true); draw(); }).show();
+        new AlertDialog.Builder(this).setTitle(R.string.connect_title)
+            .setMessage(getString(R.string.connect_text, Build.MANUFACTURER + " " + Build.MODEL))
+            .setNegativeButton(R.string.connect_no, null).setPositiveButton(R.string.connect_yes, (d, w) -> { redeem(claim, true); draw(); }).show();
     }
 
     @Override

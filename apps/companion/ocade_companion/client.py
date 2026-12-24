@@ -11,8 +11,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import guard
+
 API = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app"
 SITE = "https://ocade.in"
+# Asked before a link from a web page may connect this computer; {} is its name.
+CONNECT = {
+    "en": ("Connect this computer?", "The OCADE account that made this link can then control {}. Continue only if you did this yourself just now."),
+    "hi": ("यह कंप्यूटर जोड़ें?", "इसके बाद जिस OCADE खाते ने यह लिंक बनाया है, वह {} को नियंत्रित कर सकेगा। तभी आगे बढ़ें जब यह आपने अभी खुद किया हो।"),
+}
 
 
 class ApiError(Exception):
@@ -106,9 +113,9 @@ class Device:
                 raise
             from .tray import ask
 
-            # The link was made on another network: it may be a stranger's, and would let them control this computer.
-            if ask("yes", "Connect this computer?", "This link was made on another network. It lets that OCADE account control this computer. "
-                   "Continue only if you selected Connect on ocade.in yourself just now.") != "True":
+            # The link may be a stranger's, and would let them control this computer.
+            title, text = CONNECT.get(guard.computer_language(), CONNECT["en"])
+            if ask("yes", title, text.format(body["name"])) != "True":
                 raise
             reply = call("link-redeem", {**body, "confirm": True})
         self.save(reply["token"])

@@ -126,7 +126,7 @@ def label_kind(label: str) -> str:
 
 
 @functools.cache
-def _computer_language() -> str:
+def computer_language() -> str:
     import locale
     import sys
 
@@ -140,7 +140,7 @@ def _computer_language() -> str:
 
 def _unreadable(label: str) -> bool:
     """True for a button whose words OCADE has no list for, so it cannot tell a serious one from an ordinary one."""
-    return any(c.isalpha() and not _KNOWN_SCRIPT.match(c) for c in label) or (_computer_language() not in LANGUAGES and any(c.isalpha() for c in label))
+    return any(c.isalpha() and not _KNOWN_SCRIPT.match(c) for c in label) or (computer_language() not in LANGUAGES and any(c.isalpha() for c in label))
 
 
 _KEY_KINDS = (({"delete"}, "delete"), ({"shift", "delete"}, "delete"), ({"ctrl", "enter"}, "send"), ({"command", "enter"}, "send"), ({"ctrl", "backspace"}, ""),

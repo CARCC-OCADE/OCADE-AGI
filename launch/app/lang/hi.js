@@ -1037,6 +1037,10 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
+  "Connect this device?": "यह डिवाइस जोड़ें?",
+  "asked to join your account": "आपके इस खाते से जुड़ना चाहता है:",
+  ". This account can then control it. Continue only if you did this yourself just now.": "। इसके बाद यह खाता उसे नियंत्रित कर सकेगा। तभी आगे बढ़ें जब यह आपने अभी खुद किया हो।",
+  "This sheet is too large for a CSV file. Download it as .xlsx.": "यह शीट CSV फ़ाइल के लिए बहुत बड़ी है। इसे .xlsx के रूप में डाउनलोड करें।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
   "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
   "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",
@@ -1053,6 +1057,5 @@ export default {
   "Type a question first.": "पहले एक प्रश्न लिखें।",
   "A new chat any time.": "कभी भी नई चैट।",
   "The download server does not answer. What has arrived is kept.": "डाउनलोड सर्वर जवाब नहीं दे रहा। जो आ चुका है वह सुरक्षित है।",
-  "This sheet is too large for a CSV file. Download it as .xlsx.": "यह शीट CSV फ़ाइल के लिए बहुत बड़ी है। इसे .xlsx के रूप में डाउनलोड करें।",
   "Some formulas take too long to calculate. They show #NUM!.": "कुछ सूत्रों की गणना में बहुत समय लगता है। वे #NUM! दिखाते हैं।"
 }

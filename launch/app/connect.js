@@ -108,13 +108,14 @@ export function connectFlow(ctx, { api, route }) {
       }, 1500)
     })
   }
+  const own = textContent => { const b = el('b', { textContent }); b.setAttribute('data-no-translate', ''); return b }
   /** #/connect/<claim>: a Companion or the Android app opened this page; this signed-in browser approves it. */
   async function approve(claim) {
     history.replaceState(null, '', '#/control')
     try {
       let r = await api('link-approve', { claim }).catch(e => e)
       if (r.message === 'confirm' || r.status === 409) {
-        const ok = await ask({ title: `Add a device to ${account()}?`, text: `${r.data?.name || 'A device'} on another network asked to join your account. It could then receive your tasks. Continue only if you opened OCADE on it yourself just now.`, ok: 'Add my device' })
+        const ok = await ask({ title: 'Connect this device?', ok: 'Add my device', text: [own(r.data?.name || 'A device'), ' asked to join your account ', own(account()), '. This account can then control it. Continue only if you did this yourself just now.'] })
         if (!ok) return route()
         r = await api('link-approve', { claim, confirm: true })
       }
