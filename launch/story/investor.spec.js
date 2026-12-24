@@ -113,6 +113,41 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page).toHaveURL(/\/app$/)
 })
 
+test('the header leads into the app wherever no larger button does, and to Invest', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const way = page.locator('header').getByRole('link', { name: 'Try OCADE' })
+  // The first screen says what OCADE does and holds both ways to start, each big enough for a thumb.
+  await expect(page.locator('.sub')).toContainText('Ask a question, hand over a file or set a task')
+  for (const button of [page.getByRole('link', { name: 'Try OCADE Preview' }).first(), page.getByRole('button', { name: 'Install app' })]) {
+    await expect(button).toBeInViewport({ ratio: 1 })
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  }
+  await expect(way).toBeHidden()
+  await page.locator('#research').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(way).toBeInViewport({ ratio: 1 })
+  await expect(way).toHaveAttribute('href', '/app')
+  await page.locator('header').getByRole('link', { name: 'Invest' }).click()
+  await expect(page).toHaveURL(/#invest$/)
+  await expect(page.locator('#email')).toBeInViewport({ ratio: 1 })
+})
+
+test('the example task plays from request to file, and the challenges turn into responses', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const seen = locator => expect.poll(() => locator.evaluate(el => Number(getComputedStyle(el).opacity)))
+  const to = (id, part) => page.locator(id).evaluate((el, part) => scrollTo({ top: el.offsetTop + part * (el.offsetHeight - innerHeight), behavior: 'instant' }), part)
+  await seen(page.locator('.done')).toBe(0)
+  await to('#today', 1)
+  await seen(page.locator('.done')).toBe(1)
+  await expect(page.locator('.ask p')).toHaveText('Turn my lab notes into a one-page report.')
+  const turned = () => page.locator('#response li').evaluateAll(all => all.map(li => new DOMMatrix(getComputedStyle(li).transform).m11 > 0.99))
+  expect(await turned()).toEqual(Array(8).fill(false))
+  await to('#response', 1)
+  await expect.poll(turned).toEqual(Array(8).fill(true))
+  await expect(page.locator('#response .frame')).toHaveCSS('opacity', '1')
+})
+
 test('launch notice still opens for the desktop updating link', async ({ page }) => {
   await page.goto('/?desktop=updating')
   await expect(page.getByRole('dialog')).toHaveText(/OCADE is being updated\. We'll be live soon\./)

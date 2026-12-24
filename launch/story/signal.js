@@ -1,8 +1,8 @@
 import { AdditiveBlending, CanvasTexture, DataTexture, LinearFilter, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType } from 'three'
 
 // OCADE written in characters: a word built from blocks, a wireframe solid turning around it and source code that
-// types itself into the space the two leave free. It fills its own scene after the hero and returns, dimmer, each
-// time one chapter gives way to the next. The script fills one small grid of characters a few times a second; the
+// types itself into the space the two leave free. It fills its own scene after the hero and returns, dimmer, in
+// the gap between two chapters, moving with the page. The script fills one small grid of characters a few times a second; the
 // shader draws every glyph from an atlas in a single pass and gives the word its depth, so the cost does not grow with the number of characters.
 const SOURCE = `type ToolId=u16; type FeatureId=u32; type W=f32;
 struct Obs{tool:ToolId,reward:f32,lat:u32,tok:u16}
@@ -173,10 +173,10 @@ void main(){
   }
 
   // The word: letters arrive one after another, each cell climbing the ramp from dots to solid blocks.
-  function stampWord(time, reveal) {
+  function stampWord(time, reveal, passing) {
     const units = word.length * 6 - 1
-    const uw = Math.max(1, Math.min(4, Math.floor((cols * (mobile ? 0.92 : cols < 130 ? 0.75 : 0.6)) / units))),
-      uh = Math.max(2, Math.round(uw * (innerHeight > innerWidth ? 1.5 : 1)))
+    const uw = Math.max(1, Math.min(passing ? 2 : 4, Math.floor((cols * (mobile ? 0.92 : cols < 130 ? 0.75 : 0.6)) / units))),
+      uh = Math.max(2, passing ? uw : Math.round(uw * (innerHeight > innerWidth ? 1.5 : 1)))
     const x0 = Math.round((cols - units * uw) / 2),
       y0 = Math.round((rows - 7 * uh + 60 / cellH) / 2) // centred below the header
     const beat = Math.floor(time * 9)
@@ -212,8 +212,8 @@ void main(){
         l = l0 + (l1 - l0) * t
       if (x < 0 || y < 0 || x >= cols || y >= rows) continue
       const at = y * cols + x
-      // Near edges pass in front of the letters, far ones behind.
-      if (l > 0.55 || !lum[at]) lum[at] = Math.max(l, 0.12)
+      // Always behind the letters, so the word stays readable.
+      if (!lum[at]) lum[at] = Math.max(l * 0.62, 0.12)
     }
   }
   function stampSolid(time, reveal, pointer) {
@@ -273,10 +273,11 @@ void main(){
     }
   }
 
-  function update(time, { from, to, raw, eased, pointer }) {
+  function update(time, { from, to, eased, pointer, gap, view }) {
     const own1 = from === 'signal' ? 1 - eased : to === 'signal' ? eased : 0
-    // Between any other two chapters the next one's word flares up and is gone before its text is read.
-    const pass = own1 ? 0 : Math.sin(Math.PI * raw) ** 4 * 0.42
+    // The next chapter's word stands in the gap between two chapters, brightest as the gap crosses the screen.
+    // The challenges turn into responses in place, so there is no gap there.
+    const pass = own1 || to === 'response' ? 0 : clamp(1.15 - Math.abs(gap / view.h) * 2.1) * 0.5
     const goal = Math.max(own1, pass)
     if (goal < 0.01) {
       shown = 0
@@ -294,7 +295,9 @@ void main(){
     turn.y += (Math.sin(time * 0.37) * 0.2 + (pointer.x - 0.5) * 0.35 - turn.y) * 0.06
     turn.x += (Math.sin(time * 0.29 + 1) * 0.09 + (pointer.y - 0.5) * 0.2 - turn.x) * 0.06
     mesh.rotation.set(turn.x, turn.y, 0)
-    mesh.position.z = own1 ? (1 - own1) * -3 : -0.6
+    // The visitor arrives from afar and leaves through the letters, which fall back into dots on the way.
+    const leaving = from === 'signal'
+    mesh.position.set(0, own1 ? 0 : gap, own1 ? (1 - own1) * (leaving ? 3.4 : -3) : -0.6)
     own.lean.value = [turn.y * (mobile ? 8 : 16), -1.1 - turn.x * 8]
     if (time - drawn < 1 / 30) return
     // Built over time, not scroll, so stopping half way never leaves it unfinished.
@@ -303,9 +306,12 @@ void main(){
     lum.fill(0)
     solid.fill(0)
     cells.fill(0)
-    stampWord(time, shown)
-    stampSolid(time, clamp(shown * 1.6 - 0.5), pointer)
-    stampCode(time, shown)
+    const built = own1 && leaving ? shown * (1 - eased * 0.8) : shown
+    stampWord(time, built, !own1)
+    if (own1) {
+      stampSolid(time, clamp(built * 1.6 - 0.5), pointer)
+      stampCode(time, built)
+    }
     for (let i = 0; i < lum.length; i++) {
       const l = lum[i]
       if (!l) continue

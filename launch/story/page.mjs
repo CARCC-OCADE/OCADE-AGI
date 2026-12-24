@@ -37,6 +37,7 @@ const worlds = [
     'Test: matches years of work by large expert teams, with results that reproduce.'
   ]
 ]
+const example = ['Read the notes', 'Sorted method, results and open questions', 'Wrote the report and checked its numbers']
 const milestones = [
   ['Foundation', 'Core team, research environment and evaluation suite.'],
   ['Build and test', 'Developer pilots on real debugging and maintenance work.'],
@@ -49,8 +50,6 @@ const principles = [
   ['Release', 'Require human approval for consequential actions and independent review before release.']
 ]
 const num = i => String(i + 1).padStart(2, '0')
-const arrow =
-  '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 16 16 4M5 4h11v11"/></svg>'
 function cards(side) {
   return (
     '<ol class="cards">' +
@@ -72,23 +71,34 @@ const scenes = [
       <div class="glyphs" aria-hidden="true">${['∑', '{ }', 'λ', 'π', '0x', '∫', '∞', '≔', '∂', '&lt;/&gt;', 'φ', 'Δ'].map(x => `<i>${x}</i>`).join('')}</div>
     </div>
     <div class="intro">
-      <p class="label">Research towards AGI <span>·</span> Pre-product</p>
-      <h1>We are not creating an invention. <em>We are creating an inventor.</em></h1>
-      <p class="sub">OCADE by CARCC. Built in India. Built for humanity. Built for the world.</p>
+      <p class="label">AGI research <span>·</span> Early preview</p>
+      <h1>We are not creating an invention. <em data-text="We are creating an inventor.">We are creating an inventor.</em></h1>
+      <p class="sub">Ask a question, hand over a file or set a task: OCADE is a personal agent that works on it with you. An early research preview.</p>
+      <p class="hero-link"><a class="pill bright" href="/app">Try OCADE Preview</a><button class="pill" id="install" type="button">Install app</button></p>
       <form class="waitlist" id="waitlist" novalidate>
         <label for="waitlist-email">Join the waitlist for research updates and early access.</label>
         <div class="row"><input id="waitlist-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
         <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="pill bright" type="submit">Join the waitlist</button></div>
+        <button class="pill" type="submit">Join the waitlist</button></div>
         <p class="status" role="status" aria-live="polite"></p><p class="count" hidden></p>
       </form>
-      <p class="hero-link"><button class="pill" id="install" type="button" hidden>Install app</button><a href="/app">Try OCADE Preview ${arrow}</a></p>
     </div>
 `
   ],
   // The word is drawn in characters by signal.js; this copy shows where the 3D world does not run.
   ['signal', 'OCADE', `<p class="signal" aria-hidden="true">OCADE</p>`],
-  ['problem', 'The problem', `<h2>Eight challenges.</h2>${cards(0)}`],
+  [
+    'today',
+    'What it does today',
+    `<div class="split"><div><h2>OCADE Preview</h2><p>An early agent across the command line, desktop app, web and messaging gateway. It is a research preview, not a finished product.</p>
+    <p>Developers are our first focus. We want OCADE to understand an unfamiliar codebase, trace a bug and propose a fix that can be checked.</p>
+    <p class="note">Computer control is in development. You decide which actions the agent can take on your computer.</p></div>
+    <div class="glass product"><h3 class="label">Example task <span>·</span> Illustration</h3>
+    <div class="ask"><p>Turn my lab notes into a one-page report.</p><span class="file">lab-notes.pdf</span></div>
+    <ol class="steps">${example.map(step => `<li>${step}</li>`).join('')}</ol>
+    <div class="done"><strong>lab-report.docx</strong><p>One page, ready for you to check.</p></div></div></div>`
+  ],
+  ['problem', 'The problem', `<h2>Eight challenges.</h2>${cards(0)}<p class="note">These are the problems that led us to this research, in India and beyond.</p>`],
   [
     'response',
     'Our response',
@@ -110,21 +120,10 @@ const scenes = [
     <ol class="worlds">${worlds.map(([abbr, name, description, test]) => `<li><div class="orb" aria-hidden="true"></div><h3>${abbr}</h3><strong>${name}</strong><p>${description}</p><p class="test">${test}</p></li>`).join('')}</ol>`
   ],
   [
-    'today',
-    'What we have today',
-    `<div class="split"><div><h2>OCADE Preview</h2><p class="label">Research preview</p><p>An early agent across the command line, desktop app, web and messaging gateway. It is a research preview, not a finished product.</p>
-    <p>Developers are our first focus. We want OCADE to understand an unfamiliar codebase, trace a bug and propose a fix that can be checked.</p>
-    <p class="note">Computer control is in development. You decide which actions the agent can take on your computer.</p></div>
-    <div class="glass product"><h3 class="label">Proposed path to customers</h3>
-    <dl><dt>Developer pilots</dt><dd>Test recurring debugging and maintenance tasks with engineering teams.</dd>
-    <dt>Individual access</dt><dd>Offer a free usage allowance and paid plans.</dd>
-    <dt>Industry and research</dt><dd>Explore business licences, controlled scientific partnerships and manufacturing pilots after validation.</dd></dl></div></div>`
-  ],
-  [
     'milestones',
     'Near-term milestones',
     `<h2>What comes next.</h2>
-    <ol class="timeline">${milestones.map(([step, line], i) => `<li><strong>${num(i)} · ${step}</strong>${line}</li>`).join('')}</ol>
+    <div class="timeline"><i class="path" aria-hidden="true"></i><ol>${milestones.map(([step, line], i) => `<li><strong>${num(i)} · ${step}</strong>${line}</li>`).join('')}</ol></div>
     <p class="note">The first public release depends on safety and capability review. Later milestones are research goals.</p>`
   ],
   [
@@ -132,7 +131,8 @@ const scenes = [
     'Safety',
     `<div class="guard"><h2>Safety decides the pace.</h2>
     <p>Three rules for every stage of the research.</p>
-    <ol class="gates">${principles.map(([title, line], i) => `<li><span>${num(i)}</span><h3>${title}</h3><p>${line}</p></li>`).join('')}</ol></div>`
+    <ol class="gates">${principles.map(([title, line], i) => `<li><span>${num(i)}</span><h3>${title}</h3><p>${line}</p></li>`).join('')}</ol></div>
+    <div class="core" aria-hidden="true"><i></i><i></i><i></i></div>`
   ],
   [
     'team',
@@ -162,7 +162,7 @@ const scenes = [
   [
     'continue',
     'OCADE',
-    `<div class="end"><h2>Build what comes next.</h2><a href="/app" class="pill bright">Try OCADE Preview ${arrow}</a>${siteFooter()}</div>`
+    `<div class="end"><div class="orb home" aria-hidden="true"></div><h2>Build what comes next.</h2><p>Built in India. Built for humanity. Built for the world.</p><a href="/app" class="pill bright">Try OCADE Preview</a>${siteFooter()}</div>`
   ]
 ]
 const title = 'OCADE by CARCC – Research towards AGI'
@@ -180,13 +180,13 @@ export const html = `<!doctype html><html lang="en"><head>
 HERO_PRELOAD
 <link rel="preload" as="font" href="/investor-assets/display.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
-CRITICAL_CSS<noscript><style>.room{background-image:url(/investor-assets/studio.webp)}</style></noscript>
+CRITICAL_CSS<noscript><style>#install{display:none}.room{background-image:url(/investor-assets/studio.webp)}</style></noscript>
 <script type="module" src="/investor-assets/page.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
-<header><a href="#origin" class="name">${mark(26)}OCADE <span>/</span> CARCC</a>
+<header><a href="#origin" class="name">${mark(26)}OCADE <span class="by"><span>/</span> CARCC</span></a>
 <nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#today">Product</a><a href="#team">Team</a><a href="/docs/">Docs</a></nav>
-<div class="actions-top"><a class="pill" href="#invest">Invest</a></div></header>
-<main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i > 1 && i !== scenes.length - 1 ? `<p class="label chapter">${num(i - 1)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
+<div class="actions-top"><a class="pill bright go" href="/app">Try OCADE</a><a class="pill" href="#invest">Invest</a></div></header>
+<main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i > 1 && i !== scenes.length - 1 ? `<p class="label chapter">${num(i - 2)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>
 </body></html>`
