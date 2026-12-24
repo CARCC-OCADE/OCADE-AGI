@@ -271,3 +271,34 @@ Chromium, 1440 x 900, stand-in server on the same computer.
 - Safari's engine and Firefox: runs `51672871265` and `51672942586` on GitHub had not started when this was written.
 - Microphone, camera and location denied: no result.
 - Image Studio and Content: left out on the Lead's word, because they will be removed. A few tries were made on Studio before that and are not reported.
+
+## Round 3b: the new LAB candidate (device-test/lead-lab2, 930ed1ca)
+
+The owner's fixes are merged in. Chromium, stand-in server. My round-3 tests now stand: **fixed here** — 01, 02, 03, 04, 05, 06, 10, 11 (02 was never open; my earlier "02 open" was my own branch, merged with lead-safe alone, which kept the old retryTask). Still open and handed on by the Lead: 07, 08, 09, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23.
+
+The canvas is hardened (lead-safe): five break-out attempts in `launch/app/safe-canvas.spec.js` all hold — peer connections are undefined, frames the page adds or writes are removed, the page has no origin and cannot read the app, fetch is refused. Dialogs and a 3 GB allocation are unchanged.
+
+- **Sizes, light and dark:** 11 pages at 375 (light, dark), 768, 1280 (dark), 1920 and 640 x 400 (200% zoom). No page scrolled sideways; no page raised an error.
+- **Loading:** first paint 92 ms, with the boot mark and one skeleton; app ready 183 ms.
+- **Reduced motion:** no infinite animation runs; the live status line is calm.
+- **Keyboard:** 25 stops tabbing through Control, each with a visible focus ring.
+
+Buttons in sight, without the side bar and top bar (goal: one main, at most two others):
+
+| Page | 375 | 768 | 1280 | 1920 |
+|---|---|---|---|---|
+| Online chat | 10 | 11 | 11 | 11 |
+| Control | 8 | 9 | 9 | 9 |
+| Connected devices | 5 | 5 | 5 | 5 |
+| Permissions | 8 | 15 | 15 | 17 |
+
+Fewer than round 1 (chat was 13 to 14, Control 10 to 11), still over the goal. Permissions grows with the window.
+
+Touch targets under 44 px at 375 px (the "finished" rule asks for 44), severity 3:
+- Chat: Send 36 x 36; Online and Offline 56 x 36 and 57 x 36; the model button 79 x 40.
+- Control: Send 36 x 36; Auto 40 high; the device list 40 high.
+
+## NOT TESTED on the new LAB
+
+- Safari's engine and Firefox (queued on GitHub for the canvas tests).
+- Real AI, real devices, the real server; slow internet; the quality of the Hindi words.
