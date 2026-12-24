@@ -390,14 +390,14 @@ function route() {
 const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
-// The long menu folds in groups, so the chats stay in sight. Until the person folds one: a new account sees what there is;
-// once there are chats, those get the room (a tall window has room for Workspace as well).
+// The long menu folds in groups, so the chats stay in sight. Until the person folds one, a new account sees what
+// there is as far as the window has room; once there are chats, those get the room.
 const NARROW = '(max-width: 900px)'
 function groupOpen(name) {
   const saved = prefs().menuGroups?.[name]
   if (saved != null) return saved
-  const wide = !matchMedia(NARROW).matches
-  return name === 'workspace' ? state.newcomer || (wide && innerHeight >= 900) : name === 'studios' && wide && state.newcomer
+  const tall = !matchMedia(NARROW).matches && innerHeight >= 900
+  return name === 'workspace' ? state.newcomer || tall : name === 'studios' && state.newcomer && tall
 }
 function drawGroup(name, open) {
   $(`[data-group=${name}]`).setAttribute('aria-expanded', String(open))
