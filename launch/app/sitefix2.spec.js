@@ -4,6 +4,7 @@ import { deflateRawSync } from 'node:zlib'
 import { mockBackend, USER } from './mock.js'
 import { inspect } from './intake.js'
 import { unzip } from './office-ooxml.js'
+import { Calc } from './office-book.js'
 import { accountStore } from './store.js'
 
 const open = async (page, hash) => { await mockBackend(page); await page.goto('/app' + hash); await expect(page.locator('#app')).toBeVisible() }
@@ -396,5 +397,24 @@ test.describe('files that lie or never end', () => {
     await expect(unzip(new Uint8Array(huge).buffer)).rejects.toThrow('too large')
     const fine = zipOf(name, Buffer.from('<w:t>Hello</w:t>'), 0xffffffff) // and an honest small part is read, though its size is wrong
     expect(new TextDecoder().decode((await unzip(new Uint8Array(fine).buffer)).get(name))).toContain('Hello')
+  })
+  const sheet = formulas => new Calc({ names: {}, sheets: [{ name: 'S', cells: Object.fromEntries(formulas.map((v, i) => [`${i},0`, { v }])) }] })
+  const value = formula => { const v = sheet([formula]).value('S', 0, 0); return v?.error ?? v }
+  test('a formula that never ends or grows without end gives #NUM! or #VALUE!', async () => {
+    const since = performance.now()
+    for (const [formula, error] of [['=SEQUENCE(1E9)', '#NUM!'], ['=FACT(1E18)', '#NUM!'], ['=WRAPROWS(SEQUENCE(5),0)', '#NUM!'], ['=REPT("ab",1E9)', '#VALUE!'], ['=ROWS(REDUCE(SEQUENCE(1000),SEQUENCE(30),LAMBDA(a,b,VSTACK(a,a))))', '#NUM!'],
+      ['=IFERROR(REDUCE(1,SEQUENCE(900000),LAMBDA(a,b,SUM(SEQUENCE(1000))+a)),1)', '#NUM!'], ['=REGEXTEST(REPT("a",40)&"b","^(a+)+$")', '#VALUE!'], ['=SEARCH(REPT("*a",50)&"b",REPT("a",20000))', '#NUM!'], ['=NETWORKDAYS(1,1E12)', '#NUM!']]) expect([formula, value(formula)]).toEqual([formula, error])
+    expect(performance.now() - since).toBeLessThan(15000)
+    // Many of them: the recalculation ends all the same, the next one is quick, and the good cells are right.
+    const many = sheet(['=1+1', ...Array.from({ length: 40 }, (_, i) => `=FACT(1E18+${i}E3)`)])
+    many.recalc()
+    const again = performance.now()
+    many.recalc()
+    expect(performance.now() - again).toBeLessThan(5000)
+    expect(many.value('S', 0, 0)).toBe(2)
+  })
+  test('ordinary formulas keep their results', async () => {
+    for (const [formula, is] of [['=SUM(SEQUENCE(1000,100))', 5000050000], ['=COUNTIF({"apple","ape","bat"},"a*e")', 2], ['=COUNTIF({"a*b","axb"},"a~*b")', 1], ['=SEARCH("b?d","xxabcd")', 4], ['=SEARCH("c*f","abcdef")', 3], ['=WORKDAY(1,10)', 13],
+      ['=REGEXEXTRACT("mail asha.k@example.com now","[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")', 'asha.k@example.com'], ['=REGEXREPLACE("a1b22","[0-9]+","#")', 'a#b#']]) expect([formula, value(formula)]).toEqual([formula, is])
   })
 })

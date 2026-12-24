@@ -1049,5 +1049,6 @@ export default {
   "Type a question first.": "पहले एक प्रश्न लिखें।",
   "A new chat any time.": "कभी भी नई चैट।",
   "The download server does not answer. What has arrived is kept.": "डाउनलोड सर्वर जवाब नहीं दे रहा। जो आ चुका है वह सुरक्षित है।",
+  "Some formulas take too long to calculate. They show #NUM!.": "कुछ सूत्रों की गणना में बहुत समय लगता है। वे #NUM! दिखाते हैं।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
 }

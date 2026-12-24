@@ -126,7 +126,8 @@ export function sheetEditor(root, ctx, file, persist) {
   // ---------- drawing ----------
   let frame = 0
   let lastName = ''
-  const draw = () => { if (!frame) frame = requestAnimationFrame(paint) }
+  let told = false
+  const draw = () => { if (!frame) frame = requestAnimationFrame(() => { paint(); if (calc.late && !told) { told = true; say('Some formulas take too long to calculate. They show #NUM!.') } }) }
   const used = () => calc.bounds(sheet.name)
   function paint() {
     frame = 0
