@@ -10,7 +10,7 @@ import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
-import { LANGUAGES, languageName, setLanguage } from './i18n.js'
+import { LANGUAGES, languageName, setLanguage, source } from './i18n.js'
 import { mentionMenu } from './mention.js'
 import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
@@ -374,15 +374,13 @@ function route() {
     openConversation(conv)
   } else {
     state.conv = null
-    $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
-      : r.view === 'settings' ? 'Settings' : $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
+    const folder = r.view === 'project' && state.store.folders().find(f => f.id === r.id)?.name
+    title(folder || (r.view === 'project' ? 'Project' : r.view === 'settings' ? 'Settings' : r.view === 'admin' ? 'Owner dashboard' : navName(r.view)), Boolean(folder))
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
-      $('#view-title').textContent = 'Owner dashboard'
       $('#page').replaceChildren()
       ownerPage($('#page'), ctx, r.id)
     } else if (STUDIOS[r.view]) {
-      $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
       $('#page').replaceChildren()
       STUDIOS[r.view]($('#page'), ctx, r.query)
     } else if (CONTROL_PAGES[r.view]) {
@@ -551,13 +549,20 @@ const SUGGEST = {
   control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode', 'Take a screenshot of my screen']
 }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
+/** The heading of the page. A name the person gave is never translated. */
+function title(text, own = false) {
+  $('#view-title').toggleAttribute('data-no-translate', own)
+  $('#view-title').textContent = text
+}
+/** The name of a page as its link in the side bar has it, without the badge. */
+const navName = view => [...($(`[data-nav=${view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(source).join('').trim() || 'OCADE'
 function openConversation(conv) {
   const mode = state.mode
   const open = conv && conv === state.conv
   flushDraft()
   state.conv = conv
   showAttachments()
-  $('#view-title').textContent = conv ? conv.title : MODES[mode]
+  title(conv ? conv.title : MODES[mode], Boolean(conv))
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
   $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
   $('#device').hidden = $('#perm').hidden = mode !== 'control'
@@ -1960,7 +1965,7 @@ addEventListener('storage', e => {
   if (conv && !conv.temporary && !state.store.get(conv.id)) return go('#/' + conv.mode)
   renderHistory()
   if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
-    $('#view-title').textContent = conv.title
+    title(conv.title, true)
     renderThread(true)
   }
 })
