@@ -474,6 +474,10 @@ test('fits 375 to 1920 px; WCAG 2.2 AA in light and dark', async ({ page }, info
     const found = await audit()
     expect(found, width + ' px').toEqual([])
   }
+  await page.setViewportSize({ width: 375, height: 740 })
+  await turn(page, /^Slides/)
+  expect((await page.locator('.b-turn-dialog').boundingBox()).width).toBe(375) // a sheet over the whole width
+  await page.getByRole('button', { name: 'Cancel' }).click()
   // The draft window and the list of boards too, in both themes.
   const still = () => page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))))
   for (const colorScheme of ['dark', 'light']) {
