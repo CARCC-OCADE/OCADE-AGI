@@ -8,16 +8,17 @@ Started 23 December 2026. "Real" below means a real Windows, Mac, Linux or Andro
 | What | Target | Measured |
 |---|---|---|
 | Task sent to first action, no AI time | under 300 ms | median 41 ms, slowest 64 ms, 25 runs |
-| Read a window (real Windows) | under 100 ms | median 26 ms, slowest 55 ms, 25 runs |
-| One action (real Windows) | under 50 ms | median 4.2 ms, slowest 4.7 ms, 25 runs |
-| Saved skill of 10 steps, no AI | under 2 s | Linux 0.06 s, Windows 0.09 s; slowest 0.17 s, 25 runs |
+| Read a window (real Windows) | under 100 ms | median 48 ms, slowest 99 ms, 25 runs |
+| One action (real Windows) | under 50 ms | median 7.5 ms, slowest 8.1 ms, 25 runs |
+| Saved skill of 10 steps, no AI | under 2 s | Linux 0.06 s, Windows 0.10 s; slowest 0.17 s, 25 runs |
 | 30 tasks, 5 times | 95% right | 150 of 150 on Linux and on Windows |
-| Faster than a screenshot loop, without AI time | 5 times | 13 to 19 times |
-| The same with an assumed 1.5 s for each AI call, tasks in a row | 5 times | 6.3 times on Linux, 6.1 on Windows (whole list) |
+| Faster than a screenshot loop, without AI time | 5 times | 14 to 19 times |
+| The same with an assumed 1.5 s for each AI call, tasks in a row | 5 times | 6.3 times on Linux, 6.2 on Windows (whole list) |
 | The same, each task alone | 5 times | **4.4 times on Linux, 4.3 on Windows: below the target** |
 | Stop pressed to stopped | under 1 s | computer 66 ms, Android 40 to 53 ms |
 | Tap and read again on Android | none set | median 0.8 s, slowest 1.3 s, 20 runs |
 | Connect to first finished task | under 2 minutes | 4.7 s without download and AI time |
+| App animations | 60 frames a second, no jumps | median 16.7 ms a frame on phone and desktop sizes; slowest 50 ms once, when switching pages |
 | Claude and Grok on the same tasks | side by side | Not compared: neither can be run here |
 
 The screenshot loop is an ordinary look, think, act loop with perfect eyes; it also got all its tasks right. No AI model
