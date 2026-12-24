@@ -2,7 +2,7 @@
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
-import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
+import { BUILT_IN, addRecipe, fromLink, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
 import { LIMITS, install, isInstalled, platform } from './install.js'
@@ -37,6 +37,8 @@ export function renderPage(container, route, ctx) {
   const inner = h('div', { className: route.view === 'settings' ? '' : 'page-in' })
   container.replaceChildren(inner)
   container.scrollTop = 0
+  if (route.view === 'files' || route.view === 'library') inner.append(h('div', { className: 'seg', role: 'tablist', ariaLabel: 'Files' }, ...[['files', 'Files'], ['library', 'Saved answers']].map(([view, text]) =>
+    h('a', { role: 'tab', href: '#/' + view, textContent: text, ariaSelected: String(route.view === view) }))))
   PAGES[route.view](inner, route.id)
 }
 
@@ -55,8 +57,8 @@ function library(root) {
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
       h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
-        c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
-      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
+        c.iconButton('close', 'Remove from saved answers', () => { m.saved = false; c.state.store.save(); draw() }))))
+      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save this answer to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
   }
   q.oninput = draw
   root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)
@@ -66,29 +68,25 @@ function library(root) {
 // ---------- Recipes: ready-made Swarm tasks, matched to what the person describes ----------
 function recipesPage(root, shared) {
   const account = c.state.account.id
-  const q = h('input', { type: 'search', name: 'recipe-search', placeholder: 'Describe a job to find the best recipe', ariaLabel: 'Find a recipe' })
+  const q = h('input', { type: 'search', name: 'recipe-search', placeholder: 'Describe what you need', ariaLabel: 'Find a job' })
   const categories = ['All', 'Mine', ...new Set(BUILT_IN.map(r => r.category))]
   const pick = h('select', { name: 'recipe-category', ariaLabel: 'Category' }, ...categories.map(x => h('option', { value: x, textContent: x })))
   const list = h('div')
-  const stars = (r, given) => h('span', { className: 'stars', role: 'group', ariaLabel: `Rate ${r.title}` }, ...[1, 2, 3, 4, 5].map(n =>
-    h('button', { type: 'button', className: 'star', textContent: n <= given ? '★' : '☆', ariaLabel: `${n} of 5`, ariaPressed: String(n === given),
-      onclick: () => { rate(account, r.id, n); draw() } })))
   const draw = () => {
-    const given = ratings(account)
     const mine = saved(account)
     const term = q.value.trim()
     let items = [...mine, ...BUILT_IN].filter(r => pick.value === 'All' || r.category === pick.value)
-    if (term) items = items.map(r => [r, score(r, term, given[r.id] || 0)]).filter(([, s]) => s >= 10).sort((a, b) => b[1] - a[1]).map(([r]) => r)
-    else items.sort((a, b) => (b.category === 'Mine') - (a.category === 'Mine') || (given[b.id] || 0) - (given[a.id] || 0))
-    list.replaceChildren(items.length ? rows(...items.map((r, i) => h('div', { className: 'recipe' },
+    if (term) items = items.map(r => [r, score(r, term)]).filter(([, s]) => s >= 10).sort((a, b) => b[1] - a[1]).map(([r]) => r)
+    else items.sort((a, b) => (b.category === 'Mine') - (a.category === 'Mine'))
+    const menu = r => [{ text: 'Copy share link', icon: 'share', run: () => c.copy(shareLink(r)) },
+      r.category === 'Mine' && { text: 'Remove', icon: 'trash', danger: true, run: () => { removeRecipe(account, r.id); draw() } }]
+    list.replaceChildren(items.length ? rows(...items.map((r, i) => contextMenu(c, h('div', { className: 'recipe' },
       h('div', { className: 'grow' }, h('span', { textContent: r.title }),
         term && i === 0 ? h('small', { className: 'badge', textContent: 'Best match' }) : '',
-        h('small', { textContent: r.goal }), h('small', { className: 'muted', textContent: r.category })),
-      stars(r, given[r.id] || 0),
-      button('Run', () => c.useRecipe(r.goal), 'btn small primary', { ariaLabel: `Run ${r.title}` }),
-      c.iconButton('copy', `Copy share link for ${r.title}`, e => c.copy(shareLink(r), e.currentTarget)),
-      r.category === 'Mine' ? c.iconButton('close', `Remove ${r.title}`, () => { removeRecipe(account, r.id); draw() }) : '')))
-      : empty('No recipe matches', 'Save this job as your own recipe below, or try other words.'))
+        h('small', { textContent: r.goal })),
+      button('Run', () => c.useRecipe(r.goal), 'btn small', { ariaLabel: `Run ${r.title}` }),
+      c.iconButton('more', 'Options for ' + r.title, e => c.openMenu(e.currentTarget, menu(r)), { ariaHasPopup: 'menu' })), () => menu(r))))
+      : empty('No job matches', 'Save it as your own job below, or try other words.'))
   }
   q.oninput = pick.onchange = draw
   const name = h('input', { id: 'recipe-name', name: 'recipe-name', placeholder: 'Weekly sales summary' })
@@ -100,16 +98,16 @@ function recipesPage(root, shared) {
       name.value = goal.value = ''
       pick.value = 'All'
       draw()
-      c.say('Recipe saved')
+      c.say('Job saved')
     } catch (error) { c.say(error.message) }
   } }, h('label', { htmlFor: 'recipe-name', textContent: 'Name' }), name, h('label', { htmlFor: 'recipe-goal', textContent: 'Task' }), goal,
-  h('div', {}, button('Save recipe', null, 'btn small', { type: 'submit' })))
+  h('div', {}, button('Save job', null, 'btn small', { type: 'submit' })))
   const incoming = shared && fromLink(shared)
   const banner = incoming ? h('div', { className: 'banner shared-recipe', role: 'status' }, h('span', { textContent: `Shared with you: ${incoming.title}` }),
-    button('Add to my recipes', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
+    button('Add to my jobs', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
     button('Dismiss', () => c.go('#/recipes'))) : ''
-  root.append(head('Ready-made Swarm tasks. Describe a job to find the best match, run it, or save and share your own.'), banner,
-    h('div', { className: 'toolbar' }, q, pick), list, section('Save your own recipe', save))
+  root.append(head('Jobs OCADE Control can do again with one press.'), banner,
+    h('div', { className: 'toolbar' }, q, pick), list, section('Save your own job', save))
   draw()
 }
 

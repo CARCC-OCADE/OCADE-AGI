@@ -128,7 +128,7 @@ test.describe('keyboard only', () => {
     await page.locator('#prompt').fill('Hello') // Send is off while there is nothing to send
     await expect(page.locator('#send')).toBeEnabled()
     // Folded groups of the menu open with the keyboard; their pages are then part of the walk.
-    for (const group of ['studios', 'connections']) {
+    for (const group of ['connections']) {
       const heading = page.locator(`[data-group=${group}]`)
       if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.press('Enter')
       await expect(heading).toHaveAttribute('aria-expanded', 'true')
@@ -156,7 +156,7 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'tools', 'mic', 'send']) expect(names).toContain(name)
+    for (const name of ['new-chat', 'online', 'control', 'files', 'recipes', 'study', 'code', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'tools', 'mic', 'send']) expect(names).toContain(name)
     expect(names.some(n => ['file', 'attach', 'Attach files'].includes(n)), 'attaching a file').toBe(true)
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])

@@ -168,8 +168,6 @@ input.switch:checked { background: var(--accent); }
 .side-group button:hover { background: var(--hover); color: var(--ink); }
 .side-nav > .folded { display: none; }
 .history { display: flex; flex-direction: column; margin-top: var(--s3); }
-.history-head { display: flex; align-items: center; gap: var(--s2); padding: 0 0 var(--s1) 11px; }
-.history-head h2 { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; flex: none; }
 .group-label { font-size: var(--fs-xs); color: var(--muted); padding: var(--s2) 11px var(--s1); font-weight: 500; }
 .convo { display: flex; align-items: center; border-radius: var(--r); position: relative; }
 .convo a { flex: 1; min-width: 0; min-height: var(--item); padding: 0 11px; color: var(--ink-2); font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none !important; display: flex; gap: 6px; align-items: center; }
@@ -183,6 +181,8 @@ input.switch:checked { background: var(--accent); }
 .history-empty { color: var(--muted); font-size: var(--fs-sm); padding: var(--s1) 11px; }
 .side-foot { flex: none; border-top: 1px solid var(--line); padding: var(--s2) 0; display: grid; gap: 2px; }
 .profile { appearance: none; border: 0; background: transparent; display: flex; gap: var(--s2); align-items: center; min-height: 44px; padding: 0 6px; border-radius: var(--r); cursor: var(--hand, pointer); color: var(--ink); text-align: left; font: inherit; width: 100%; transition: background var(--t); }
+.side-me { display: flex; align-items: center; gap: 2px; min-width: 0; } .side-me .profile { flex: 1; min-width: 0; }
+.side-me .icon-btn[aria-current=page] { background: var(--active); color: var(--ink); }
 .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 600; flex: none; }
 .who { display: grid; min-width: 0; font-size: var(--fs-sm); line-height: 1.35; }
 .who > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -202,6 +202,7 @@ input.switch:checked { background: var(--accent); }
   .collapsed .side-foot { grid-template-columns: 1fr; margin-top: auto; }
   .collapsed :is(.side-nav > :not(.side-group), .side-new, .side-link) { width: 40px; gap: var(--s5); }
   .collapsed .side-head { padding: 0 0 var(--s1) 2px; }
+  .collapsed .side-me { flex-direction: column-reverse; align-items: stretch; } .collapsed .side-me .icon-btn { width: 40px; }
 }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; position: relative; }
 .topbar { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s1); padding: var(--s2) var(--s3) var(--s2) var(--edge); min-height: 52px; transition: box-shadow var(--t-slow), background-color var(--t-slow); }
@@ -374,6 +375,7 @@ input.switch:checked { background: var(--accent); }
 .settings-body > h2 { font-size: var(--fs-xl); }
 .settings-body > :is(.btn, .seg) { justify-self: start; }
 /* Tabs wider than a phone scroll inside their own track. */
+.page-in > .seg { justify-self: start; }
 .seg[role=tablist] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .swatches { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-2); cursor: var(--hand, pointer); padding: 0; }
@@ -549,13 +551,8 @@ button.primary[aria-busy=true]::after { border-color: color-mix(in srgb, var(--o
 /* Recipes */
 .recipe .grow small { display: block; }
 .recipe .badge { display: inline-block !important; width: fit-content; margin: 2px 0 4px; padding: 0 8px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); vertical-align: middle; }
-.stars { display: inline-flex; }
-.star { border: 0; background: none; color: var(--silver); font-size: var(--fs); width: 28px; height: 32px; padding: 0; cursor: var(--hand, pointer); border-radius: var(--r-sm); }
-.star[aria-pressed=true], .stars:has(.star[aria-pressed=true]) .star:not([aria-pressed=true] ~ .star) { color: var(--ink); }
-.star:hover { background: var(--hover); }
 .recipe-form { display: grid; gap: 6px; max-width: 640px; }
 .recipe-form label { font-size: var(--fs-md); color: var(--muted); margin-top: 6px; }
-@media (pointer: coarse) { .star { width: 36px; height: 44px; } }
 
 /* Temporary chat: a quiet pill in the composer; pressed shows the ink colour, never the blue. */
 .temp-pick span { margin-left: 4px; }
@@ -1415,8 +1412,6 @@ button.mstat:hover { background: #ffffff22; }
 @media (max-width: 640px) {
   .cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .studio-colours { grid-template-columns: repeat(8, 1fr); }
-  /* A recipe is text first, then its stars and buttons on their own line. */
-  .rows > .recipe { flex-wrap: wrap; }
   /* Large text and long words: the buttons of a row move below its text instead of widening the page. */
   .rows > :not(.stack) { flex-wrap: wrap; }
   .rows > :not(.stack) > .grow { flex-basis: 9em; }
@@ -1426,8 +1421,6 @@ button.mstat:hover { background: #ffffff22; }
   .page-in, .section, .office-home, .setup { grid-template-columns: minmax(0, 1fr); }
   .toolbar input, .row input { min-width: 0; }
   .setup .btn { max-width: 100%; white-space: normal; }
-  .recipe > .grow { flex-basis: 100%; }
-  .recipe > .stars { margin-right: auto; }
   .rows select { max-width: 46%; }
   .rows > :has(> .swatches) { flex-wrap: wrap; }
   .rows > :has(> .swatches) > .grow { flex-basis: 100%; }
@@ -1584,3 +1577,5 @@ body[data-view=control] .toast { bottom: 150px; }
 .auth-card[data-step=code] > :is(.auth-lead, #google, .or, #email-form, [data-install]) { display: none; }
 #code-to { overflow-wrap: anywhere; }
 @media (pointer: coarse) { .suggest :is(button, a) { min-height: 48px; } }
+/* A job says in two lines what it does; the full text is in the task box after Run. */
+.recipe small:not(.badge) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

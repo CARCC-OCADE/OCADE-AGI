@@ -70,9 +70,9 @@ test('the folded side bar keeps its icons and names them', async ({ page }, info
   await expect(page.locator('[data-nav=control]')).toHaveAttribute('title', 'OCADE Control')
   await expect.poll(async () => (await page.locator('.sidebar').boundingBox()).width).toBeLessThan(60)
   await expect(page.getByRole('button', { name: /sidebar$/ })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Workspace' }).click()
-  await page.getByRole('menuitem', { name: 'Files' }).click()
-  await expect(page.locator('#view-title')).toHaveText('Files')
+  await page.getByRole('button', { name: 'Connections' }).click()
+  await page.getByRole('menuitem', { name: 'Activity' }).click()
+  await expect(page.locator('#view-title')).toHaveText('Activity')
 })
 
 test('the plus of the message box shows the rarer tools, and what is on stays in sight', async ({ page }) => {
@@ -122,4 +122,15 @@ test('a device offers its actions in one menu: by its button, right-click and ke
   await page.getByRole('menuitem', { name: 'Send a task' }).press('Enter')
   await expect(page).toHaveURL(/#\/control$/)
   await expect(page.locator('#device')).toHaveValue('pc-1')
+})
+
+test('saved answers are a part of Files, and their old address still works', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/app#/library')
+  await expect(page.locator('#view-title')).toHaveText('Saved answers')
+  await expect(page.locator('[data-nav=files]')).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('tab', { name: 'Files' }).press('Enter')
+  await expect(page).toHaveURL(/#\/files$/)
+  await page.getByRole('tab', { name: 'Saved answers' }).click()
+  await expect(page.getByLabel('Search saved answers')).toBeVisible()
 })

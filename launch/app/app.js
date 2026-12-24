@@ -357,7 +357,7 @@ const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id
 // Each studio is a file of its own, fetched when its link is first pointed at or opened: [its function, its name].
 const part = get => { let once; return () => (once ??= get().catch(e => { once = null; throw e })) }
 const STUDIOS = {
-  code: [part(() => import('./madee.js').then(m => m.codePage)), 'MADEE'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
+  code: [part(() => import('./madee.js').then(m => m.codePage)), 'Code'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
   business: [part(() => import('./business.js').then(m => m.businessPage)), 'Business'], study: [part(() => import('./study.js').then(m => m.studyPage)), 'Study'],
   create: [part(() => import('./create.js').then(m => m.createPage)), 'Content'], admin: [part(() => import('./owner.js').then(m => m.ownerPage)), 'the dashboard']
 }
@@ -391,7 +391,7 @@ function route() {
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
-  const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
+  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
@@ -407,13 +407,13 @@ function route() {
   } else {
     state.conv = null
     $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
-      : r.view === 'settings' ? 'Settings' : $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
+      : r.view === 'settings' ? 'Settings' : TITLES[r.view] || $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
       $('#view-title').textContent = 'Owner dashboard'
       openStudio('admin', r.id)
     } else if (STUDIOS[r.view]) {
-      $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
+      $('#view-title').textContent = STUDIOS[r.view][1]
       openStudio(r.view, r.query)
     } else if (CONTROL_PAGES[r.view]) {
       const inner = el('div', { className: 'page-in' })
@@ -429,14 +429,10 @@ function route() {
 const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
-// The long menu folds in groups, so the chats stay in sight. Until the person folds one, a new account sees what
-// there is as far as the window has room; once there are chats, those get the room.
+// The places people use stay in sight; what is set up once is in a group that is folded until someone opens it.
 const NARROW = '(max-width: 900px)'
 function groupOpen(name) {
-  const saved = prefs().menuGroups?.[name]
-  if (saved != null) return saved
-  const tall = !matchMedia(NARROW).matches && innerHeight >= 900
-  return name === 'workspace' ? state.newcomer || tall : name === 'studios' && state.newcomer && tall
+  return prefs().menuGroups?.[name] === true
 }
 function drawGroup(name, open) {
   $(`[data-group=${name}]`).setAttribute('aria-expanded', String(open))
@@ -501,7 +497,7 @@ $('#profile').onclick = e =>
 
 function saveRecipe(goal) {
   addRecipe(state.account.id, { title: autoTitle(goal), goal })
-  say('Saved to your recipes.', { label: 'Open', run: () => go('#/recipes') })
+  say('Saved to your jobs.', { label: 'Open', run: () => go('#/recipes') })
 }
 /** Opens a new OCADE Control task with the recipe typed in and Swarm on, ready to send. */
 function useRecipe(goal) {
@@ -638,6 +634,8 @@ function suggestion(text, i) {
     }
   } }, file ? icon('attach', 16) : '', el('span', { textContent: text }))
 }
+// Pages that are a part of another one, so the menu has no line for them.
+const TITLES = { library: 'Saved answers' }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
@@ -806,7 +804,7 @@ function messageActions(conv, m, index) {
     ...(m.taskId ? [...taskItems(conv, m), '-'] : []),
     answer && m.text && 'speechSynthesis' in window && { text: speechSynthesis.speaking ? 'Stop reading' : 'Read aloud', icon: 'speaker', run: () => readAloud(m.text, bar.lastChild) },
     answer && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    answer && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
+    answer && !conv.temporary && { text: m.saved ? 'Remove from saved answers' : 'Save this answer', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved. It is in Files, Saved answers.' : 'Removed from saved answers'); rerender(conv, m) } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
     m.role === 'assistant' && m.text && '-',
@@ -834,7 +832,7 @@ function taskItems(conv, m) {
   return [
     ['failed', 'cancelled'].includes(t?.status) && { text: 'Try again', icon: 'refresh', disabled: !navigator.onLine, run: () => retryTask(conv, m) },
     undo && !m.undone && { text: 'Undo this task', icon: 'history', run: () => undo.click() },
-    t?.goal && { text: 'Save as recipe', icon: 'spark', run: () => saveRecipe(t.goal) }
+    t?.goal && { text: 'Save as a job', icon: 'refresh', run: () => saveRecipe(t.goal) }
   ].filter(Boolean)
 }
 /** The palette's own lines for a chat on screen: the tools of the next message, then the newest task's actions. */
@@ -1892,9 +1890,6 @@ $('#to-bottom').onclick = () => {
 async function refreshOffline() {
   state.offlineReady = await offline.isReady()
   drawNetGate()
-  const badge = $('#offline-badge')
-  badge.textContent = state.offlineReady ? 'Ready' : state.installing ? 'Downloading' : 'Not set up'
-  badge.className = 'pill' + (state.offlineReady ? ' ok' : state.installing ? ' run' : '')
   if (state.route.view === 'offline') {
     const reason = state.offlineReady ? '' : await offline.unsupportedReason()
     $('#offline-setup').hidden = state.offlineReady
@@ -1960,10 +1955,10 @@ function openPalette() {
 const COMMANDS = () => [
   ...screenCommands(),
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
+  ['Saved answers', () => go('#/library'), 'library'], ['Saved jobs', () => go('#/recipes'), 'refresh'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
   ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
-  ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
+  ['Code: build an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
@@ -1974,11 +1969,11 @@ const COMMANDS = () => [
 ]
 // What people call things when they do not know our names for them.
 const ALSO = {
-  'MADEE: code an app': 'program website developer', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
+  'Code: build an app': 'program website developer madee', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
   'Business: audit a spreadsheet': 'office excel word powerpoint document slides sheet presentation invoice letter resume cv', 'Business: merge, split or sign PDFs': 'pdf signature combine',
   'Study: notebook, flashcards and quizzes': 'exam homework learn notes school', 'Content: edit a video': 'film clip subtitles reel captions',
   'Connect a device': 'pair computer laptop phone link add', 'Activity log': 'history', 'Change language': 'hindi translate', 'New offline chat': 'private no internet', 'Stop everything': 'cancel panic',
-  Recipes: 'template', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
+  'Saved jobs': 'recipe template', 'Saved answers': 'library', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
 }
 function paletteResults() {
   const q = $('#palette-input').value.trim().toLowerCase()
@@ -2088,7 +2083,7 @@ function renderMeter() {
 const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
 ctx.flagOn = flagOn
 function applySite() {
-  for (const n of $$('[data-nav=offline], [data-mode=offline]')) n.hidden = !flagOn('offline_chat')
+  for (const n of $$('[data-mode=offline]')) n.hidden = !flagOn('offline_chat')
   for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')
   for (const n of $$('[data-nav=apps]')) n.hidden = !flagOn('connectors')
   $('#maintenance').hidden = state.site.flags.maintenance !== true
@@ -2252,7 +2247,6 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
-  state.newcomer = !state.store.all().length
   forgetLoaded()
   state.devicesRead = undefined
   try { state.devices = JSON.parse(localStorage.getItem(`ocade.v2.${a.id}.devices`)) || [] } catch { state.devices = [] }
