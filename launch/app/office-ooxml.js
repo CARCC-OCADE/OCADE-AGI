@@ -6,6 +6,7 @@ import { addr, parseAddr, parseRange, colName, isErr, ERR, shift, tokenize, quot
 import { codeOf, styleOfCode, isDateCode } from './office-format.js'
 import { cssOf } from './office-doc.js'
 import { animGroups } from './office-slides.js'
+import { chartSvg, svgToPng } from './office-chart.js'
 
 export const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -18,7 +19,11 @@ export async function unzip(buffer, want = () => true) {
   const view = new DataView(buffer)
   let end = -1
   for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65_557); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break }
-  if (end < 0) throw new Error('not a zip file')
+  if (end < 0) {
+    // The signature of the formats before 2007, which Office also wraps around files with a password.
+    if (buffer.byteLength > 8 && view.getUint32(0) === 0xd0cf11e0) throw new Error('this file has a password or an old format. Open it in Office, remove the password and save it as .xlsx, .docx or .pptx')
+    throw new Error('this file is damaged or is not an Office file')
+  }
   const count = view.getUint16(end + 10, true)
   let at = view.getUint32(end + 16, true)
   const out = new Map()
@@ -36,7 +41,7 @@ export async function unzip(buffer, want = () => true) {
     at += 46 + nameLen + extra + note
     if (!want(name) || name.endsWith('/')) continue
     total += size
-    if (total > 120 * 2 ** 20) throw new Error('too large when unpacked')
+    if (total > 120 * 2 ** 20) throw new Error('this file is too large to open here')
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const data = new Uint8Array(buffer, start, packed)
     if (method === 0) out.set(name, data.slice())
@@ -1174,8 +1179,10 @@ const P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 const SLIDE_W = 960
 const SLIDE_H = 540
+/** How tall a deck's slides are: 540 for widescreen, 720 for the older 4:3 shape. */
+export const slideHeight = deck => deck?.h || SLIDE_H
 const EMU = 12192000 / SLIDE_W // 16:9 at 13.333in wide
-const GEOM = { rect: 'rect', round: 'roundRect', ellipse: 'ellipse', triangle: 'triangle', diamond: 'diamond', arrow: 'rightArrow', star: 'star5', line: 'line', hexagon: 'hexagon', chevron: 'chevron', cloud: 'cloud', heart: 'heart' }
+const GEOM = { rect: 'rect', round: 'roundRect', ellipse: 'ellipse', triangle: 'triangle', diamond: 'diamond', arrow: 'rightArrow', star: 'star5', line: 'line', hexagon: 'hexagon', chevron: 'chevron', cloud: 'cloud', heart: 'heart', plus: 'mathPlus', pentagon: 'pentagon', octagon: 'octagon', trapezoid: 'trapezoid', parallelogram: 'parallelogram', left: 'leftArrow', up: 'upArrow', down: 'downArrow', callout: 'wedgeRectCallout' }
 const gradXml = g => `<a:gradFill rotWithShape="1"><a:gsLst>${g.stops.map(st => `<a:gs pos="${Math.round(st.pos * 1000)}"><a:srgbClr val="${hex(st.color) || 'FFFFFF'}"/></a:gs>`).join('')}</a:gsLst>${g.radial ? '<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>' : `<a:lin ang="${Math.round((g.angle || 0) * 60000)}" scaled="0"/>`}</a:gradFill>`
 /** A fill (colour string, gradient or picture; see office-slides.js fillCss) as DrawingML. `pic(src)` stores a
  * picture and returns its relationship id. */
@@ -1188,33 +1195,102 @@ const fill = (c, pic) => {
   return hex(c) ? `<a:solidFill><a:srgbClr val="${hex(c)}"/></a:solidFill>` : '<a:noFill/>'
 }
 
-/** Rich text from a text box (its HTML) as DrawingML paragraphs. */
-function textBody(o) {
-  const doc = new DOMParser().parseFromString(`<body>${o.html || ''}</body>`, 'text/html')
+/** Rich text (its HTML) as DrawingML paragraphs; `link(url)` stores a hyperlink and returns its relationship id. */
+function paragraphs(html, o, link) {
+  const doc = new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html')
+  const base = (o.size || 24) * 0.75
   const paras = []
-  const walk = (node, st, para) => {
+  let cur = null
+  const start = p => { cur = { runs: [], ...p }; paras.push(cur) }
+  const walk = (node, st, p) => {
     for (const n of node.childNodes) {
-      if (n.nodeType === 3) { if (n.nodeValue) para.runs.push({ t: n.nodeValue, ...st }); continue }
+      if (n.nodeType === 3) { if (n.nodeValue.trim() || (n.nodeValue && cur)) { if (!cur) start(p); cur.runs.push({ t: n.nodeValue.replace(/[\t\r\n]+/g, ' '), ...st }) } continue }
       if (n.nodeType !== 1) continue
       const tag = n.tagName.toLowerCase()
-      const s = { ...st }
       const css = cssOf(n)
-      if (/^(b|strong)$/.test(tag) || /bold|[6-9]00/.test(css.fontWeight || '')) s.b = true
-      if (/^(i|em)$/.test(tag)) s.i = true
-      if (tag === 'u') s.u = true
-      if (css.color) s.color = hex(css.color)
-      if (tag === 'br') { paras.push(para = { runs: [], bullet: para.bullet }); continue }
-      if (/^(p|div|li|h\d)$/.test(tag)) { if (para.runs.length) paras.push(para = { runs: [], bullet: tag === 'li' }); else para.bullet = tag === 'li'; walk(n, s, para); paras.push(para = { runs: [], bullet: false }); continue }
-      walk(n, s, para)
+      const s = { ...st }
+      if (/^(b|strong|th)$/.test(tag) || /bold|[6-9]00/.test(css.fontWeight || '')) s.b = true
+      else if (/normal|[1-4]00/.test(css.fontWeight || '')) s.b = false
+      if (/^(i|em)$/.test(tag) || css.fontStyle === 'italic') s.i = true
+      if (css.fontStyle === 'normal') s.i = false
+      if (tag === 'u' || /underline/.test(css.textDecoration || '')) s.u = true
+      if (/^(s|strike|del)$/.test(tag) || /line-through/.test(css.textDecoration || '')) s.st = true
+      if (tag === 'sup') s.base = 30000
+      if (tag === 'sub') s.base = -25000
+      if (tag === 'font' && n.getAttribute('color')) s.color = n.getAttribute('color')
+      if (tag === 'font' && n.getAttribute('face')) s.font = n.getAttribute('face')
+      if (css.color) s.color = css.color
+      if (css.fontFamily) s.font = css.fontFamily.split(',')[0].replace(/["']/g, '').trim()
+      const size = /([\d.]+)(px|pt|em|%)/.exec(css.fontSize || '')
+      if (size) s.pt = +size[1] * { px: 0.75, pt: 1, em: st.pt || base, '%': (st.pt || base) / 100 }[size[2]]
+      if (tag === 'a' && link && /^(https?:|mailto:)/i.test(n.getAttribute('href') || '')) s.link = link(n.getAttribute('href'))
+      if (tag === 'br') { if (!cur) start(p); cur.runs.push({ br: true, ...s }); continue }
+      if (/^(ul|ol)$/.test(tag)) { cur = null; walk(n, s, { ...p, list: tag, level: p.list ? (p.level || 0) + 1 : 0 }); cur = null; continue }
+      if (/^(p|div|li|h\d|tr|blockquote)$/.test(tag)) {
+        const own = { ...p, ...(css.textAlign ? { align: css.textAlign } : {}), ...(tag === 'li' ? {} : p.inItem ? {} : { list: null }) }
+        // The paragraph inside a list item is the item.
+        if (!(p.inItem && cur && !cur.runs.length)) start(own)
+        if (tag === 'li') own.inItem = true
+        walk(n, s, own)
+        cur = null
+        continue
+      }
+      walk(n, s, p)
     }
   }
-  let first = { runs: [], bullet: false }
-  paras.push(first)
-  walk(doc.body, {}, first)
-  const list = paras.filter((p, i) => p.runs.length || i === 0)
-  const size = Math.round((o.size || 24) * 100 * 0.75)
-  const algn = { center: 'ctr', right: 'r', justify: 'just' }[o.align] || 'l'
-  return `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${o.valign === 'middle' ? 'ctr' : o.valign === 'bottom' ? 'b' : 't'}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${list.map(p => `<a:p><a:pPr algn="${algn}"${p.bullet ? ' marL="342900" indent="-342900"' : ''}>${p.bullet ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>'}</a:pPr>${p.runs.map(r => `<a:r><a:rPr lang="en-US" sz="${size}"${r.b || o.bold ? ' b="1"' : ''}${r.i || o.italic ? ' i="1"' : ''}${r.u ? ' u="sng"' : ''} dirty="0">${fill(r.color || o.color || '#111111')}<a:latin typeface="${esc(o.font || 'Calibri')}"/></a:rPr><a:t>${esc(r.t)}</a:t></a:r>`).join('')}<a:endParaRPr lang="en-US" sz="${size}"/></a:p>`).join('')}</p:txBody>`
+  walk(doc.body, {}, {})
+  if (!paras.length) start({})
+  const run = r => {
+    const sz = Math.round((r.pt || base) * 100)
+    const props = `<a:rPr lang="en-US" sz="${sz}"${(r.b ?? o.bold) ? ' b="1"' : r.b === false ? ' b="0"' : ''}${(r.i ?? o.italic) ? ' i="1"' : ''}${r.u ? ' u="sng"' : ''}${r.st ? ' strike="sngStrike"' : ''}${r.base ? ` baseline="${r.base}"` : ''} dirty="0">${fill(r.color || o.color || '#111111')}<a:latin typeface="${esc(r.font || o.font || 'Calibri')}"/>${r.link ? `<a:hlinkClick r:id="${r.link}"/>` : ''}</a:rPr>`
+    return r.br ? `<a:br>${props}</a:br>` : `<a:r>${props}<a:t>${esc(r.t)}</a:t></a:r>`
+  }
+  return paras.map(p => {
+    const algn = { center: 'ctr', right: 'r', justify: 'just' }[p.align || o.align] || 'l'
+    const lvl = p.list ? p.level : 0
+    return `<a:p><a:pPr algn="${algn}"${p.list ? ` marL="${342900 + lvl * 342900}" indent="-342900"${lvl ? ` lvl="${lvl}"` : ''}` : ''}>${p.list === 'ol' ? '<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"/>' : p.list ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>'}</a:pPr>${p.runs.map(run).join('')}<a:endParaRPr lang="en-US" sz="${Math.round(base * 100)}"/></a:p>`
+  }).join('')
+}
+const textBody = (o, link) => `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${o.valign === 'middle' ? 'ctr' : o.valign === 'bottom' ? 'b' : 't'}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraphs(o.html, o, link)}</p:txBody>`
+/** A box that is only a table, as a real PowerPoint table. */
+function tableXml(o, n, xfrm, link) {
+  const doc = new DOMParser().parseFromString(`<body>${o.html}</body>`, 'text/html')
+  const rows = [...doc.querySelectorAll('tr')]
+  const cols = Math.max(1, ...rows.map(r => [...r.children].reduce((a, c) => a + (+c.getAttribute('colspan') || 1), 0)))
+  const heights = rows.map(r => parseFloat(cssOf(r).height) || o.h / rows.length)
+  const widths = Array.from({ length: cols }, (_, i) => parseFloat(cssOf(rows[0]?.children[i] || r0).width) || 0)
+  const known = widths.reduce((a, b) => a + b, 0)
+  const w = widths.map(x => (rows[0]?.children.length === cols && known && widths.every(Boolean) ? x / known * o.w : o.w / cols))
+  const down = new Map()
+  const body = rows.map((r, i) => {
+    let out = ''
+    let col = 0
+    const carry = () => { while (down.get(col) > 0) { down.set(col, down.get(col) - 1); out += '<a:tc vMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr/></a:tc>'; col++ } }
+    for (const c of r.children) {
+      carry()
+      const span = +c.getAttribute('colspan') || 1
+      const tall = +c.getAttribute('rowspan') || 1
+      const css = cssOf(c)
+      const own = { ...o, bold: c.tagName === 'TH' || o.bold, align: css.textAlign || o.align, color: css.color || o.color }
+      const bg = hex(css.backgroundColor)
+      out += `<a:tc${span > 1 ? ` gridSpan="${span}"` : ''}${tall > 1 ? ` rowSpan="${tall}"` : ''}><a:txBody><a:bodyPr/><a:lstStyle/>${paragraphs(c.innerHTML, own, link)}</a:txBody><a:tcPr>${['L', 'R', 'T', 'B'].map(s => `<a:ln${s} w="9525">${fill(o.color || '#808080')}</a:ln${s}>`).join('')}${bg ? `<a:solidFill><a:srgbClr val="${bg}"/></a:solidFill>` : '<a:noFill/>'}</a:tcPr></a:tc>`
+      for (let k = 1; k < span; k++) out += '<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr/></a:tc>'
+      if (tall > 1) for (let k = 0; k < span; k++) down.set(col + k, tall - 1)
+      col += span
+    }
+    carry()
+    return `<a:tr h="${Math.round(heights[i] * EMU)}">${out}</a:tr>`
+  }).join('')
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="Table ${n}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(o).replace(/a:xfrm/g, 'p:xfrm')}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${w.map(x => `<a:gridCol w="${Math.round(x * EMU)}"/>`).join('')}</a:tblGrid>${body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`
+}
+const r0 = { getAttribute: () => '' }
+const isTable = o => o.type === 'text' && /^\s*(<p>\s*(<br>)?\s*<\/p>)?\s*<table[\s\S]*<\/table>\s*(<p>\s*(<br>)?\s*<\/p>)?\s*$/i.test(o.html || '')
+/** A slide's chart ({ type, title, labels, series }) as a chart part with its numbers inside. */
+function slideChart(ch) {
+  const rows = [['', ...ch.series.map(s => s.name)], ...ch.labels.map((l, i) => [l, ...ch.series.map(s => s.values[i])])]
+  const sheet = { name: 'Sheet1' }
+  const calc = { value: (_, r, c) => rows[r]?.[c] ?? null }
+  return chartXml({ type: ch.type, title: ch.title, stack: ch.stack }, sheet, { r1: 0, c1: 0, r2: rows.length - 1, c2: ch.series.length }, calc, (_, r1, c1, r2 = r1, c2 = c1) => `Sheet1!$${colName(c1)}$${r1 + 1}` + (r2 !== r1 || c2 !== c1 ? `:$${colName(c2)}$${r2 + 1}` : ''))
 }
 
 /** A deck (office-slides.js) as a .pptx Blob: text boxes, shapes, images, backgrounds, transitions, notes as text. */
@@ -1229,7 +1305,7 @@ const NODE = { click: 'clickEffect', with: 'withEffect', after: 'afterEffect' }
  * `auto` = the first group starts with the slide. Entrance, emphasis, exit and motion paths, each with its
  * on-click, with-previous or after-previous start and its delay inside the click.
  */
-function timingXml(groups, auto = false) {
+function timingXml(groups, auto = false, tall = SLIDE_H) {
   if (!groups.length) return ''
   let id = 2
   const tgt = spid => `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`
@@ -1241,7 +1317,7 @@ function timingXml(groups, auto = false) {
       const fx = filter ? `<p:animEffect transition="${kind === 'entr' ? 'in' : 'out'}" filter="${filter}"><p:cBhvr><p:cTn id="${++id}" dur="${ms}"/>${tgt(spid)}</p:cBhvr></p:animEffect>` : ''
       return kind === 'entr' ? vis(spid, 'visible') + fx : fx + vis(spid, 'hidden', filter ? ms - 1 : 0)
     }
-    if (kind === 'path') return `<p:animMotion origin="layout" path="M 0 0 L ${((a.dx || 0) / SLIDE_W).toFixed(4)} ${((a.dy || 0) / SLIDE_H).toFixed(4)} E" pathEditMode="relative"><p:cBhvr><p:cTn id="${++id}" dur="${ms}" fill="hold"/>${tgt(spid)}<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>`
+    if (kind === 'path') return `<p:animMotion origin="layout" path="M 0 0 L ${((a.dx || 0) / SLIDE_W).toFixed(4)} ${((a.dy || 0) / tall).toFixed(4)} E" pathEditMode="relative"><p:cBhvr><p:cTn id="${++id}" dur="${ms}" fill="hold"/>${tgt(spid)}<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>`
     if (a.effect === 'spin' || a.effect === 'teeter') return `<p:animRot by="${a.effect === 'spin' ? 21600000 : 300000}"><p:cBhvr><p:cTn id="${++id}" dur="${ms}"${a.effect === 'teeter' ? ' autoRev="1"' : ''} fill="hold"/>${tgt(spid)}<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>`
     if (a.effect === 'flash') return `<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="${++id}" dur="${ms}" autoRev="1"/>${tgt(spid)}</p:cBhvr></p:animEffect>`
     return `<p:animScale><p:cBhvr><p:cTn id="${++id}" dur="${ms}"${a.effect === 'pulse' ? ' autoRev="1"' : ''} fill="hold"/>${tgt(spid)}</p:cBhvr><p:by x="${a.effect === 'pulse' ? 108000 : 130000}" y="${a.effect === 'pulse' ? 108000 : 130000}"/></p:animScale>`
@@ -1270,7 +1346,11 @@ function timingXml(groups, auto = false) {
 /** A deck (office-slides.js) as a .pptx Blob: text boxes, shapes, pictures, backgrounds, transitions with rehearsed
  * timings, click animations, notes, the slide master's own objects, and the deck theme as the PowerPoint theme. */
 export function writePptx(deck) {
+  const H = slideHeight(deck)
   const media = []
+  const extra = [] // links and charts: { part, id, type, target, external }
+  const charts = []
+  const addLink = part => url => { const id = 'rIdX' + (extra.length + 1); extra.push([part, id, 'hyperlink', url, 'External']); return id }
   /** Stores a data: picture for `part` and returns its relationship id (rId11 onwards). */
   const addMedia = (src, part) => {
     const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(src || '')
@@ -1287,14 +1367,22 @@ export function writePptx(deck) {
       const n = id++
       ids.set(o.id, n)
       const pic = src => addMedia(src, part)
+      const link = addLink(part)
+      if (isTable(o)) return tableXml(o, n, xfrm, link)
+      if (o.chart?.series?.length) {
+        charts.push(slideChart(o.chart))
+        const rid = 'rIdX' + (extra.length + 1)
+        extra.push([part, rid, 'chart', `../charts/chart${charts.length}.xml`])
+        return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="Chart ${n}" descr="${esc(o.alt || '')}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${xfrm(o).replace(/a:xfrm/g, 'p:xfrm')}<a:graphic><a:graphicData uri="${C}"><c:chart xmlns:c="${C}" r:id="${rid}"/></a:graphicData></a:graphic></p:graphicFrame>`
+      }
       if (o.type === 'image') {
         const rid = pic(o.src)
         if (!rid) return ''
-        return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="Picture ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(o)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
+        return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="Picture ${n}" descr="${esc(o.alt || '')}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/>${o.crop ? `<a:srcRect${['l', 't', 'r', 'b'].map(k => (o.crop[k] ? ` ${k}="${Math.round(o.crop[k] * 100000)}"` : '')).join('')}/>` : ''}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(o)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
       }
-      const geom = o.type === 'text' ? 'rect' : GEOM[o.shape] || 'rect'
+      const geom = o.type === 'text' ? 'rect' : o.geom || GEOM[o.shape] || 'rect'
       const line = o.stroke ? `<a:ln w="${Math.round((o.strokeWidth || 2) * 12700)}">${fill(o.stroke)}</a:ln>` : '<a:ln><a:noFill/></a:ln>'
-      return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${o.type === 'text' ? 'TextBox' : 'Shape'} ${n}"/><p:cNvSpPr${o.type === 'text' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(o)}<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>${o.type === 'text' && !o.fill ? '<a:noFill/>' : fill(o.fill, pic)}${geom === 'line' ? `<a:ln w="${Math.round((o.strokeWidth || 3) * 12700)}">${fill(o.stroke || o.fill || '#333333')}</a:ln>` : line}</p:spPr>${textBody(o.type === 'text' ? o : { ...o, html: o.html || '' })}</p:sp>`
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${o.type === 'text' ? 'TextBox' : 'Shape'} ${n}"/><p:cNvSpPr${o.type === 'text' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(o)}<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>${o.type === 'text' && !o.fill ? '<a:noFill/>' : fill(o.fill, pic)}${geom === 'line' ? `<a:ln w="${Math.round((o.strokeWidth || 3) * 12700)}">${fill(o.stroke || o.fill || '#333333')}</a:ln>` : line}</p:spPr>${textBody({ ...o, html: o.html || '' }, link)}</p:sp>`
     }).join('')
     return { xml, ids }
   }
@@ -1306,7 +1394,7 @@ export function writePptx(deck) {
     const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', cover: '<p:cover dir="l"/>' }[slide.transition]
     const adv = slide.advance != null ? ` advTm="${Math.round(slide.advance * 1000)}"` : ''
     const { groups, auto } = animGroups({ objects: slide.objects.filter(o => ids.has(o.id)) })
-    const timing = timingXml(groups.map(g => g.map(({ o, a }) => ({ spid: ids.get(o.id), a }))), auto)
+    const timing = timingXml(groups.map(g => g.map(({ o, a }) => ({ spid: ids.get(o.id), a }))), auto, H)
     const bgXml = bg && (typeof bg === 'object' || hex(bg)) ? `<p:bg><p:bgPr>${fill(bg, src => addMedia(src, 'slide' + si))}<a:effectLst/></p:bgPr></p:bg>` : ''
     return XML + `<p:sld xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"${slide.hidden ? ' show="0"' : ''}><p:cSld>${bgXml}<p:spTree>${group}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans || adv ? `<p:transition spd="med"${adv}>${trans || ''}</p:transition>` : ''}${timing}</p:sld>`
   })
@@ -1320,13 +1408,13 @@ export function writePptx(deck) {
   const notesMaster = XML + `<p:notesMaster xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld>${tree}</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:notesMaster>`
   const n = deck.slides.length
   const files = {
-    '[Content_Types].xml': XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${hasNotes ? '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' : ''}${deck.slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}${notesXml.map((x, i) => (x ? `<Override PartName="/ppt/notesSlides/notesSlide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>` : '')).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    '[Content_Types].xml': XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${hasNotes ? '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' : ''}${deck.slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}${charts.map((_, i) => `<Override PartName="/ppt/charts/chart${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('')}${notesXml.map((x, i) => (x ? `<Override PartName="/ppt/notesSlides/notesSlide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>` : '')).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     '_rels/.rels': rels([['rId1', 'officeDocument', 'ppt/presentation.xml'], ['rId2', PKG + '/metadata/core-properties', 'docProps/core.xml']]),
     'docProps/core.xml': XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(deck.name)}</dc:title><dc:creator>OCADE</dc:creator></cp:coreProperties>`,
-    'ppt/presentation.xml': XML + `<p:presentation xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>${hasNotes ? `<p:notesMasterIdLst><p:notesMasterId r:id="rId${n + 3}"/></p:notesMasterIdLst>` : ''}<p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
+    'ppt/presentation.xml': XML + `<p:presentation xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>${hasNotes ? `<p:notesMasterIdLst><p:notesMasterId r:id="rId${n + 3}"/></p:notesMasterIdLst>` : ''}<p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="${Math.round(H * EMU)}"${H === 720 ? ' type="custom"' : ''}/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
     'ppt/_rels/presentation.xml.rels': rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ...deck.slides.map((_, i) => [`rId${i + 2}`, 'slide', `slides/slide${i + 1}.xml`]), [`rId${n + 2}`, 'theme', 'theme/theme1.xml'], ...(hasNotes ? [[`rId${n + 3}`, 'notesMaster', 'notesMasters/notesMaster1.xml']] : [])]),
     'ppt/slideMasters/slideMaster1.xml': master,
-    'ppt/slideMasters/_rels/slideMaster1.xml.rels': rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml'], ...media.filter(m => m.part === 'master').map((m, j) => [`rId${10 + j + 1}`, 'image', '../media/' + m.name])]),
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml'], ...media.filter(m => m.part === 'master').map((m, j) => [`rId${10 + j + 1}`, 'image', '../media/' + m.name]), ...extra.filter(x => x[0] === 'master').map(x => x.slice(1))]),
     'ppt/slideLayouts/slideLayout1.xml': layout,
     'ppt/slideLayouts/_rels/slideLayout1.xml.rels': rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]),
     'ppt/theme/theme1.xml': theme
@@ -1339,14 +1427,31 @@ export function writePptx(deck) {
   slideXml.forEach((x, i) => {
     files[`ppt/slides/slide${i + 1}.xml`] = x
     const mine = media.filter(m => m.part === 'slide' + i)
-    files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...(notesXml[i] ? [['rId2', 'notesSlide', `../notesSlides/notesSlide${i + 1}.xml`]] : []), ...mine.map((m, j) => [`rId${10 + j + 1}`, 'image', '../media/' + m.name])])
+    files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...(notesXml[i] ? [['rId2', 'notesSlide', `../notesSlides/notesSlide${i + 1}.xml`]] : []), ...mine.map((m, j) => [`rId${10 + j + 1}`, 'image', '../media/' + m.name]), ...extra.filter(x => x[0] === 'slide' + i).map(x => x.slice(1))])
     if (notesXml[i]) {
       files[`ppt/notesSlides/notesSlide${i + 1}.xml`] = notesXml[i]
       files[`ppt/notesSlides/_rels/notesSlide${i + 1}.xml.rels`] = rels([['rId1', 'notesMaster', '../notesMasters/notesMaster1.xml'], ['rId2', 'slide', `../slides/slide${i + 1}.xml`]])
     }
   })
   for (const m of media) files['ppt/media/' + m.name] = m.bytes
+  charts.forEach((x, i) => { files[`ppt/charts/chart${i + 1}.xml`] = x })
   return new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
+}
+
+/** A chart part's type and its cached numbers: { type, title, labels, series }. */
+function chartOf(cx) {
+  const plot = [...(tagOf(cx, 'plotArea')?.children || [])].find(n => /Chart$/.test(n.localName))
+  if (!plot) return null
+  const kind = plot.localName.replace(/(3D)?Chart$/, '')
+  const type = kind === 'bar' ? (tagOf(plot, 'barDir')?.getAttribute('val') === 'bar' ? 'bar' : 'column') : { line: 'line', area: 'area', pie: 'pie', ofPie: 'pie', doughnut: 'doughnut', scatter: 'scatter', bubble: 'scatter', radar: 'line' }[kind] || 'column'
+  const points = node => { const out = []; for (const pt of tags(node, 'pt')) out[+pt.getAttribute('idx')] = tagOf(pt, 'v')?.textContent ?? ''; return out }
+  const sers = tags(plot, 'ser')
+  const series = sers.map((s, i) => ({ name: points(childOf(s, 'tx'))[0] || 'Series ' + (i + 1), values: Array.from(points(childOf(s, 'val') || childOf(s, 'yVal')), v => Number(v) || 0) }))
+  if (!series.some(s => s.values.length)) return null
+  const labels = points(childOf(sers[0], 'cat') || childOf(sers[0], 'xVal'))
+  const n = Math.max(...series.map(s => s.values.length))
+  const stack = tagOf(plot, 'grouping')?.getAttribute('val')
+  return { type, title: tags(childOf(tagOf(cx, 'chart'), 'title'), 't').map(t => t.textContent).join(''), labels: Array.from({ length: n }, (_, i) => labels[i] ?? String(i + 1)), series, ...(/tacked$/.test(stack || '') ? { stack } : {}) }
 }
 
 /**
@@ -1355,11 +1460,13 @@ export function writePptx(deck) {
  * transitions with timings, click animations, hidden slides, and the master's own objects.
  */
 export async function readPptx(buffer, name = 'Presentation') {
-  const files = await unzip(buffer, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|slideLayouts\/slideLayout\d+\.xml|slideLayouts\/_rels\/slideLayout\d+\.xml\.rels|slideMasters\/slideMaster\d+\.xml|slideMasters\/_rels\/slideMaster\d+\.xml\.rels|theme\/theme\d+\.xml|notesSlides\/notesSlide\d+\.xml|media\/.+)$/.test(n))
+  const files = await unzip(buffer, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|slideLayouts\/slideLayout\d+\.xml|slideLayouts\/_rels\/slideLayout\d+\.xml\.rels|slideMasters\/slideMaster\d+\.xml|slideMasters\/_rels\/slideMaster\d+\.xml\.rels|theme\/theme\d+\.xml|notesSlides\/notesSlide\d+\.xml|charts\/chart[^/]*\.xml|media\/.+)$/.test(n))
   if (!files.has('ppt/presentation.xml')) throw new Error('not a PowerPoint file')
   const pres = xmlDoc(text(files.get('ppt/presentation.xml')))
   const sz = byTag(pres, 'p:sldSz')[0]
   const scale = SLIDE_W / (+sz?.getAttribute('cx') || 12192000)
+  const px = hundredths => hundredths / 100 * 12700 * scale // text size in the file -> pixels on a 960 pixel wide slide
+  const tall = Math.round((+sz?.getAttribute('cy') || 6858000) * scale)
   const relsOf = path => { const rp = path.replace(/([^/]+)$/, '_rels/$1.rels'); return files.has(rp) ? byTag(xmlDoc(text(files.get(rp))), 'Relationship').map(r => ({ id: r.getAttribute('Id'), type: r.getAttribute('Type').split('/').pop(), target: resolvePath(path, r.getAttribute('Target')) })) : [] }
   const resolvePath = (base, t) => { const parts = (t.startsWith('/') ? t.slice(1) : base.replace(/[^/]+$/, '') + t).split('/'); const out = []; for (const x of parts) x === '..' ? out.pop() : x !== '.' && out.push(x); return out.join('/') }
   const doc = path => (files.has(path) ? xmlDoc(text(files.get(path))) : null)
@@ -1369,22 +1476,38 @@ export async function readPptx(buffer, name = 'Presentation') {
   const themePath = relsOf(masterPath).find(r => r.type === 'theme')?.target || 'ppt/theme/theme1.xml'
   const th = doc(themePath)
   const scheme = {}
-  if (th) for (const k of ['dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']) { const n = th.getElementsByTagName('a:' + k)[0]; const c = n?.getElementsByTagName('a:srgbClr')[0]?.getAttribute('val') || n?.getElementsByTagName('a:sysClr')[0]?.getAttribute('lastClr'); if (c) scheme[k] = '#' + c.toLowerCase() }
+  if (th) for (const k of ['dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink']) { const n = th.getElementsByTagName('a:' + k)[0]; const c = n?.getElementsByTagName('a:srgbClr')[0]?.getAttribute('val') || n?.getElementsByTagName('a:sysClr')[0]?.getAttribute('lastClr'); if (c) scheme[k] = '#' + c.toLowerCase() }
   const font = kind => th?.getElementsByTagName('a:' + kind)[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') || ''
   const MAP = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' }
-  const colorOf = node => { if (!node) return null; const srgb = node.getElementsByTagName('a:srgbClr')[0]?.getAttribute('val'); if (srgb) return '#' + srgb.toLowerCase(); const sc = node.getElementsByTagName('a:schemeClr')[0]?.getAttribute('val'); return sc ? scheme[MAP[sc] || sc] || null : null }
-  const customTheme = th ? { name: 'Imported', bg: scheme.lt1 || '#ffffff', title: scheme.dk2 || scheme.dk1 || '#111111', text: scheme.dk1 || '#222222', accent: scheme.accent1 || '#2563eb', font: font('minorFont') || 'Calibri', titleFont: font('majorFont') || font('minorFont') || 'Calibri' } : null
+  const colorOf = node => {
+    const c = node && (node.getElementsByTagName('a:srgbClr')[0] || node.getElementsByTagName('a:schemeClr')[0] || node.getElementsByTagName('a:sysClr')[0] || node.getElementsByTagName('a:prstClr')[0])
+    if (!c) return null
+    const v = c.getAttribute('val')
+    const base = c.tagName === 'a:srgbClr' ? '#' + v.toLowerCase() : c.tagName === 'a:schemeClr' ? scheme[MAP[v] || v] : c.tagName === 'a:sysClr' ? '#' + (c.getAttribute('lastClr') || '000000').toLowerCase() : { black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00' }[v]
+    if (!base) return null
+    const by = n => { const x = childOf(c, n)?.getAttribute('val'); return x == null ? null : +x / 100000 }
+    const [mod, off, shade, tint] = ['lumMod', 'lumOff', 'shade', 'tint'].map(by)
+    if (mod == null && off == null && shade == null && tint == null) return base
+    // Lighter and darker variants of theme colours ("Accent 1, Lighter 40%").
+    return '#' + [1, 3, 5].map(i => { let x = parseInt(base.slice(i, i + 2), 16) / 255; if (mod != null) x *= mod; if (off != null) x += off; if (shade != null) x *= shade; if (tint != null) x = 1 - (1 - x) * tint; return Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0') }).join('')
+  }
+  const customTheme = th ? { name: 'Imported', bg: scheme.lt1 || '#ffffff', title: scheme.dk1 || '#111111', text: scheme.dk1 || '#222222', accent: scheme.accent1 || '#2563eb', font: font('minorFont') || 'Calibri', titleFont: font('majorFont') || font('minorFont') || 'Calibri' } : null
+  const par0 = pres.createElement('x')
   // Placeholders on layouts and masters: where a slide's empty placeholder sits and how big its text is.
   const phIndex = path => {
     const d = doc(path)
     const out = []
     if (!d) return out
-    for (const sp of byTag(d, 'p:sp')) { const ph = byTag(sp, 'p:ph')[0]; const off = byTag(sp, 'a:off')[0]; if (!ph || !off) continue; const ext = byTag(sp, 'a:ext')[0]; out.push({ type: ph.getAttribute('type') || 'body', idx: ph.getAttribute('idx'), x: +off.getAttribute('x'), y: +off.getAttribute('y'), w: +ext.getAttribute('cx'), h: +ext.getAttribute('cy'), sz: byTag(sp, 'a:defRPr')[0]?.getAttribute('sz') || byTag(sp, 'a:rPr')[0]?.getAttribute('sz') }) }
+    for (const sp of byTag(d, 'p:sp')) { const ph = byTag(sp, 'p:ph')[0]; const off = byTag(sp, 'a:off')[0]; if (!ph || !off) continue; const ext = byTag(sp, 'a:ext')[0]; out.push({ type: ph.getAttribute('type') || 'body', idx: ph.getAttribute('idx'), x: +off.getAttribute('x'), y: +off.getAttribute('y'), w: +ext.getAttribute('cx'), h: +ext.getAttribute('cy'), sz: byTag(sp, 'a:defRPr')[0]?.getAttribute('sz') || byTag(sp, 'a:rPr')[0]?.getAttribute('sz'), plain: !!byTag(byTag(sp, 'a:lstStyle')[0] || sp, 'a:buNone').length, anchor: byTag(sp, 'a:bodyPr')[0]?.getAttribute('anchor'), algn: byTag(byTag(sp, 'a:lstStyle')[0] || par0, 'a:lvl1pPr')[0]?.getAttribute('algn') }) }
     return out
   }
   const masterPh = phIndex(masterPath)
   const md = doc(masterPath)
   const masterTitleSz = md?.getElementsByTagName('p:titleStyle')[0]?.getElementsByTagName('a:defRPr')[0]?.getAttribute('sz')
+  const levelSz = [1, 2, 3, 4, 5].map(n => +(byTag(md?.getElementsByTagName('p:bodyStyle')[0] || par0, `a:lvl${n}pPr`)[0]?.getElementsByTagName('a:defRPr')[0]?.getAttribute('sz') || 0))
+  const titleRun = md?.getElementsByTagName('p:titleStyle')[0]?.getElementsByTagName('a:defRPr')[0]
+  const masterTitleBold = titleRun?.getAttribute('b') === '1'
+  const masterTitleColor = colorOf(childOf(titleRun, 'solidFill'))
   const masterBodySz = md?.getElementsByTagName('p:bodyStyle')[0]?.getElementsByTagName('a:defRPr')[0]?.getAttribute('sz')
   const findPh = (list, type, idx) => list.find(p => idx != null && p.idx === idx) || list.find(p => p.type === type || (type === 'ctrTitle' && p.type === 'title') || (type === 'subTitle' && p.type === 'body'))
   const place = p => ({ x: Math.round(p.x * scale), y: Math.round(p.y * scale), w: Math.round(p.w * scale), h: Math.round(p.h * scale), rot: p.rot || 0 })
@@ -1396,8 +1519,58 @@ export async function readPptx(buffer, name = 'Presentation') {
     const rot = x.getAttribute('rot')
     return { x: +(off?.getAttribute('x') || 0), y: +(off?.getAttribute('y') || 0), w: +(ext?.getAttribute('cx') || 0), h: +(ext?.getAttribute('cy') || 0), rot: rot ? +rot / 60000 : 0 }
   }
-  const htmlOf = sp => byTag(sp, 'a:p').map(par => { const t = byTag(par, 'a:t').map(x => x.textContent.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])).join(''); const bullet = byTag(par, 'a:buChar').length || (par.getElementsByTagName('a:pPr')[0]?.getAttribute('lvl') != null && !byTag(par, 'a:buNone').length); return bullet && t ? `<ul><li>${t}</li></ul>` : `<p>${t}</p>` }).join('').replace(/<\/ul><ul>/g, '')
-  const picOf = (rid, rels2) => { const f = rels2.get(rid); const bytes = f && files.get(f); return bytes ? `data:image/${/\.png$/i.test(f) ? 'png' : /\.gif$/i.test(f) ? 'gif' : 'jpeg'};base64,${b64(bytes)}` : null }
+  const fontName = n => { const f = n?.getAttribute('typeface'); return !f ? '' : f === '+mn-lt' ? customTheme?.font : f === '+mj-lt' ? customTheme?.titleFont : f }
+  const h = s => s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
+  /** The paragraphs of a text body as HTML; what differs from the box's own `base` look goes on each run. */
+  const htmlOf = (body, base, rels2, bulleted = false, shrink = 1) => {
+    const plain = base.plain || base // how text without its own settings looks
+    const items = [...(body?.children || [])].filter(n => n.tagName === 'a:p').map(par => {
+      const pPr = childOf(par, 'pPr')
+      const level = +(pPr?.getAttribute('lvl') || 0)
+      const list = childOf(pPr, 'buNone') ? null : childOf(pPr, 'buAutoNum') ? 'ol' : childOf(pPr, 'buChar') || bulleted || (level && !base.free) ? 'ul' : null
+      const align = { ctr: 'center', r: 'right', just: 'justify', l: 'left' }[pPr?.getAttribute('algn')]
+      const levelSize = bulleted && level && levelSz[level] ? levelSz[level] : null
+      const t = [...par.children].map(r => {
+        if (r.tagName === 'a:br') return '<br>'
+        if (r.tagName !== 'a:r' && r.tagName !== 'a:fld') return ''
+        const pr = childOf(r, 'rPr')
+        let out = h(childOf(r, 't')?.textContent || '')
+        if (!out) return ''
+        const sz = +(pr?.getAttribute('sz') || levelSize || 0)
+        const size = Math.round((sz ? px(sz) * shrink : plain.size) * 10) / 10
+        const color = colorOf(childOf(pr, 'solidFill')) || plain.color
+        const font2 = fontName(childOf(pr, 'latin')) || plain.font
+        const b = pr?.getAttribute('b') ?? (plain.bold ? '1' : '0')
+        const css = [Math.abs(size - base.size) > 0.6 ? `font-size:${size}px` : '', color && color !== base.color ? `color:${color}` : '', font2 && font2 !== base.font ? `font-family:${font2.replace(/[;:"'<>]/g, '')}` : '', b === '0' && base.bold ? 'font-weight:400' : ''].filter(Boolean).join(';')
+        if (b === '1' && !base.bold) out = `<strong>${out}</strong>`
+        if (pr?.getAttribute('i') === '1') out = `<em>${out}</em>`
+        if (/^(sng|dbl|heavy|wavy|dash|dot)/.test(pr?.getAttribute('u') || '')) out = `<u>${out}</u>`
+        if (/^(sng|dbl)Strike$/.test(pr?.getAttribute('strike') || '')) out = `<s>${out}</s>`
+        const up = +(pr?.getAttribute('baseline') || 0)
+        if (up) out = up > 0 ? `<sup>${out}</sup>` : `<sub>${out}</sub>`
+        if (css) out = `<span style="${css}">${out}</span>`
+        const url = rels2.get(childOf(pr, 'hlinkClick')?.getAttribute('r:id'))
+        return /^(https?:|mailto:)/i.test(url || '') ? `<a href="${h(url)}">${out}</a>` : out
+      }).join('')
+      return { level, list: t ? list : null, t, css: align && align !== (base.align || 'left') ? ` style="text-align:${align}"` : '' }
+    })
+    let at = 0
+    const nest = level => {
+      const tag = items[at].list
+      let out = ''
+      while (at < items.length && items[at].list && items[at].level >= level) {
+        if (items[at].level > level) { const inner = nest(items[at].level); out = out ? out.replace(/<\/li>$/, inner + '</li>') : `<li>${inner}</li>`; continue }
+        if (items[at].list !== tag) break
+        out += `<li${items[at].css}>${items[at].t}</li>`
+        at++
+      }
+      return `<${tag}>${out}</${tag}>`
+    }
+    let out = ''
+    while (at < items.length) { if (items[at].list) out += nest(0); else { out += `<p${items[at].css}>${items[at].t || '<br>'}</p>`; at++ } }
+    return out
+  }
+  const picOf = (rid, rels2) => { const f = rels2.get(rid); const bytes = f && /\.(png|jpe?g|gif)$/i.test(f) && files.get(f); return bytes ? `data:image/${/\.png$/i.test(f) ? 'png' : /\.gif$/i.test(f) ? 'gif' : 'jpeg'};base64,${b64(bytes)}` : null }
   /** The fill set directly on `node` (spPr or bgPr; its line's fill is not it): colour, gradient or picture. */
   const fillOf = (node, rels2) => {
     const own = [...node.children]
@@ -1414,46 +1587,114 @@ export async function readPptx(buffer, name = 'Presentation') {
     return null
   }
   /** Objects of one part (slide or master); `layoutPh` resolves placeholders without their own position. */
-  const objectsOf = (d, path, layoutPh, keepPlaceholders = true) => {
-    const rels2 = new Map(relsOf(path).map(r => [r.id, r.target]))
+  const objectsOf = async (d, path, layoutPh, keepPlaceholders = true) => {
+    const rels2 = new Map(relationsOf(files, path).map(r => [r.id, r.target]))
     const objects = []
-    const tree = d.getElementsByTagName('p:spTree')[0]
-    if (!tree) return objects
-    for (const node of tree.children) {
-      const tag = node.tagName
-      if (tag === 'p:sp') {
-        const ph = byTag(node, 'p:ph')[0]
-        if (ph && !keepPlaceholders) continue
-        const type = ph?.getAttribute('type') || (ph ? 'body' : null)
-        if (ph && ['dt', 'sldNum', 'ftr'].includes(type) && !byTag(node, 'a:t').some(t => t.textContent.trim())) continue
-        let p = pos(node)
-        const from = ph ? findPh(layoutPh, type, ph.getAttribute('idx')) || findPh(masterPh, type, ph.getAttribute('idx')) : null
-        if (!p && from) p = from
-        if (!p) continue
-        const geom = byTag(node, 'a:prstGeom')[0]?.getAttribute('prst') || 'rect'
-        const spPr = byTag(node, 'p:spPr')[0]
-        const fillColor = spPr ? fillOf(spPr, rels2) : null
-        const rPr = byTag(node, 'a:rPr')[0]
-        const isTitle = type === 'title' || type === 'ctrTitle'
-        const szRaw = rPr?.getAttribute('sz') || from?.sz || (isTitle ? masterTitleSz : ph ? masterBodySz : null)
-        const size = szRaw ? Math.round(+szRaw / 100 / 0.75) : isTitle ? 44 : 24
-        const color = colorOf(rPr) || (customTheme ? (isTitle ? customTheme.title : customTheme.text) : null)
-        const isText = byTag(node, 'p:cNvSpPr')[0]?.getAttribute('txBox') === '1' || ph || !fillColor
-        const textFill = isText && fillColor ? { fill: fillColor } : {}
+    // `at` turns coordinates inside groups into slide coordinates.
+    const visit = async (nodes, at) => {
+      for (const node of nodes) {
+        const tag = node.tagName
+        const own = n => { const p = pos(n); return p && at(p) }
+        if (tag === 'mc:AlternateContent') { await visit((childOf(node, 'Fallback') || childOf(node, 'Choice'))?.children || [], at); continue }
+        if (tag === 'p:grpSp') {
+          const x = byTag(childOf(node, 'grpSpPr') || node, 'a:xfrm')[0]
+          const n = (name, a) => +(childOf(x, name)?.getAttribute(a) || 0)
+          const [ox, oy, w, hh, cx, cy, cw, ch] = [n('off', 'x'), n('off', 'y'), n('ext', 'cx'), n('ext', 'cy'), n('chOff', 'x'), n('chOff', 'y'), n('chExt', 'cx'), n('chExt', 'cy')]
+          const kx = cw ? w / cw : 1
+          const ky = ch ? hh / ch : 1
+          await visit(node.children, p => at({ ...p, x: ox + (p.x - cx) * kx, y: oy + (p.y - cy) * ky, w: p.w * kx, h: p.h * ky }))
+          continue
+        }
         const sid = byTag(node, 'p:cNvPr')[0]?.getAttribute('id')
-        const base = { id: crypto.randomUUID(), sid, ...place(p), html: htmlOf(node) }
-        const alignAttr = byTag(node, 'a:pPr')[0]?.getAttribute('algn')
-        const align = { ctr: 'center', r: 'right', just: 'justify' }[alignAttr] || (type === 'ctrTitle' || type === 'subTitle' ? 'center' : undefined)
-        objects.push(isText ? { ...base, ...textFill, type: 'text', html: base.html || '<p></p>', size, ...(color ? { color } : {}), ...(rPr?.getAttribute('b') === '1' || isTitle ? { bold: rPr?.getAttribute('b') !== '0' && isTitle ? true : rPr?.getAttribute('b') === '1' } : {}), ...(align ? { align } : {}), ...(customTheme ? { font: isTitle ? customTheme.titleFont : customTheme.font } : {}) }
-          : { ...base, type: 'shape', shape: Object.entries(GEOM).find(([, v]) => v === geom)?.[0] || 'rect', fill: fillColor, size, color: color || '#ffffff', align: 'center', valign: 'middle' })
-      } else if (tag === 'p:pic') {
-        const rid = byTag(node, 'a:blip')[0]?.getAttribute('r:embed')
-        const file = rels2.get(rid)
-        const bytes = file && files.get(file)
-        const p = pos(node)
-        if (bytes && p) objects.push({ id: crypto.randomUUID(), sid: byTag(node, 'p:cNvPr')[0]?.getAttribute('id'), type: 'image', ...place(p), src: `data:image/${/\.png$/i.test(file) ? 'png' : /\.gif$/i.test(file) ? 'gif' : 'jpeg'};base64,${b64(bytes)}` })
+        const alt = byTag(node, 'p:cNvPr')[0]?.getAttribute('descr') || ''
+        const spPr = childOf(node, 'spPr')
+        const ln = childOf(spPr, 'ln')
+        const look = childOf(node, 'style')
+        const lineColor = childOf(ln, 'noFill') ? null : colorOf(childOf(ln, 'solidFill')) || (+(childOf(look, 'lnRef')?.getAttribute('idx') || 0) ? colorOf(childOf(look, 'lnRef')) : null)
+        const strokeWidth = ln?.getAttribute('w') ? Math.round(+ln.getAttribute('w') / 12700 * 10) / 10 : undefined
+        if (tag === 'p:cxnSp') {
+          const p = own(node)
+          if (!p) continue
+          const flip = byTag(node, 'a:xfrm')[0]
+          const down = (flip?.getAttribute('flipV') === '1') !== (flip?.getAttribute('flipH') === '1') ? -1 : 1
+          const q = place(p)
+          const len = Math.round(Math.hypot(q.w, q.h))
+          objects.push({ id: crypto.randomUUID(), sid, type: 'shape', shape: 'line', x: Math.round(q.x + q.w / 2 - len / 2), y: Math.round(q.y + q.h / 2 - 10), w: len, h: 20, rot: Math.round((Math.atan2(down * q.h, q.w) * 180 / Math.PI + q.rot) * 10) / 10, stroke: lineColor || '#333333', strokeWidth: strokeWidth || 1.5 })
+        } else if (tag === 'p:sp') {
+          const ph = byTag(node, 'p:ph')[0]
+          if (ph && !keepPlaceholders) continue
+          const type = ph?.getAttribute('type') || (ph ? 'body' : null)
+          if (ph && ['dt', 'sldNum', 'ftr'].includes(type) && !byTag(node, 'a:t').some(t => t.textContent.trim())) continue
+          const from = ph ? findPh(layoutPh, type, ph.getAttribute('idx')) || findPh(masterPh, type, ph.getAttribute('idx')) : null
+          const p = own(node) || (from && at(from))
+          if (!p) continue
+          const geom = byTag(node, 'a:prstGeom')[0]?.getAttribute('prst') || 'rect'
+          const plainFill = spPr && !!childOf(spPr, 'noFill')
+          const fillColor = spPr ? fillOf(spPr, rels2) || (!plainFill && +(childOf(look, 'fillRef')?.getAttribute('idx') || 0) ? colorOf(childOf(look, 'fillRef')) : null) : null
+          const body = childOf(node, 'txBody')
+          const bodyPr = childOf(body, 'bodyPr')
+          const rPr = byTag(node, 'a:rPr')[0]
+          const isTitle = type === 'title' || type === 'ctrTitle'
+          const shrink = +(childOf(bodyPr, 'normAutofit')?.getAttribute('fontScale') || 100000) / 100000
+          const szRaw = rPr?.getAttribute('sz') || from?.sz || (isTitle ? masterTitleSz : ph ? masterBodySz : null)
+          const unset = { size: Math.round(px(+(from?.sz || (isTitle ? masterTitleSz : ph ? masterBodySz : null) || 1800)) * shrink), color: colorOf(childOf(look, 'fontRef')) || (isTitle ? masterTitleColor : null) || customTheme?.text || null, font: (isTitle ? customTheme?.titleFont : customTheme?.font) || '', bold: isTitle && masterTitleBold }
+          const size = szRaw ? Math.round(px(+szRaw) * shrink) : unset.size
+          const color = colorOf(childOf(rPr, 'solidFill')) || unset.color
+          const isText = byTag(node, 'p:cNvSpPr')[0]?.getAttribute('txBox') === '1' || ph || (!fillColor && !lineColor && geom === 'rect')
+          const list = body && !isTitle && ph && ['body', 'obj'].includes(type) && !from?.plain
+          const aligns = [...(body?.children || [])].filter(n => n.tagName === 'a:p').map(n => childOf(n, 'pPr')?.getAttribute('algn'))
+          const alignAttr = aligns.length && aligns.every(a => a === aligns[0]) ? aligns[0] || from?.algn : from?.algn
+          const align = { ctr: 'center', r: 'right', just: 'justify', l: 'left' }[alignAttr] || (type === 'ctrTitle' || type === 'subTitle' ? 'center' : isText ? undefined : 'center')
+          const valign = { ctr: 'middle', b: 'bottom', t: 'top' }[bodyPr?.getAttribute('anchor') || from?.anchor] || (isText ? undefined : 'middle')
+          const bold = isTitle && rPr?.getAttribute('b') == null ? unset.bold : !!body && [...byTag(body, 'a:r')].length > 0 && byTag(body, 'a:r').every(r => childOf(r, 'rPr')?.getAttribute('b') === '1')
+          const font2 = fontName(childOf(rPr, 'latin')) || (customTheme ? (isTitle ? customTheme.titleFont : customTheme.font) : '')
+          const html = htmlOf(body, { size, color, font: font2, bold, align, free: !ph, plain: unset }, rels2, list, shrink)
+          const base = { id: crypto.randomUUID(), sid, ...place(p), html }
+          const looks = { size, ...(color ? { color } : {}), ...(bold ? { bold: true } : {}), ...(align && align !== 'left' ? { align } : {}), ...(valign && valign !== 'top' ? { valign } : {}), ...(font2 ? { font: font2 } : {}) }
+          const line = lineColor ? { stroke: lineColor, strokeWidth: strokeWidth || 1 } : {}
+          const shape = Object.entries(GEOM).find(([, v]) => v === geom)?.[0]
+          objects.push(isText ? { ...base, ...(fillColor ? { fill: fillColor } : {}), ...line, type: 'text', html: html || '<p></p>', ...looks }
+            : { ...base, type: 'shape', shape: shape || 'rect', ...(shape ? {} : { geom }), fill: fillColor, ...line, ...looks, ...(/^(<p><br><\/p>)*$/.test(html) ? { html: '' } : {}) })
+        } else if (tag === 'p:pic') {
+          const p = own(node)
+          const src = p && picOf(byTag(node, 'a:blip')[0]?.getAttribute('r:embed'), rels2)
+          if (!src) continue
+          const cut = byTag(node, 'a:srcRect')[0]
+          const crop = cut && Object.fromEntries(['l', 't', 'r', 'b'].map(k => [k, +(cut.getAttribute(k) || 0) / 100000]).filter(([, v]) => v > 0))
+          objects.push({ id: crypto.randomUUID(), sid, type: 'image', ...place(p), src, ...(alt ? { alt } : {}), ...(crop && Object.keys(crop).length ? { crop } : {}) })
+        } else if (tag === 'p:graphicFrame') {
+          const x = childOf(node, 'xfrm')
+          const n = (name, a) => +(childOf(x, name)?.getAttribute(a) || 0)
+          const p = place(at({ x: n('off', 'x'), y: n('off', 'y'), w: n('ext', 'cx'), h: n('ext', 'cy') }))
+          const tbl = byTag(node, 'a:tbl')[0]
+          if (tbl) {
+            const grid = byTag(tbl, 'a:gridCol').map(g => +g.getAttribute('w') * scale)
+            const styled = childOf(tbl, 'tblPr')
+            const head = styled?.getAttribute('firstRow') === '1' && tagOf(styled, 'tableStyleId')
+            const accent = scheme.accent1 || '#4472c4'
+            const first = byTag(tbl, 'a:rPr')[0]
+            const size = first?.getAttribute('sz') ? Math.round(px(+first.getAttribute('sz'))) : Math.round(px(1800))
+            const color = customTheme?.text || '#222222'
+            const rows = byTag(tbl, 'a:tr').map((tr, i) => `<tr style="height:${Math.round(+tr.getAttribute('h') * scale)}px">` + [...tr.children].filter(c => c.tagName === 'a:tc').map((c, j) => {
+              if (c.getAttribute('hMerge') === '1' || c.getAttribute('vMerge') === '1') return ''
+              const pr = childOf(c, 'tcPr')
+              const fill2 = pr && !childOf(pr, 'noFill') ? colorOf(childOf(pr, 'solidFill')) : null
+              const bg = fill2 || (head && i === 0 ? accent : head && !childOf(pr, 'noFill') && i % 2 ? '#e9edf4' : null)
+              const css = [i ? '' : `width:${Math.round(grid[j] || 0)}px`, bg ? `background-color:${bg}` : '', head && i === 0 && !fill2 ? 'color:#ffffff' : '', { ctr: 'vertical-align:middle', b: 'vertical-align:bottom' }[pr?.getAttribute('anchor')] || ''].filter(Boolean).join(';')
+              const el = i === 0 && head ? 'th' : 'td'
+              const inner = htmlOf(childOf(c, 'txBody'), { size, color: head && i === 0 ? '#ffffff' : color, font: customTheme?.font, bold: el === 'th', free: true }, rels2).replace(/^<p>([\s\S]*)<\/p>$/, (m, b) => (b.includes('<p') ? m : b))
+              return `<${el}${+(c.getAttribute('gridSpan') || 1) > 1 ? ` colspan="${c.getAttribute('gridSpan')}"` : ''}${+(c.getAttribute('rowSpan') || 1) > 1 ? ` rowspan="${c.getAttribute('rowSpan')}"` : ''}${css ? ` style="${css}"` : ''}>${inner}</${el}>`
+            }).join('') + '</tr>')
+            objects.push({ id: crypto.randomUUID(), sid, type: 'text', ...p, html: `<table>${rows.join('')}</table>`, size, color, font: customTheme?.font })
+            continue
+          }
+          const chartDoc = doc(rels2.get(relId(tagOf(node, 'chart'))))
+          const chart = chartDoc && chartOf(chartDoc)
+          if (chart) objects.push({ id: crypto.randomUUID(), sid, type: 'image', ...p, chart, alt: alt || chart.title || 'Chart', src: await svgToPng(chartSvg(chart, chart.type, chart.title, Math.max(200, p.w), Math.max(120, p.h)), 2) })
+        }
       }
     }
+    await visit(d.getElementsByTagName('p:spTree')[0]?.children || [], p => p)
     return objects
   }
   const bgOf = (d, path) => { const bgPr = d?.getElementsByTagName('p:bgPr')[0]; return bgPr ? fillOf(bgPr, new Map(relsOf(path).map(r => [r.id, r.target]))) : null }
@@ -1465,7 +1706,7 @@ export async function readPptx(buffer, name = 'Presentation') {
     const srels = relsOf(path)
     const layoutPath = srels.find(r => r.type === 'slideLayout')?.target
     const layoutPh = layoutPath ? phIndex(layoutPath) : []
-    const objects = objectsOf(sx, path, layoutPh)
+    const objects = await objectsOf(sx, path, layoutPh)
     const notesFile = srels.find(r => r.type === 'notesSlide')?.target
     const nd = notesFile && doc(notesFile)
     const notes = nd ? byTag(nd, 'p:sp').filter(s2 => byTag(s2, 'p:ph')[0]?.getAttribute('type') === 'body').map(s2 => byTag(s2, 'a:p').map(p => byTag(p, 'a:t').map(t => t.textContent).join('')).join('\n')).join('\n') : ''
@@ -1486,7 +1727,7 @@ export async function readPptx(buffer, name = 'Presentation') {
       if (kind === 'path') {
         const nums = (byTag(ctn, 'p:animMotion')[0]?.getAttribute('path') || '').match(/-?\d*\.?\d+(e-?\d+)?/gi)?.map(Number) || []
         a.dx = nums.length >= 2 ? Math.round(nums[nums.length - 2] * SLIDE_W) : 0
-        a.dy = nums.length >= 2 ? Math.round(nums[nums.length - 1] * SLIDE_H) : 0
+        a.dy = nums.length >= 2 ? Math.round(nums[nums.length - 1] * tall) : 0
       }
       if (!o.anim) o.anim = a; else (o.more ||= []).push(a)
     }
@@ -1494,8 +1735,8 @@ export async function readPptx(buffer, name = 'Presentation') {
     const ld = layoutPath && doc(layoutPath)
     slides.push({ id: crypto.randomUUID(), objects, bg: bgOf(sx, path) || bgOf(ld, layoutPath), notes, transition, ...(advTm ? { advance: +advTm / 1000 } : {}), ...(sx.documentElement.getAttribute('show') === '0' ? { hidden: true } : {}) })
   }
-  const master = md ? { objects: objectsOf(md, masterPath, [], false).map(o => { delete o.sid; return o }) } : null
-  return { kind: 'deck', name, slides, theme: customTheme ? 'custom' : 'light', ...(customTheme ? { customTheme } : {}), ...(master?.objects.length ? { master } : {}), ...(bgOf(md, masterPath) ? { bg: bgOf(md, masterPath) } : {}) }
+  const master = md ? { objects: (await objectsOf(md, masterPath, [], false)).map(o => { delete o.sid; return o }) } : null
+  return { kind: 'deck', name, slides, ...(tall !== SLIDE_H ? { h: tall } : {}), theme: customTheme ? 'custom' : 'light', ...(customTheme ? { customTheme } : {}), ...(master?.objects.length ? { master } : {}), ...(bgOf(md, masterPath) ? { bg: bgOf(md, masterPath) } : {}) }
 }
 
 export { SLIDE_W, SLIDE_H }
