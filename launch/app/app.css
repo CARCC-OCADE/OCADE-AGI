@@ -1021,7 +1021,8 @@ button.mstat:hover { background: #ffffff22; }
 .studio-menubar { display: flex; flex-wrap: wrap; gap: 2px; }
 .studio-menubar button { appearance: none; border: 0; background: transparent; padding: 4px 9px; border-radius: var(--r-sm); font: .86rem var(--font); color: var(--ink); cursor: var(--hand, pointer); }
 .studio-menubar button:hover, .studio-menubar button[aria-expanded=true] { background: var(--active); }
-.studio-info { margin-inline-start: auto; font: .78rem var(--mono, monospace); color: var(--ink-3, var(--ink-2)); }
+.studio-facts { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 2px 12px; justify-content: flex-end; font-size: .78rem; color: var(--ink-2); }
+.studio-info { font: .78rem var(--mono, monospace); color: var(--ink-3, var(--ink-2)); }
 .studio-options { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-lg); font-size: .82rem; min-height: 58px; }
 .studio-opt { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .studio-opt input[type=range] { width: 96px; }
@@ -1087,6 +1088,10 @@ button.mstat:hover { background: #ffffff22; }
 .studio-field { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: center; font-size: .86rem; }
 .studio-field input[type=color] { height: 30px; padding: 2px; }
 .studio-curve { width: 256px; height: 256px; border: 1px solid var(--line); background: #fff; touch-action: none; grid-column: 1 / -1; }
+.studio-recent { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 50dvh; overflow-y: auto; min-width: 0; }
+.studio-recent label { display: flex; gap: 10px; align-items: center; min-height: 52px; padding: 4px 6px; border-radius: var(--r-sm); font-size: .86rem; }
+.studio-recent label:has(:checked) { background: var(--active); }
+.studio-recent img { width: 56px; height: 44px; object-fit: contain; flex: none; }
 .studio-note { margin: 0; font-size: .84rem; line-height: 1.6; }
 .studio[data-mode=simple] .studio-menubar, .studio[data-mode=simple] .studio-options, .studio[data-mode=simple] .studio-toolbar,
 .studio[data-mode=simple] .studio-side, .studio[data-mode=simple] .studio-info { display: none; }

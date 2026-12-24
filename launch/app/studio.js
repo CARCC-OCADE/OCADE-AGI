@@ -10,10 +10,11 @@ import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pix
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { writePsd, readPsd } from './studio-psd.js'
 import { perspective, warp, WARPS, pathShape } from './studio-warp.js'
-import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
+import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, visual, transformAll, transformLayer, selectionAlpha, combine, selectionFromMask,
   History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId, layer, selectShape } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
 import * as ops from './studio-ops.js'
+import * as keep from './studio-save.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
 
 export { script }
@@ -35,6 +36,7 @@ const PATTERNS = {
   Grid: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#888888'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16) },
   Diagonal: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.strokeStyle = '#111111'; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, 20); g.lineTo(20, -4); g.stroke() }
 }
+const alphaOf = img => Uint8Array.from({ length: img.width * img.height }, (_, p) => img.data[p * 4 + 3])
 const tile = draw => { const c = canvas(16, 16); draw(c.getContext('2d')); return c }
 /** Channel index in RGBA pixels; 'rgb' is the composite. */
 const CHANNEL = { r: 0, g: 1, b: 2, a: 3 }
@@ -80,19 +82,6 @@ const FILTERS = [
 const fieldsOf = list => list.map(([key, label, a, b, value, step = 1]) => Array.isArray(a) ? { key, label, type: 'select', options: a, value: b }
   : typeof a === 'boolean' ? { key, label, type: 'check', value: a } : { key, label, type: 'range', min: a, max: b, value, step })
 
-// ---------- autosave (IndexedDB: a picture with layers is too big for localStorage) ----------
-const store = (mode, fn) => new Promise((resolve, reject) => {
-  const req = indexedDB.open('ocade-studio', 1)
-  req.onupgradeneeded = () => req.result.createObjectStore('docs')
-  req.onerror = () => reject(req.error)
-  req.onsuccess = () => {
-    const t = req.result.transaction('docs', mode)
-    const r = fn(t.objectStore('docs'))
-    t.oncomplete = () => resolve(r.result)
-    t.onerror = () => reject(t.error)
-  }
-})
-
 export async function studioPage(root, ctx, query = '') {
   const { el, say, api, openMenu } = ctx
   const S = {
@@ -119,6 +108,7 @@ export async function studioPage(root, ctx, query = '') {
   const stage = el('div', { className: 'studio-stage', tabIndex: 0, ariaLabel: 'Picture' }, sheet)
   const status = el('p', { className: 'studio-status', role: 'status' })
   const info = el('span', { className: 'studio-info', textContent: '1080 × 1080 px' })
+  const saved2 = el('span', { className: 'studio-saved' })
   const optionsBar = el('div', { className: 'studio-options', role: 'toolbar', ariaLabel: 'Tool options' })
   const toolbar = el('div', { className: 'studio-toolbar', role: 'toolbar', ariaLabel: 'Tools', ariaOrientation: 'vertical' })
   const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
@@ -319,8 +309,12 @@ export async function studioPage(root, ctx, query = '') {
   S.pan = (dx, dy) => { stage.scrollLeft += dx; stage.scrollTop += dy }
   S.cursor = p => { S.agent = p; S.render() }
   S.refresh = () => { drawLayers(); drawHistory(); drawColours(); drawChannels(); S.render() }
-  let saveTimer
+  const kept = how => {
+    saved2.textContent = how === 'saved' ? 'Saved on this device' : how === 'saving' ? 'Saving…' : ''
+    if (how === 'failed') say2('This browser is out of space; export your picture to keep it.')
+  }
   S.commit = label => {
+    settle()
     if (S.chanBase) {
       // A single channel was chosen: the stroke keeps only that channel, the others come back from before it.
       const { l, img, c } = S.chanBase
@@ -329,9 +323,9 @@ export async function studioPage(root, ctx, query = '') {
     }
     S.history.push(label, S.doc)
     S.refresh()
-    clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => store('readwrite', s => s.put(serialize(S.doc), 'current')).catch(() => say2('This browser is out of space; export your picture to keep it.')), 700)
+    keepStep()
   }
+  const keepStep = () => keep.touch(() => S.history.entries[S.history.at].state, kept)
   S.setColors = (fg, bg) => { S.fg = fg; S.bg = bg; drawColours(); textFollow({ color: fg }) }
 
   // ---------- pointer ----------
@@ -449,7 +443,11 @@ export async function studioPage(root, ctx, query = '') {
     current().up?.(S, at(e), e)
     S.chanBase = null
   }
-  over.onpointercancel = e => { touches.delete(e.pointerId); gesture = null; pending = null; down = false }
+  over.onpointercancel = e => {
+    // The system took the pointer (a call, a notification, a pinch): what was drawn so far is a finished step.
+    touches.delete(e.pointerId); gesture = null; pending = null
+    if (down) { down = false; current().up?.(S, S.pointer || at(e), e); S.chanBase = null }
+  }
   over.onpointerleave = () => { S.pointer = null; S.render() }
   over.ondblclick = e => { const gi = guideAt(e); gi >= 0 ? editGuide(gi) : current().dbl?.(S) }
   stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); S.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e) } }, { passive: false })
@@ -502,7 +500,10 @@ export async function studioPage(root, ctx, query = '') {
     el('button', { type: 'button', className: 'studio-tool small', textContent: '◫', ariaLabel: 'Paint on layer mask', title: 'Paint on the layer mask (\\)', ariaPressed: String(S.maskEdit),
       onclick: () => { S.maskEdit = !S.maskEdit; if (S.maskEdit && !ops.active(S)?.mask) say2('This layer has no mask: Layer → Add Mask first.'); drawTools() } }))
   }
+  /** A free transform still open is kept, not lost, when the person goes on to something else. */
+  const settle = () => toolById('transform').apply(S)
   function pick(id) {
+    settle()
     current().onKey?.(S, { key: 'Escape' })
     S.tool = id
     drawTools()
@@ -527,7 +528,7 @@ export async function studioPage(root, ctx, query = '') {
       num.onchange = () => { slider.value = num.value; set(+num.value) }
       return el('label', { className: 'studio-opt' }, spec.label + ' ', slider, num)
     }), o.hardness != null && o.size != null ? brushPresets(o) : '',
-    t.id === 'transform' ? [el('button', { type: 'button', className: 'btn small', textContent: 'Apply', onclick: () => t.apply(S) }), el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => t.cancel(S) })] : '',
+    ...(t.id === 'transform' ? [el('button', { type: 'button', className: 'btn small', textContent: 'Apply', onclick: () => t.apply(S) }), el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => t.cancel(S) })] : []),
     t.id === 'crop' ? el('button', { type: 'button', className: 'btn small', textContent: 'Apply crop', onclick: () => t.apply(S) }) : '',
     t.id === 'polyLasso' ? el('button', { type: 'button', className: 'btn small', textContent: 'Close selection', onclick: () => t.finish(S) }) : '')
   }
@@ -577,7 +578,7 @@ export async function studioPage(root, ctx, query = '') {
   }
   function drawHistory() {
     historyList.replaceChildren(...S.history.entries.map((e, i) => el('li', {}, el('button', { type: 'button', textContent: e.label, ariaCurrent: i === S.history.at ? 'true' : undefined,
-      className: i > S.history.at ? 'undone' : '', onclick: () => { S.history.go(S.doc, i); S.refresh() } }))))
+      className: i > S.history.at ? 'undone' : '', onclick: () => { toolById('transform').cancel(S); S.history.go(S.doc, i); S.refresh(); keepStep() } }))))
     historyList.scrollTop = historyList.scrollHeight // only the list moves: scrolling the whole side panel here pulled the layers from under the pointer
   }
   function drawColours() {
@@ -591,12 +592,16 @@ export async function studioPage(root, ctx, query = '') {
   }
 
   // ---------- dialogs ----------
-  /** A form in the studio dialog; `live(values)` previews while it is open. Resolves the values, or null. */
-  function form(title, fields, { live, ok = 'OK' } = {}) {
+  /** A form in the studio dialog; `live(values)` previews while it is open, `link(key, values)` gives the fields that follow a changed one. Resolves the values, or null. */
+  function form(title, fields, { live, link, ok = 'OK' } = {}) {
     const values = Object.fromEntries(fields.map(f => [f.key, f.value]))
     let pending = 0
+    const inputs = {}
+    const follow = key => { for (const [k, v] of Object.entries(link?.(key, values) || {})) { values[k] = v; if (inputs[k]) inputs[k].value = v } }
     const changed = () => { if (live && !pending) pending = requestAnimationFrame(() => { pending = 0; live({ ...values }) }) }
     const rows = fields.map(f => {
+      if (f.type === 'pictures') return el('fieldset', { className: 'studio-recent' }, el('legend', { textContent: f.label }), ...f.options.map(([v, t, src]) => el('label', {},
+        el('input', { type: 'radio', name: f.key, value: v, checked: v === f.value, onchange: () => { values[f.key] = v } }), el('img', { src, alt: '' }), el('span', { textContent: t }))))
       if (f.type === 'curve') return curveField(values, f, changed)
       if (f.type === 'note') return el('p', { className: 'studio-note', textContent: f.label })
       if (f.type === 'histogram') {
@@ -610,14 +615,15 @@ export async function studioPage(root, ctx, query = '') {
         f.bins.forEach((n, x) => { const hgt = Math.min(80, (n / top) * 76); hg.fillRect(x, 80 - hgt, 1, hgt) })
         return el('div', { className: 'studio-field' }, c)
       }
-      if (f.type === 'check') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: 'checkbox', checked: !!f.value, onchange: e => { values[f.key] = e.target.checked; changed() } }))
+      if (f.type === 'check') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: 'checkbox', checked: !!f.value, onchange: e => { values[f.key] = e.target.checked; follow(f.key); changed() } }))
       if (f.type === 'select') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('select', { onchange: e => { values[f.key] = e.target.value; changed() } },
         ...f.options.map(([v, t]) => el('option', { value: v, textContent: t, selected: String(f.value) === String(v) }))))
       if (f.type === 'color' || f.type === 'text') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: f.type, value: f.value, oninput: e => { values[f.key] = e.target.value; changed() } }))
       const num = el('input', { type: 'number', min: f.min, max: f.max, step: f.step || 1, value: f.value, ariaLabel: f.label, className: 'studio-num' })
       const slider = f.type === 'range' ? el('input', { type: 'range', min: f.min, max: f.max, step: f.step || 1, value: f.value, ariaLabel: f.label + ' slider' }) : ''
       if (slider) slider.oninput = () => { num.value = slider.value; values[f.key] = +slider.value; changed() }
-      num.oninput = () => { if (slider) slider.value = num.value; values[f.key] = +num.value; changed() }
+      num.oninput = () => { if (slider) slider.value = num.value; values[f.key] = +num.value; follow(f.key); changed() }
+      inputs[f.key] = num
       return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), slider, num)
     })
     dialog.replaceChildren(el('form', { method: 'dialog' }, el('h3', { textContent: title }), ...rows,
@@ -684,6 +690,7 @@ export async function studioPage(root, ctx, query = '') {
     const done = await form(title.replace('…', ''), list, { live: show })
     if (!done) { l.canvas = original; l.v++; S.render(); return }
     show(done)
+    l.text = null
     rec(done)
     S.commit(title.replace('…', ''))
   }
@@ -705,40 +712,75 @@ export async function studioPage(root, ctx, query = '') {
     files.click()
   })
   const imageFromFile = file => loadImage(URL.createObjectURL(file))
+  /** Another picture takes this one's place. What was there is kept under File → Recent pictures. */
+  async function replace(doc, label) {
+    toolById('transform').cancel(S)
+    const before = S.history.entries.length > 1 || S.reopened ? { ...S.doc, layers: S.doc.layers.map(l => ({ ...l })) } : null
+    Object.assign(S.doc, doc)
+    S.quick = null
+    S.maskEdit = false
+    S.fit(); S.commit(label)
+    drawTools()
+    say2(label === 'New' ? `New picture, ${S.doc.width} × ${S.doc.height}.` : `Opened ${label.slice(5)}.`)
+    if (before) keep.archive(before, before.layers[0]?.name || 'Picture').catch(() => {})
+  }
   async function openFile(file, asLayer = false) {
     if (/\.(ocadeimg|json)$/i.test(file.name)) {
-      try {
-        const doc = await deserialize(JSON.parse(await file.text()))
-        Object.assign(S.doc, doc)
-        S.fit(); S.commit('Open ' + file.name)
-      } catch (e) { say2(e.message) }
-      return
+      let doc
+      try { doc = await deserialize(JSON.parse(await file.text())) } catch (e) { return say2(e instanceof SyntaxError ? `${file.name} is not an OCADE image project.` : e.message) }
+      return replace(doc, 'Open ' + file.name)
     }
     if (/\.psd$/i.test(file.name)) {
-      try {
-        const psd = readPsd(await file.arrayBuffer())
-        const doc = newDoc(psd.width, psd.height, 'transparent')
-        doc.layers = psd.layers.map(p => {
-          const l = layer(psd.width, psd.height, { name: p.name, opacity: p.opacity, visible: p.visible, blend: p.blend, clip: p.clip })
-          l.canvas.getContext('2d').putImageData(new ImageData(p.image.data, p.image.width, p.image.height), p.left, p.top)
-          return l
-        })
-        doc.active = doc.layers.length - 1
-        Object.assign(S.doc, doc)
-        S.fit(); S.commit('Open ' + file.name)
-      } catch (e) { say2(e.message) }
+      let psd
+      try { psd = readPsd(await file.arrayBuffer()) } catch (e) { return say2(e instanceof RangeError ? `${file.name} is damaged or cut off, so it cannot be opened.` : e.message) }
+      const doc = newDoc(psd.width, psd.height, 'transparent')
+      const ids = new Map([[null, null]])
+      for (const p of psd.layers) ids.set(p.id, nextId())
+      doc.layers = psd.layers.map(p => psdLayer(psd, p, ids))
+      doc.active = doc.layers.length - 1
+      await replace(doc, 'Open ' + file.name)
+      if (psd.notes.length) say2(`Opened. Not carried over from Photoshop: ${psd.notes.join(', ')}.`)
       return
     }
     if (!file.type.startsWith('image/')) return say2(`${file.name} is not a picture.`)
     let img
-    try { img = await imageFromFile(file) } catch (e) { return say2(e.message) }
+    try { img = await imageFromFile(file) } catch { return say2(/\.hei[cf]$/i.test(file.name) ? 'This browser cannot read HEIC photos. Save it as JPG on your phone first, or open it in Safari.' : `${file.name} could not be read as a picture. It may be damaged.`) }
     if (asLayer) { ops.place(S, img, file.name.replace(/\.\w+$/, '')); S.commit('Place') ; return }
-    const w = Math.min(8000, img.naturalWidth)
-    const h = Math.min(8000, img.naturalHeight)
-    Object.assign(S.doc, newDoc(w, h, 'transparent'))
-    S.doc.layers[0].canvas.getContext('2d').drawImage(img, 0, 0, w, h)
-    S.doc.layers[0].name = file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Background'
-    S.fit(); S.commit('Open ' + file.name)
+    const k = Math.min(1, 8000 / img.naturalWidth, 8000 / img.naturalHeight)
+    const w = Math.max(1, Math.round(img.naturalWidth * k))
+    const h = Math.max(1, Math.round(img.naturalHeight * k))
+    const doc = newDoc(w, h, 'transparent')
+    const g2 = doc.layers[0].canvas.getContext('2d')
+    g2.imageSmoothingQuality = 'high'
+    g2.drawImage(img, 0, 0, w, h)
+    doc.layers[0].name = file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Background'
+    await replace(doc, 'Open ' + file.name)
+    if (k < 1) say2(`This picture was ${img.naturalWidth} × ${img.naturalHeight}. It is now ${w} × ${h}, the largest size the studio works with.`)
+  }
+  /** One .psd layer or group as a studio layer, its mask included. */
+  function psdLayer(psd, p, ids) {
+    const l = layer(psd.width, psd.height, { id: ids.get(p.id), group: ids.get(p.group) ?? null, kind: p.kind, name: p.name, opacity: p.opacity, visible: p.visible, blend: p.blend, clip: p.clip })
+    const from = {}
+    if (p.image) {
+      const c = canvas(p.image.width, p.image.height)
+      c.getContext('2d').putImageData(new ImageData(p.image.data, p.image.width, p.image.height), 0, 0)
+      from.canvas = { c, x: p.left, y: p.top }
+    }
+    if (p.mask) {
+      const img = new ImageData(psd.width, psd.height)
+      for (let i = 0; i < p.mask.length; i++) img.data[i * 4 + 3] = p.mask[i]
+      l.mask = canvas(psd.width, psd.height)
+      l.mask.getContext('2d').putImageData(img, 0, 0)
+    }
+    if (from.canvas) transformLayer(l, new DOMMatrix(), psd.width, psd.height, { from })
+    return l
+  }
+  async function recent() {
+    const list = await keep.past().catch(() => [])
+    if (!list.length) return say2('No earlier pictures yet. When you open another picture, this one is kept here.')
+    const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    const v = await form('Recent pictures', [{ key: 'i', type: 'pictures', label: 'Kept on this device', value: '0', options: list.map((d, i) => [String(i), `${d.title} · ${d.width} × ${d.height} · ${when(d.at)}`, d.preview]) }], { ok: 'Open picture' })
+    if (v) await replace(await deserialize(list[+v.i], []), 'Open ' + list[+v.i].title)
   }
   async function newImage() {
     const v = await form('New image', [{ key: 'preset', label: 'Preset', type: 'select', options: [['', 'Custom'], ...Object.keys(PRESETS).map(k => [k, k])], value: '' },
@@ -746,16 +788,18 @@ export async function studioPage(root, ctx, query = '') {
       { key: 'background', label: 'Background', type: 'select', options: [['#ffffff', 'White'], ['#000000', 'Black'], ['bg', 'Background colour'], ['transparent', 'Transparent']], value: '#ffffff' }], { ok: 'Create' })
     if (!v) return
     const [w, h] = PRESETS[v.preset] || [v.width, v.height]
-    Object.assign(S.doc, newDoc(Math.max(1, Math.min(8000, w | 0)), Math.max(1, Math.min(8000, h | 0)), v.background === 'bg' ? S.bg : v.background))
-    S.fit(); S.commit('New')
+    await replace(newDoc(Math.max(1, Math.min(8000, w | 0)), Math.max(1, Math.min(8000, h | 0)), v.background === 'bg' ? S.bg : v.background), 'New')
   }
-  const resample = (w, h) => transformAll(S.doc, w, h, (src, c, cg) => { cg.imageSmoothingQuality = 'high'; cg.drawImage(src, 0, 0, w, h) })
+  const resample = (w, h) => transformAll(S.doc, w, h, new DOMMatrix([w / S.doc.width, 0, 0, h / S.doc.height, 0, 0]))
   async function imageSize() {
     const v = await form('Image size', [{ key: 'width', label: 'Width', type: 'number', min: 1, max: 8000, value: S.doc.width }, { key: 'height', label: 'Height', type: 'number', min: 1, max: 8000, value: S.doc.height },
-      { key: 'keep', label: 'Keep proportions', type: 'check', value: true }])
+      { key: 'keep', label: 'Keep proportions', type: 'check', value: true }], { link: (key, values) => {
+      if (!values.keep || key === 'keep' && !values.width) return {}
+      return key === 'height' ? { width: Math.max(1, Math.round((values.height * S.doc.width) / S.doc.height)) } : { height: Math.max(1, Math.round((values.width * S.doc.height) / S.doc.width)) }
+    } })
     if (!v) return
     const w = Math.max(1, Math.min(8000, v.width | 0))
-    const h = v.keep ? Math.round((w * S.doc.height) / S.doc.width) : Math.max(1, Math.min(8000, v.height | 0))
+    const h = Math.max(1, Math.min(8000, v.height | 0))
     resample(w, h); S.fit(); S.commit('Image Size')
   }
   async function canvasSize() {
@@ -763,36 +807,27 @@ export async function studioPage(root, ctx, query = '') {
     if (!v) return
     const w = Math.max(1, Math.min(8000, v.width | 0))
     const h = Math.max(1, Math.min(8000, v.height | 0))
-    const ox = (w - S.doc.width) / 2
-    const oy = (h - S.doc.height) / 2
-    transformAll(S.doc, w, h, (src, c, cg) => cg.drawImage(src, ox, oy)); S.fit(); S.commit('Canvas Size')
+    transformAll(S.doc, w, h, new DOMMatrix([1, 0, 0, 1, Math.round((w - S.doc.width) / 2), Math.round((h - S.doc.height) / 2)]), { crop: w < S.doc.width || h < S.doc.height }); S.fit(); S.commit('Canvas Size')
   }
   const rotateCanvas = deg => {
     const { width: w, height: h } = S.doc
     const a = (deg * Math.PI) / 180
     const nw = Math.round(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), nh = Math.round(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)))
-    transformAll(S.doc, Math.min(8000, nw), Math.min(8000, nh), (src, c, cg) => { cg.translate(c.width / 2, c.height / 2); cg.rotate((deg * Math.PI) / 180); cg.drawImage(src, -w / 2, -h / 2) })
+    const [W, H] = [Math.min(8000, nw), Math.min(8000, nh)]
+    transformAll(S.doc, W, H, new DOMMatrix().translate(W / 2, H / 2).rotate(deg).translate(-w / 2, -h / 2))
     S.fit(); S.commit(`Rotate ${deg}°`)
   }
   const flipCanvas = horizontal => {
     const { width: w, height: h } = S.doc
-    transformAll(S.doc, w, h, (src, c, cg) => { cg.translate(horizontal ? w : 0, horizontal ? 0 : h); cg.scale(horizontal ? -1 : 1, horizontal ? 1 : -1); cg.drawImage(src, 0, 0) })
+    transformAll(S.doc, w, h, new DOMMatrix(horizontal ? [-1, 0, 0, 1, w, 0] : [1, 0, 0, -1, 0, h]))
     S.commit(horizontal ? 'Flip Canvas Horizontal' : 'Flip Canvas Vertical')
   }
   /** Scales, rotates or flips the active layer around the centre of the image. */
-  function transformLayer({ scale = 100, angle = 0, flipX = false, flipY = false }, label = 'Transform') {
+  function turnLayer({ scale = 100, angle = 0, flipX = false, flipY = false }, label = 'Transform') {
     const l = ops.paintable(S)
     if (!l) return
-    const src = l.canvas
-    const g2 = edit(l)
-    g2.clearRect(0, 0, src.width, src.height)
-    g2.save()
-    g2.translate(src.width / 2, src.height / 2)
-    g2.rotate((angle * Math.PI) / 180)
-    g2.scale((flipX ? -1 : 1) * scale / 100, (flipY ? -1 : 1) * scale / 100)
-    g2.imageSmoothingQuality = 'high'
-    g2.drawImage(src, -src.width / 2, -src.height / 2)
-    g2.restore()
+    const { width: w, height: h } = S.doc
+    transformLayer(l, new DOMMatrix().translate(w / 2, h / 2).rotate(angle).scale((flipX ? -1 : 1) * scale / 100, (flipY ? -1 : 1) * scale / 100).translate(-w / 2, -h / 2), w, h)
     S.commit(label)
   }
   const select = {
@@ -822,8 +857,8 @@ export async function studioPage(root, ctx, query = '') {
     }
   }
   const edits = {
-    undo: () => { if (S.history.undo(S.doc)) S.refresh(); else say2('Nothing to undo.') },
-    redo: () => { if (S.history.redo(S.doc)) S.refresh() },
+    undo: () => { if (toolById('transform').t) return toolById('transform').cancel(S); if (S.history.undo(S.doc)) { S.refresh(); keepStep() } else say2('Nothing to undo.') },
+    redo: () => { toolById('transform').cancel(S); if (S.history.redo(S.doc)) { S.refresh(); keepStep() } },
     copy: (cut = false) => {
       S.clip = ops.copySelection(S)
       // The picture is promised, not awaited: Safari copies only straight after the key or tap.
@@ -882,7 +917,7 @@ export async function studioPage(root, ctx, query = '') {
     freeTransform: () => { pick('transform'); toolById('transform').begin(S) },
     transform: async () => {
       const v = await form('Transform layer', [{ key: 'scale', label: 'Scale %', type: 'range', min: 1, max: 400, value: 100 }, { key: 'angle', label: 'Rotate °', type: 'range', min: -180, max: 180, value: 0 }])
-      if (v) transformLayer(v, 'Free Transform')
+      if (v) turnLayer(v, 'Free Transform')
     }
   }
   const layerCmd = {
@@ -980,7 +1015,7 @@ export async function studioPage(root, ctx, query = '') {
       S.doc.active = j
       S.commit('Arrange')
     },
-    mergeDown: () => { if (mergeDown(S.doc, S.doc.active)) S.commit('Merge Down'); else say2('There is no layer below to merge into.') },
+    mergeDown: () => { if (mergeDown(S.doc, S.doc.active)) S.commit('Merge Down'); else say2('Merge down needs two visible picture layers, one above the other in the same group.') },
     mergeVisible: () => { flatten(S.doc, true); S.commit('Merge Visible') },
     flatten: () => { flatten(S.doc); S.commit('Flatten Image') },
     stamp: () => { const c = flat(S.doc); ops.addLayer(S, { name: 'Stamp visible', canvas: c }); S.commit('Stamp Visible') },
@@ -990,7 +1025,7 @@ export async function studioPage(root, ctx, query = '') {
       const mg = m.getContext('2d')
       mg.fillStyle = '#fff'
       if (kind === 'reveal') mg.fillRect(0, 0, m.width, m.height)
-      else if (kind === 'selection') { if (!S.doc.selection) return say2('Make a selection first.'); mg.fill(S.doc.selection.path) }
+      else if (kind === 'selection') { if (!S.doc.selection) return say2('Make a selection first.'); mg.drawImage(selectionAlpha(S.doc.selection), 0, 0) }
       l.mask = m
       l.v++
       S.commit('Add Layer Mask')
@@ -1034,7 +1069,7 @@ export async function studioPage(root, ctx, query = '') {
       S.commit('Layer Style')
     }
   }
-  const saveProject = () => { ctx.download('ocade-image.ocadeimg', new Blob([JSON.stringify(serialize(S.doc))], { type: 'application/json' })); say2('Saved the project with all its layers.') }
+  const saveProject = async () => { settle(); ctx.download('ocade-image.ocadeimg', new Blob([JSON.stringify(await serialize(S.doc))], { type: 'application/json' })); say2('Saved the project with all its layers.') }
   const shortcuts = () => form('Keyboard shortcuts', [{ key: 'x', label: TOOLS.map(t => `${t.key.toUpperCase()} ${t.name}`).join(' · ') + ' · Shift+key: next tool in the group · Space: hand · X swap colours · D default colours · [ ] brush size · Ctrl+Z undo · Shift+Ctrl+Z redo · Ctrl+A/D select all/none · Shift+Ctrl+I inverse · Ctrl+J layer via copy · Ctrl+E merge down · Ctrl+L/M/U/B levels, curves, hue/saturation, colour balance · Ctrl+I invert · Ctrl+F last filter · Ctrl+0 fit · Ctrl+1 100% · Ctrl+= / Ctrl+- zoom · Delete clear · Alt+Backspace fill', type: 'note' }], { ok: 'Close' })
   function toggleRulers() {
     S.rulers = !S.rulers
@@ -1121,17 +1156,19 @@ export async function studioPage(root, ctx, query = '') {
   }
   const more = {
     exportPsd: () => {
-      const parts = S.doc.layers.filter(l => l.canvas && l.kind !== 'adjust' && l.kind !== 'group')
-        .map(l => ({ name: l.name, image: asImage(l.canvas), opacity: l.opacity, visible: l.visible, blend: l.blend, clip: l.clip }))
+      const parts = S.doc.layers.filter(l => l.kind !== 'adjust').map(l => ({ id: l.id, group: l.group ?? null, kind: l.kind, name: l.name, opacity: l.opacity, visible: l.visible, blend: l.blend, clip: l.clip,
+        // Styles are drawn into the pixels: a shadow then looks the same in every program.
+        image: l.kind ? null : asImage(visual({ ...l, mask: null })), mask: l.mask ? alphaOf(asImage(l.mask)) : null }))
       ctx.download('ocade-image.psd', new Blob([writePsd(S.doc.width, S.doc.height, parts, asImage(flat(S.doc)))], { type: 'image/vnd.adobe.photoshop' }))
-      say2('Exported a layered .psd.')
+      const left = S.doc.layers.filter(l => l.kind === 'adjust').length
+      say2(left ? `Exported a layered .psd. ${left} adjustment layer${left === 1 ? ' is' : 's are'} not in it as a layer: merge ${left === 1 ? 'it' : 'them'} down first to keep the look.` : 'Exported a layered .psd.')
     },
     trim: () => {
       const d = asImage(flat(S.doc)).data, { width: w, height: h } = S.doc
       let x0 = w, y0 = h, x1 = -1, y1 = -1
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
       if (x1 < 0) return say2('The picture is empty.')
-      transformAll(S.doc, x1 - x0 + 1, y1 - y0 + 1, (src, c, cg) => cg.drawImage(src, -x0, -y0)); S.fit(); S.commit('Trim')
+      transformAll(S.doc, x1 - x0 + 1, y1 - y0 + 1, new DOMMatrix([1, 0, 0, 1, -x0, -y0]), { crop: true }); S.fit(); S.commit('Trim')
     },
     rotateBy: async () => { const v = await form('Rotate canvas', [{ key: 'deg', label: 'Angle (degrees, clockwise)', type: 'number', min: -359, max: 359, value: 15 }]); if (v) rotateCanvas(+v.deg) },
     grow: () => {
@@ -1245,7 +1282,7 @@ export async function studioPage(root, ctx, query = '') {
         { key: 'prompt', label: 'What the new area shows', type: 'text', value: 'continue the scene naturally' }])
       if (!v) return
       const by = Math.max(1, v.by | 0), { width: w, height: h } = S.doc
-      transformAll(S.doc, w + by * 2, h + by * 2, (src, c, cg) => cg.drawImage(src, by, by)); S.fit()
+      transformAll(S.doc, w + by * 2, h + by * 2, new DOMMatrix([1, 0, 0, 1, by, by]), { crop: true }); S.fit()
       const W = w + by * 2, mask = new Uint8Array(W * (h + by * 2))
       for (let p = 0; p < mask.length; p++) { const x = p % W, y = (p / W) | 0; mask[p] = x < by || y < by || x >= by + w || y >= by + h ? 255 : 0 }
       S.commit('Expand Canvas')
@@ -1266,7 +1303,7 @@ export async function studioPage(root, ctx, query = '') {
   const MENUS = {
     File: () => [
       { text: 'New…', sub: 'Alt+Ctrl+N', run: newImage }, { text: 'Open image…', sub: 'Ctrl+O', run: async () => { const [f] = await choose('image/*,.ocadeimg,.json,.psd'); if (f) openFile(f) } },
-      { text: 'Place image as layer…', run: async () => { for (const f of await choose('image/*', true)) await openFile(f, true) } }, '-',
+      { text: 'Recent pictures…', run: recent }, { text: 'Place image as layer…', run: async () => { for (const f of await choose('image/*', true)) await openFile(f, true) } }, '-',
       { text: 'Save project (.ocadeimg)', sub: 'Ctrl+S', run: saveProject },
       { text: 'Export PNG', sub: 'Shift+Ctrl+S', run: () => exportAs('image/png') }, { text: 'Export layered PSD', run: more.exportPsd }, { text: 'Export JPG', run: () => exportAs('image/jpeg', 0.92) }, { text: 'Export WebP', run: () => exportAs('image/webp', 0.92) }],
     Edit: () => [
@@ -1275,16 +1312,16 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
       { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, { text: 'Generative Fill (AI)…', disabled: !S.doc.selection, run: more.fillPrompt }, { text: 'Generative Expand (AI)…', run: more.expand }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
       { text: 'Free Transform (handles)', sub: 'Alt+Ctrl+T', run: edits.freeTransform }, { text: 'Perspective…', run: () => more.perspective('Perspective') }, { text: 'Distort (four corners)…', run: () => more.perspective('Distort') }, { text: 'Warp…', run: more.warp }, { text: 'Transform numerically…', run: edits.transform },
-      { text: 'Define Pattern…', disabled: !S.doc.selection, run: edits.definePattern }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
-      { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
-      { text: 'Flip layer horizontal', run: () => transformLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => transformLayer({ flipY: true }, 'Flip Vertical') }],
+      { text: 'Define Pattern…', disabled: !S.doc.selection, run: edits.definePattern }, { text: 'Rotate layer 90° clockwise', run: () => turnLayer({ angle: 90 }, 'Rotate 90°') },
+      { text: 'Rotate layer 180°', run: () => turnLayer({ angle: 180 }, 'Rotate 180°') },
+      { text: 'Flip layer horizontal', run: () => turnLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => turnLayer({ flipY: true }, 'Flip Vertical') }],
     Image: () => [{ text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
       { text: 'Rotate 90° clockwise', run: () => rotateCanvas(90) }, { text: 'Rotate 90° counter-clockwise', run: () => rotateCanvas(-90) }, { text: 'Rotate 180°', run: () => rotateCanvas(180) },
       { text: 'Flip canvas horizontal', run: () => flipCanvas(true) }, { text: 'Flip canvas vertical', run: () => flipCanvas(false) },
       { text: 'Arbitrary rotation…', run: more.rotateBy }, { text: 'Trim transparent edges', run: more.trim },
       { text: 'Auto Contrast', sub: 'Alt+Shift+Ctrl+L', run: () => adjust('adjust', 'autoContrast', 'Auto Contrast') }, { text: 'Auto Color', sub: 'Shift+Ctrl+B', run: () => adjust('adjust', 'autoTone', 'Auto Color') },
       { label: 'Mode' }, { text: 'Grayscale', run: () => allLayers('grayscale', 'Grayscale') }, { text: 'Indexed Color (web palette, dithered)', run: () => allLayers('indexed', 'Indexed Color') },
-      { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, (src, c, cg) => cg.drawImage(src, -b.x, -b.y)); S.fit(); S.commit('Crop') } }],
+      { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, new DOMMatrix([1, 0, 0, 1, -b.x, -b.y]), { crop: true }); S.fit(); S.commit('Crop') } }],
     Adjust: () => ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })),
     Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'New adjustment layer…', run: layerCmd.adjustLayer },
       { text: 'Group layer', sub: 'Ctrl+G', run: layerCmd.group }, { text: 'Ungroup', sub: 'Shift+Ctrl+G', run: layerCmd.ungroup },
@@ -1451,7 +1488,7 @@ export async function studioPage(root, ctx, query = '') {
     ['Cool', whole('Cool', () => ops.apply(S, 'adjust', 'colorBalance', { cyanRed: -12, yellowBlue: 22 }))],
     ['Sharpen', whole('Sharpen', () => ops.apply(S, 'filter', 'sharpen', { amount: 80, radius: 1 }))],
     ['Soft blur', whole('Soft blur', () => ops.apply(S, 'filter', 'gaussianBlur', { radius: 3 }))],
-    ['Square crop', () => { const s = Math.min(S.doc.width, S.doc.height); const ox = (S.doc.width - s) / 2; const oy = (S.doc.height - s) / 2; transformAll(S.doc, s, s, (src, c, cg) => cg.drawImage(src, -ox, -oy)); S.fit(); S.commit('Square crop') }],
+    ['Square crop', () => { const s = Math.min(S.doc.width, S.doc.height); const ox = Math.floor((S.doc.width - s) / 2); const oy = Math.floor((S.doc.height - s) / 2); transformAll(S.doc, s, s, new DOMMatrix([1, 0, 0, 1, -ox, -oy]), { crop: true }); S.fit(); S.commit('Square crop') }],
     ['Remove background', whole('Remove background', () => { combine(S.doc, ops.backgroundMask(asImage(flat(S.doc)))); ops.clear(S); S.doc.selection = null })],
     ['Rotate', () => rotateCanvas(90)],
     ['Mirror', () => flipCanvas(true)],
@@ -1468,7 +1505,7 @@ export async function studioPage(root, ctx, query = '') {
   // ---------- layout ----------
   let mode = localStorage.getItem(MODE_KEY) || (matchMedia('(max-width: 700px)').matches ? 'simple' : 'pro')
   const menubar = el('div', { className: 'studio-menubar', role: 'menubar', ariaLabel: 'Image Studio menu' }, ...Object.keys(MENUS).map(name =>
-    el('button', { type: 'button', role: 'menuitem', ariaHasPopup: 'menu', textContent: name, onclick: e => openMenu(e.currentTarget, MENUS[name]()) })))
+    el('button', { type: 'button', role: 'menuitem', ariaHasPopup: 'menu', textContent: name, onclick: e => { settle(); openMenu(e.currentTarget, MENUS[name]()) } })))
   const modeSwitch = el('div', { className: 'studio-mode', role: 'radiogroup', ariaLabel: 'Studio mode' },
     ...[['simple', 'Simple'], ['pro', 'Pro']].map(([m, label]) => el('button', { type: 'button', role: 'radio', textContent: label, ariaChecked: String(m === mode), onclick: () => setMode(m) })))
   const panels = {
@@ -1478,7 +1515,7 @@ export async function studioPage(root, ctx, query = '') {
     History: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'History' }), historyList)
   }
   const shell = el('div', { className: 'studio' },
-    el('div', { className: 'studio-top' }, modeSwitch, menubar, info),
+    el('div', { className: 'studio-top' }, modeSwitch, menubar, el('span', { className: 'studio-facts' }, saved2, info)),
     optionsBar,
     el('div', { className: 'studio-body' }, toolbar, viewWrap, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.Channels, panels.History)),
     quick,
@@ -1503,9 +1540,10 @@ export async function studioPage(root, ctx, query = '') {
 
   // ---------- start: the last picture, the previous studio's design, or a blank one ----------
   let restored = null
-  try { restored = await store('readonly', s => s.get('current')) } catch {}
+  const lost = []
+  try { restored = await keep.load() } catch {}
   if (restored) {
-    try { Object.assign(S.doc, await deserialize(restored)) } catch {}
+    try { Object.assign(S.doc, await deserialize(restored, lost)); S.reopened = true } catch {}
   } else {
     try {
       const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null')
@@ -1523,6 +1561,7 @@ export async function studioPage(root, ctx, query = '') {
   const q = new URLSearchParams(query).get('q')
   if (q) { prompt.value = q; ai('create') }
   else say2(mode === 'simple' ? 'Describe a picture and press Create, upload a photo to fix, or switch to Pro for the full editor.' : 'Pick a tool on the left (B brush, M select, T type…) or describe a picture below.')
+  if (lost.length) say2(`${lost.join(', ')} could not be read again and ${lost.length === 1 ? 'is' : 'are'} missing. The other layers are here.`)
   S.hex = hex
   S.ADJUST = ADJUST
   root.studio = S // for tests and the browser console: the live document
