@@ -46,6 +46,8 @@ export async function dump() {
     return n
   })
 }
+/** Android 14 ends the app once more a moment after `pm clear` has answered, together with a screen opened right then. */
+export const clear = async app => { if (!/Success/.test(await sh(`pm clear ${app}`))) throw new Error('pm clear ' + app); await sleep(2000) }
 export const words = nodes => nodes.map(n => n.label).filter(Boolean).join('\n')
 export const tapAt = ([x1, y1, x2, y2]) => sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`)
 /** Presses the first thing on screen whose words match; scrolls down for it when it must. */

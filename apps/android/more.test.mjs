@@ -52,7 +52,7 @@ async function connected() {
   if (await ph.token() && device && (await devices()).some(d => d.id === device.id)) {
     if (!(await ph.serving())) { await ph.accessibility(false); await ph.accessibility(true) }
   } else {
-    await sh(`pm clear ${APP}`)
+    await ph.clear(APP)
     s.psql(`delete from public.ocade_app_devices where user_id = '${p.id}'`)
     const { body: { claim } } = await p.call('link-offer')
     await sh(`am start -a android.intent.action.VIEW -d 'ocade://connect?c=${claim}'`)
@@ -101,7 +101,7 @@ async function signIn(chrome) {
 }
 test('first start: the app opens the web app, signing in there connects the phone, and the setup steps come by themselves', async () => {
   const me = s.person(EMAIL)
-  await sh(`pm clear ${APP}; pm clear com.android.chrome`)
+  await ph.clear('com.android.chrome'); await ph.clear(APP)
   await ph.chrome()
   await sh(`am start -n ${APP}/.MainActivity`)
   const chrome = await ph.page()
@@ -118,7 +118,7 @@ test('first start: the app opens the web app, signing in there connects the phon
   assert.ok(shownBy, 'after signing in, the person stays in the web app and never sees the setup steps; in front: ' + await ph.resumed())
 })
 test('first start: turning the phone while it connects does not close the app', async () => {
-  await sh(`pm clear ${APP}`)
+  await ph.clear(APP)
   await home(); await ph.turn(0)
   await ph.online(false)
   const { createServer } = await import('node:net') // a slow network: the server takes the connection and answers late
@@ -137,7 +137,7 @@ test('first start: turning the phone while it connects does not close the app', 
 test('first start: when Android ends the app while the person signs in, the next start connects one phone, not two', async () => {
   const me = s.person(EMAIL)
   s.psql(`delete from public.ocade_app_devices where user_id = '${me.id}'`)
-  await sh(`pm clear ${APP}; pm clear com.android.chrome`)
+  await ph.clear('com.android.chrome'); await ph.clear(APP)
   await ph.chrome()
   await sh(`am start -n ${APP}/.MainActivity`)
   const chrome = await ph.page()
@@ -182,7 +182,7 @@ async function setupPictures(name) {
 }
 test('the setup screen fits in portrait, landscape and with text at 200%', async () => {
   await ph.accessibility(false)
-  await sh(`pm clear ${APP}`)
+  await ph.clear(APP)
   const wrong = {}
   try {
     for (const [name, rotation, scale] of [['portrait', 0, 1], ['landscape', 1, 1], ['portrait-200', 0, 2], ['landscape-200', 1, 2]]) {
@@ -194,7 +194,7 @@ test('the setup screen fits in portrait, landscape and with text at 200%', async
   assert.deepEqual(wrong, {})
 })
 test('each setup step opens the right page of Android', async () => {
-  await sh(`pm clear ${APP}`)
+  await ph.clear(APP)
   const seen = {}
   for (const [button, wanted] of [[/^Open Accessibility$/, /accessibility/i], [/^Open App info$/, /app info|appinfo|applicationdetails|InstalledAppDetails|spa/i], [/^Open battery settings$/, /batter|HighPower|optimi|spa/i]]) {
     if (String(button).includes('App info') && sdk < 33) continue
@@ -214,7 +214,7 @@ test('each setup step opens the right page of Android', async () => {
 })
 test('refused notifications: OCADE says so, and its button leads to where it can be changed', async t => {
   if (sdk < 33) return t.skip('Android asks for this only since version 13')
-  await sh(`pm clear ${APP}`)
+  await ph.clear(APP)
   const open = async () => { await sh("am start -a android.intent.action.VIEW -d 'ocade://setup'"); await until(async () => (await ph.resumed()).includes('.SetupActivity'), 'the setup screen', 20000) }
   await home(); await open()
   await ph.press(/^Allow notifications$/, { scroll: 8 })
@@ -228,7 +228,7 @@ test('refused notifications: OCADE says so, and its button leads to where it can
   await shot('notifications-settings')
 })
 test('a message on the setup screen is still there after turning the phone', async () => {
-  await sh(`pm clear ${APP}`)
+  await ph.clear(APP)
   await ph.turn(0); await home()
   await sh("am start -a android.intent.action.VIEW -d 'ocade://connect?c=" + 'A'.repeat(43) + "'")
   const message = async () => /That link has expired|Connecting did not finish/.test(ph.words(await ph.dump()))

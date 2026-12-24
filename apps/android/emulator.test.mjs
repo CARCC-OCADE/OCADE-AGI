@@ -201,6 +201,7 @@ test('the app installs, and its first screen is the web app on a link for this p
   await run(ADB, ['install', '-r', '-t', APK], { timeout: 600000 * SLOW })
   await accessibility(false)
   assert.match(await sh(`pm clear ${APP}`), /Success/)
+  await new Promise(r => setTimeout(r, 2000)) // Android 14 ends the app once more just after it has answered, and the screen opened by then with it
   await sh(`am start -n ${APP}/.MainActivity`)
   await until(async () => s.psql("select count(*) from public.ocade_app_links where platform = 'android' and user_id is null") === '1', 'a link made by the phone')
   await until(async () => { const front = await resumed(); return front && !front.includes('.MainActivity') }, 'the browser')
