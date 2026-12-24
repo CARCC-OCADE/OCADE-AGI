@@ -32,6 +32,8 @@ Run one: `cd launch && npm run build && CHROMIUM_PATH=/opt/pw-browsers/chromium 
 | 23 | 2 | A chat that gets no answer waits for ever | `launch/app/app.js:900` |
 | 24 | 2 | A damaged link opens an empty app | `launch/app/app.js:321` |
 | 26 | 2 | The last half second of work is lost on a reload | `launch/app/business.js:14` |
+| 39 | 2 | Only the first 60,000 characters of the attached files are read | `launch/app/app.js:852` |
+| 40 | 2 | Choosing nine files attaches eight without showing them | `launch/app/app.js:1417` |
 | 16 | 3 | A sent task shows nothing until the server answers | `launch/app/app.js:957` |
 | 15 | 3 | Verify and sign in shows nothing while it works | `launch/app/app.js:304` |
 | 20 | 3 | The keyboard focus is lost every four seconds | `launch/app/pages.js:379` |
@@ -43,10 +45,15 @@ Run one: `cd launch && npm run build && CHROMIUM_PATH=/opt/pw-browsers/chromium 
 | 32 | 3 | Hindi: the message box goes back to English | `launch/app/i18n.js:134` |
 | 35 | 3 | A video that cannot be opened: no message | `launch/app/create.js:66` |
 | 37 | 3 | Set start, Set end, Move and Delete clip do nothing without a video | `launch/app/create.js:102` |
+| 42 | 3 | An attached file moves to another chat | `launch/app/app.js:526` |
+| 41 | 3 | Ctrl+K in Docs opens two dialogs | `launch/app/app.js:1623` |
+| 45 | 3 | Offline download stays at 0% while the server is down | `launch/app/dl-worker.js:47` |
 | 21 | 4 | Every 429 from chat is called "100% used" | `launch/app/app.js:933` |
 | 29 | 4 | Docs shows 0 words for a full document | `launch/app/office-doc.js:877` |
 | 31 | 4 | Copy keeps its tick after two quick presses | `launch/app/app.js:195` |
 | 33 | 4 | A name that starts with an emoji shows a broken letter | `launch/app/app.js:1835` |
+| 43 | 4 | The first tour teaches keyboard shortcuts on a phone | `launch/app/onboard.js:48` |
+| 44 | 4 | Library shows Markdown signs | `launch/app/pages.js:54` |
 
 Severity: 1 loses work or is unsafe, 2 blocks a task, 3 annoying, 4 cosmetic.
 
@@ -513,6 +520,42 @@ test('26b a reload right after typing keeps the code', async ({ page }) => {
 })
 ```
 
+## 39. Only the first 60,000 characters of the attached files are read
+
+- **Severity 2** (blocks a task). **Page:** Chat attachments. **Size:** all.
+- **Steps:** Attach a text of 70,000 characters and a second small text. Ask to compare them.
+- **What happened:** The end of the first file and the whole second file are left out. Nobody is told, so the answer looks complete.
+- **What should happen:** Share the room between the files, and say which part was not read.
+- **Likely place:** launch/app/app.js:852 (`slice(0, 60000)` over all files together)
+
+```js
+test('39 two attached texts: both reach the model, or the person is told', async ({ page }) => {
+  const mock = await start(page, 'online')
+  await page.setInputFiles('#file', [{ name: 'one.txt', mimeType: 'text/plain', buffer: Buffer.from('a'.repeat(70000)) }, { name: 'two.txt', mimeType: 'text/plain', buffer: Buffer.from('SECOND FILE') }])
+  await expect(page.locator('.attachment')).toHaveCount(2)
+  await send(page, 'Compare these')
+  await expect.poll(() => mock.calls.chat.length).toBe(1)
+  expect(mock.calls.chat[0].messages.at(-1).text.includes('SECOND FILE') || (await page.locator('#notice').innerText()) !== '').toBe(true)
+})
+```
+
+## 40. Choosing nine files attaches eight without showing them
+
+- **Severity 2** (blocks a task). **Page:** Chat attachments. **Size:** all.
+- **Steps:** Choose nine files at once.
+- **What happened:** "Attach up to 8 files at a time." and no files on the screen, but eight are attached and go with the next message.
+- **What should happen:** Show the eight files.
+- **Likely place:** launch/app/app.js:1417 (returns before the list is drawn)
+
+```js
+test('40 choosing nine files shows the eight that were attached', async ({ page }) => {
+  await start(page, 'online')
+  await page.setInputFiles('#file', Array.from({ length: 9 }, (_, i) => ({ name: i + '.txt', mimeType: 'text/plain', buffer: Buffer.from('text ' + i) })))
+  await expect(page.locator('#notice')).toContainText('up to 8')
+  await expect(page.locator('.attachment')).toHaveCount(8, { timeout: 2000 })
+})
+```
+
 ## 16. A sent task shows nothing until the server answers
 
 - **Severity 3** (annoying). **Page:** OCADE Control. **Size:** slow connections.
@@ -718,6 +761,58 @@ test('37 Content: Set start without a video says what to do', async ({ page }) =
 })
 ```
 
+## 42. An attached file moves to another chat
+
+- **Severity 3** (annoying). **Page:** Chat. **Size:** all.
+- **Steps:** Attach a file in one chat, then select New chat.
+- **What happened:** The file is now in the new chat and would be sent there.
+- **What should happen:** It stays with the chat it was attached in, as the text does.
+- **Likely place:** launch/app/app.js:526 `openConversation` (text is kept for each chat, attachments are not)
+
+```js
+test('42 a file attached in one chat does not move to a new chat', async ({ page }) => {
+  await start(page, 'online'); await send(page, 'Hi'); await answered(page)
+  await page.setInputFiles('#file', { name: 'private.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await expect(page.locator('.attachment')).toBeVisible()
+  await page.click('#new-chat'); await page.waitForTimeout(400)
+  await expect(page.locator('.attachment')).toHaveCount(0, { timeout: 1500 })
+})
+```
+
+## 41. Ctrl+K in Docs opens two dialogs
+
+- **Severity 3** (annoying). **Page:** Docs. **Size:** keyboard.
+- **Steps:** In a document press Ctrl+K.
+- **What happened:** Search opens and the link box opens on top of it.
+- **What should happen:** Only the link box.
+- **Likely place:** launch/app/app.js:1623 and office-doc.js:689
+
+```js
+test('41 Docs: Ctrl+K opens the link box only', async ({ page }) => {
+  await start(page, 'business'); await newDoc(page)
+  await page.keyboard.press('Control+k'); await page.waitForTimeout(400)
+  expect(await page.locator('dialog[open]').evaluateAll(list => list.map(d => d.id))).toEqual(['ask-dialog'])
+})
+```
+
+## 45. Offline download stays at 0% while the server is down
+
+- **Severity 3** (annoying). **Page:** Offline chat. **Size:** all.
+- **Steps:** Select Download offline model while the server answers 503.
+- **What happened:** "0%" for more than 70 seconds and 144 requests, with no message.
+- **What should happen:** Pause between tries, and say after a few that the download cannot start now.
+- **Likely place:** launch/app/dl-worker.js:47 (each part is tried 6 times, at once and without a pause)
+
+```js
+test('45 a failing offline download says so within a minute', async ({ page, context }) => {
+  test.setTimeout(90000)
+  await start(page, 'offline')
+  await context.route('**/model*/**', r => r.fulfill({ status: 503, body: 'down' }))
+  await page.locator('#offline-install').click()
+  await expect(page.locator('#notice')).not.toBeEmpty({ timeout: 60000 })
+})
+```
+
 ## 21. Every 429 from chat is called "100% used"
 
 - **Severity 4** (cosmetic). **Page:** Online chat. **Size:** all.
@@ -789,3 +884,58 @@ test('33 a name that starts with an emoji shows a whole letter in the avatar', a
   expect(await page.locator('#avatar').textContent()).toBe('😀')
 })
 ```
+
+## 43. The first tour teaches keyboard shortcuts on a phone
+
+- **Severity 4** (cosmetic). **Page:** First sign-in. **Size:** phone.
+- **Steps:** Sign in for the first time on a phone.
+- **What happened:** "Shortcut: Ctrl+Shift+O." The tour has ten steps.
+- **What should happen:** No shortcuts on touch screens, and a shorter tour.
+- **Likely place:** launch/app/onboard.js:48
+
+```js
+test('43 the first tour on a phone does not teach keyboard shortcuts', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await mockBackend(page, { fresh: true })
+  await page.goto('/app'); await page.check('#terms-agree'); await page.click('#terms-accept')
+  await expect(page.locator('#tour')).toBeVisible()
+  await expect(page.locator('#tour')).not.toContainText('Ctrl', { timeout: 1500 })
+})
+```
+
+## 44. Library shows Markdown signs
+
+- **Severity 4** (cosmetic). **Page:** Library. **Size:** all.
+- **Steps:** Save an answer with bold text, a list or a table.
+- **What happened:** "Here is **bold**, a list: - one | a | b |".
+- **What should happen:** Plain text.
+- **Likely place:** launch/app/pages.js:54
+
+```js
+test('44 Library shows saved answers without Markdown signs', async ({ page }) => {
+  await start(page, 'online'); await send(page, 'Hi'); await answered(page)
+  await page.locator('.msg.assistant').getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Save to Library' }).click()
+  await page.evaluate(() => { location.hash = '#/library' })
+  await expect(page.locator('#page')).toContainText('bold')
+  await expect(page.locator('#page')).not.toContainText('**', { timeout: 1500 })
+})
+```
+
+## Checked and found in order
+
+- All pages at 375, 768, 1280 and 1920 px, light and dark: no sideways scrolling and no error in the console (the only one was the live connection, which the stand-in server does not have).
+- Landing page, legal pages and waitlist: links, anchors, 429, 500, no connection, and a server that never answers.
+- Emoji, right-to-left text, pasted HTML and very long words in chat; long project names; 200% zoom on the other pages.
+- Denied microphone, notifications, camera, location and clipboard: each gives a clear message.
+- Damaged Office files, wrong file types, a 26 MB attachment, a table of 60,000 rows (opens in 2.3 s, a key then takes about 1 s).
+- Back and Forward between chats, theme after a reload, a draft and a typed task through a loss of internet, first sign-in.
+- Buttons: every visible button on 25 pages was pressed; the ones that did nothing are in the list above.
+
+## Not tested
+
+- Real servers, real sign-in (Google, email code), real devices, the desktop app, and offline chat with the real model.
+- Real iPhone, iPad and Android phones. Only screen sizes were imitated.
+- "Android phone by USB" and the install dialog, as asked.
+- The owner dashboard, the video export, and the buttons of MADEE, Image Studio and the Office ribbons one by one: the existing tests cover those, and time went to losing work instead.
+- `/docs/` pages: they are not part of the local build.
