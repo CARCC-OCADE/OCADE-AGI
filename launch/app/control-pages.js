@@ -408,17 +408,27 @@ export function revokeSection(ctx) {
 
 // ---------- the finished task's card ----------
 const took = s => (s < 60 ? `${s < 10 ? s.toFixed(1) : Math.round(s)} s` : `${Math.round(s / 60)} min`)
-export function speedCard(ctx, t) {
+/** The receipt, the Undo button and what cannot be undone, each on its own so the task can place them. */
+export function speedCard(ctx, t, undone) {
   c = ctx
-  const u = t.usage
-  if (!u?.seconds) return []
-  const cells = [['Time', took(u.seconds)], ['Steps', String(u.steps)], ['Model calls', String(u.calls || 0)], ...(u.cost_usd ? [['Model cost', '$' + u.cost_usd.toFixed(4)]] : u.input ? [['Tokens', (u.input + u.output).toLocaleString()]] : []),
-    ...(u.saved_estimate >= 5 ? [['Time saved (estimate)', took(u.saved_estimate)]] : [])]
+  const u = t?.usage
+  if (!u?.seconds) return { receipt: '', undo: '', note: '' }
+  const word = (tag, textContent) => {
+    const n = h(tag, { textContent })
+    n.dataset.ui = ''
+    return n
+  }
+  // Time saved counts only for a job that was finished.
+  const cells = [['Time', took(u.seconds)], ...(t.status === 'done' && u.saved_estimate >= 5 ? [['Time saved (estimate)', took(u.saved_estimate)]] : []), ['Steps', String(u.steps)], ['Model calls', String(u.calls || 0)],
+    ...(u.cost_usd ? [['Model cost', '$' + u.cost_usd.toFixed(4)]] : u.input ? [['Tokens', (u.input + u.output).toLocaleString()]] : [])]
   const undo = u.undo ? working('Undo this task', async () => {
     if (!(await c.ask({ title: 'Undo this task?', text: `Puts back the files from ${u.undo} ${u.undo === 1 ? 'change' : 'changes'}. ${(u.cannot_undo || []).join(' ')}`.trim(), ok: 'Undo task' }))) return
-    c.say(await run(c, t.device_id, 'undo', { task: t.id }))
+    const text = await run(c, t.device_id, 'undo', { task: t.id })
+    c.say(text)
+    undone(text)
   }) : ''
-  return [h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })))),
-    u.cannot_undo?.length ? h('p', { className: 'muted fine', textContent: u.cannot_undo.join(' ') }) : '', undo ? h('div', { className: 'task-controls' }, undo) : '']
+  if (undo) undo.dataset.ui = ''
+  return { undo, receipt: h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, word('dt', k), h('dd', { textContent: v })))),
+    note: u.cannot_undo?.length ? h('div', { className: 'muted task-note' }, ...u.cannot_undo.map(text => word('p', text))) : '' }
 }
 export { pushState }
