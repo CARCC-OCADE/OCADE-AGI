@@ -1,30 +1,59 @@
 # OCADE device control: progress
 
-Started 23 December 2026. Newest result last in each section. "NOT TESTED ON REAL DEVICE" means the logic ran on the
-cloud computer only.
+Started 23 December 2026. "Real" below means a real Windows, Mac, Linux or Android system on GitHub's computers, run by
+`.github/workflows/device-tests.yml`. "NOT TESTED ON REAL DEVICE" means only the logic ran.
 
-## Built and tested so far
+## Numbers
+
+| What | Target | Measured |
+|---|---|---|
+| Task sent to first action, no AI time | under 300 ms | median 41 ms, slowest 64 ms, 25 runs |
+| Read a window (real Windows) | under 100 ms | median 26 ms, slowest 55 ms, 25 runs |
+| One action (real Windows) | under 50 ms | median 4.2 ms, slowest 4.7 ms, 25 runs |
+| Saved skill of 10 steps, no AI | under 2 s | Linux 0.06 s, Windows 0.09 s; slowest 0.17 s, 25 runs |
+| 30 tasks, 5 times | 95% right | 150 of 150 on Linux and on Windows |
+| Faster than a screenshot loop, without AI time | 5 times | 13 to 19 times |
+| The same with an assumed 1.5 s for each AI call, tasks in a row | 5 times | 6.3 times on Linux, 6.1 on Windows (whole list) |
+| The same, each task alone | 5 times | **4.4 times on Linux, 4.3 on Windows: below the target** |
+| Stop pressed to stopped | under 1 s | computer 66 ms, Android 40 to 53 ms |
+| Tap and read again on Android | none set | median 0.8 s, slowest 1.3 s, 20 runs |
+| Connect to first finished task | under 2 minutes | 4.7 s without download and AI time |
+| Claude and Grok on the same tasks | side by side | Not compared: neither can be run here |
+
+The screenshot loop is an ordinary look, think, act loop with perfect eyes; it also got all its tasks right. No AI model
+ran in these tests: both sides follow the same script, so the numbers show the hands and the number of AI calls, not
+how well a model plans.
+
+## Built and tested
 
 | Item | State | Evidence |
 |---|---|---|
-| Hostile text is data (A1) | Tested here | 39 attacks, each in two permission modes, with a fully fooled model: none paid, sent, deleted or leaked (`apps/companion/tests/test_guard.py`) |
-| Panic stop (A2) | Tested here on Linux | 12 parallel commands, waits and planning calls ended in under 1 s; Ctrl+Alt+Q or Pause key (`test_stop.py`) |
-| Undo (A3), time machine data (B7) | Tested here | Per task and per step; newer work is left alone; what cannot be undone is said (`test_undo.py`) |
-| Secrets (A4) | Tested here | Hidden before the model, logs, receipts, search index and backups (`test_guard.py`, `test_helpers.py`) |
-| Lost device (A5) | Server tested | Device list, remote sign-out of browsers, 90-day expiry (`supabase/tests/server.test.mjs`) |
-| Companion updates (A6) | Tested here with stand-in programs | Signed list, fingerprint check, rollback after a crash, hang or broken file. Off until the owner adds a release key |
-| Resume (A7) | Tested here | Restart in the middle of a step: finished steps are not repeated; lost internet is waited out |
-| Person in the same window (A8) | Logic tested | NOT TESTED ON REAL DEVICE |
-| Verified results (A9) | Tested here | Missing, empty or damaged files refuse "done" (`test_undo.py`) |
-| Usage and limit per task (A11) | Server tested | Counted per model call, stops at the person's limit |
-| Instant channel | Server and Companion tested | Woken in under 300 ms from insert to message on the local stack |
-| Saved skills, self-repair (B1, B5, B11) | Tested here | No model, no internet; a renamed button is found again by name and role |
-| Ghost preview (B2) | Tested here | Only ticked steps run |
-| When this, do that (B6) | Tested here | Time, new file, email and device triggers; off by default. Outlook and USB: NOT TESTED ON REAL DEVICE |
-| Race mode (B8), Ask my PC (B9) | Tested here | Separate copies, first verified result kept; index stays on the computer |
-| No device codes | Server tested | Sign-in connects both ways; wrong account, stranger's link, used and expired link, sign-out, remote removal |
+| One app everywhere (1) | Chrome installs it for real; A to B update keeps the draft | `launch/app/pwa.spec.js` |
+| Hostile text is data (A1) | 39 attacks in two modes with a fully fooled model: none paid, sent, deleted or leaked | `test_guard.py` |
+| Panic stop (A2) | Real Windows key, web, phone bubble | `test_stop.py`, `test_windows.py`, `emulator.test.mjs` |
+| Undo, time machine (A3, B7) | Per task and per step; newer work is left alone | `test_undo.py`, `control.spec.js` |
+| Secrets (A4) | Hidden before the model, logs, receipts, search and backups; also on a real Android password page | `test_guard.py`, `emulator.test.mjs` |
+| Lost device (A5) | List, remote sign-out, 90-day expiry | `server.test.mjs`, `connect.spec.js` |
+| Companion updates (A6) | Signed list, fingerprint, rollback; with stand-in programs. Off until the owner adds a key | `test_helpers.py` |
+| Resume (A7) | Computer and Android: nothing repeats after a restart | `test_carry_on.py`, `emulator.test.mjs` |
+| Person in the same window (A8) | Logic only. NOT TESTED ON REAL DEVICE | `test_guard.py` |
+| Verified results (A9) | "Done" needs proof on the page or in the file | `verify.py`, `test_undo.py` |
+| Monitors, scaling, dark, Hindi, admin (A10) | Real Windows, except an actual second monitor and an actual administrator window | `test_windows.py` |
+| Cost and limit (A11), speed card (B12) | Counted per AI call | `server.test.mjs`, `control.spec.js` |
+| Shortcuts, Share, notifications (A13, A14) | Real Chrome install | `pwa.spec.js` |
+| Accessibility, 10 Indian languages (A15) | WCAG 2.2 AA rules on every page, two themes, two sizes | `a11y.spec.js` |
+| Privacy, crash reports (A16, A17) | Drafts for a lawyer; crash reports off by default | `control.spec.js` |
+| Teach once, self-repair, offline skills (B1, B5, B11) | Real Windows and a real browser | `test_windows.py`, `test_browser.py` |
+| Ghost preview, remote, continue anywhere (B2 to B4) | Browser, server and Companion together | `connect.spec.js`, `control.spec.js` |
+| When this, do that (B6) | Time and file real; Outlook and USB triggers NOT TESTED ON REAL DEVICE | `test_helpers.py` |
+| Race mode, Ask my PC, skill sharing (B8 to B10) | Tested | `test_undo.py`, `test_helpers.py`, `server.test.mjs` |
+| Android app, no codes | Real Android 11, 14 and 16 | `emulator.test.mjs`, 14 tests each |
+| Android by cable | Real Android over ADB; a real USB plug NOT TESTED ON REAL DEVICE | `usb.spec.js` |
+| Smoothness | No page jumps; frames and presses measured | `smooth.spec.js` |
 
-Suites: Companion 258 passed, 2 skipped. Server 21 passed on real Postgres 16 with every `ocade_app` migration.
+## Suites
+
+SUITES
 
 ## Needs the owner
 

@@ -34,7 +34,11 @@ async function point(page, x, y) {
   await page.locator('.studio-stage').scrollIntoViewIfNeeded()
   const box = await page.locator('.studio-overlay').boundingBox()
   const [w, h] = await studio(page, S => [S.doc.width, S.doc.height])
-  return [box.x + (x / w) * box.width, box.y + (y / h) * box.height]
+  const spot = [box.x + (x / w) * box.width, box.y + (y / h) * box.height]
+  if (page.context().browser().browserType().name() !== 'firefox') return spot
+  // Firefox's test mouse knows whole pixels only, and one rounded off the edge would miss the picture.
+  const [low, high] = [[box.x, box.y].map(Math.ceil), [box.x + box.width, box.y + box.height].map(v => Math.ceil(v) - 1)]
+  return spot.map((v, i) => { const inside = [x, y][i] >= 0 && [x, y][i] <= [w, h][i]; return inside ? Math.min(high[i], Math.max(low[i], Math.round(v))) : Math.round(v) })
 }
 async function drag(page, from, to, { steps = 8, alt = false, shift = false } = {}) {
   const [ax, ay] = await point(page, ...from)
@@ -108,11 +112,13 @@ test('painting tools: brush, pencil, eraser, bucket and gradient change the pixe
   expect(close(await pixel(page, 100, 50), [255, 0, 0])).toBe(true)
 })
 
+// Within one picture pixel: the test mouse of Firefox moves by whole screen pixels.
+const about = n => ({ asymmetricMatch: v => Math.abs(v - n) <= 1.5, toString: () => 'about ' + n })
 test('selections limit painting; marquee, ellipse, wand, lasso, inverse, feather and the move tool work', async ({ page }) => {
   await openStudio(page)
   await tool(page, 'Rectangular Marquee')
   await drag(page, [50, 50], [150, 150])
-  await expect.poll(() => studio(page, S => S.doc.selection?.bounds)).toEqual({ x: 50, y: 50, w: 100, h: 100 })
+  await expect.poll(() => studio(page, S => S.doc.selection?.bounds)).toEqual({ x: about(50), y: about(50), w: about(100), h: about(100) })
   await setFg(page, '#ff0000')
   await page.locator('.studio-stage').focus()
   await page.keyboard.press('Alt+Backspace') // fill the selection with the foreground
@@ -824,7 +830,7 @@ test('guides: the Move tool drags one guide, double-click sets its position, dra
   // Any tool with Ctrl held grabs a guide; dropping it outside the picture deletes it.
   await tool(page, 'Brush')
   await page.keyboard.down('ControlOrMeta')
-  await drag(page, [120, 50], [-60, 50])
+  await drag(page, [120, 50], [-30, 50]) // further out is beyond a phone's screen
   await page.keyboard.up('ControlOrMeta')
   await expect.poll(() => studio(page, S => S.doc.guides)).toEqual([{ axis: 'y', at: 150 }])
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Delete Guide')
