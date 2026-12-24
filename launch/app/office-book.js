@@ -552,6 +552,30 @@ export function chartData(calc, sheet, g) {
   return { labels, series }
 }
 
+/** A sheet as CSV, up to its last cell with something in it; null when that is too much. Text that another program would run
+ * as a formula (it starts with = + - @) gets an apostrophe in front; numbers stay as they are. */
+export function toCsv(calc, sheet, hidden = new Set()) {
+  let rows = 0, cols = 0
+  const count = k => { const { r, c } = unkey(k); rows = Math.max(rows, r + 1); cols = Math.max(cols, c + 1) }
+  for (const k in sheet.cells) if (!isBlank(sheet.cells[k].v)) count(k)
+  calc.value(sheet.name, 0, 0) // calculated by now, with what formulas put into the cells beside them
+  for (const [k, v] of calc.spills) if (!isBlank(v) && k.startsWith(sheet.name + '!')) count(k.slice(sheet.name.length + 1))
+  if (rows * cols > 5_000_000) return null
+  const lines = []
+  for (let r = 0; r < rows; r++) {
+    if (hidden.has(r)) continue
+    const line = []
+    for (let c = 0; c < cols; c++) {
+      const v = calc.value(sheet.name, r, c)
+      const shown = display(v, sheet.cells[key(r, c)]?.s)
+      const t = typeof v === 'string' && /^\s*[=+\-@]/.test(shown) ? "'" + shown : shown
+      line.push(/[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t)
+    }
+    lines.push(line.join(','))
+  }
+  return lines.join('\r\n')
+}
+
 /** CSV or TSV text to rows of cells (RFC 4180 quotes). */
 export function parseTable(text) {
   const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ','

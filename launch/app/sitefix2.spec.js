@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib'
 import { mockBackend, USER } from './mock.js'
 import { inspect } from './intake.js'
 import { unzip } from './office-ooxml.js'
-import { Calc } from './office-book.js'
+import { Calc, toCsv } from './office-book.js'
 import { accountStore } from './store.js'
 
 const open = async (page, hash) => { await mockBackend(page); await page.goto('/app' + hash); await expect(page.locator('#app')).toBeVisible() }
@@ -412,6 +412,15 @@ test.describe('files that lie or never end', () => {
     many.recalc()
     expect(performance.now() - again).toBeLessThan(5000)
     expect(many.value('S', 0, 0)).toBe(2)
+  })
+  test('a CSV holds no text that would run as a formula, and ends at the last used cell', async () => {
+    const cells = { '0,0': { v: "'=HYPERLINK(1)" }, '0,1': { v: '-5' }, '0,2': { v: '@cmd' }, '1,0': { v: '="+"&"1"' }, '1,1': { v: 'a "b", c\nd' }, '2,0': { v: '=1-4' }, '1048575,16383': { v: '', s: { b: true } } }
+    const book = { names: {}, sheets: [{ name: 'S', cells }] }
+    expect(toCsv(new Calc(book), book.sheets[0])).toBe("'=HYPERLINK(1),-5,'@cmd\r\n'+1,\"a \"\"b\"\", c\nd\",\r\n-3,,")
+    cells['3,0'] = { v: '=SEQUENCE(2)' }
+    expect(toCsv(new Calc(book), book.sheets[0]).split('\r\n').slice(3)).toEqual(['1,,', '2,,'])
+    cells['1048575,16383'].v = 'far away'
+    expect(toCsv(new Calc(book), book.sheets[0])).toBe(null)
   })
   test('ordinary formulas keep their results', async () => {
     for (const [formula, is] of [['=SUM(SEQUENCE(1000,100))', 5000050000], ['=COUNTIF({"apple","ape","bat"},"a*e")', 2], ['=COUNTIF({"a*b","axb"},"a~*b")', 1], ['=SEARCH("b?d","xxabcd")', 4], ['=SEARCH("c*f","abcdef")', 3], ['=WORKDAY(1,10)', 13],

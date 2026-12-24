@@ -1053,5 +1053,6 @@ export default {
   "Type a question first.": "पहले एक प्रश्न लिखें।",
   "A new chat any time.": "कभी भी नई चैट।",
   "The download server does not answer. What has arrived is kept.": "डाउनलोड सर्वर जवाब नहीं दे रहा। जो आ चुका है वह सुरक्षित है।",
+  "This sheet is too large for a CSV file. Download it as .xlsx.": "यह शीट CSV फ़ाइल के लिए बहुत बड़ी है। इसे .xlsx के रूप में डाउनलोड करें।",
   "Some formulas take too long to calculate. They show #NUM!.": "कुछ सूत्रों की गणना में बहुत समय लगता है। वे #NUM! दिखाते हैं।"
 }
