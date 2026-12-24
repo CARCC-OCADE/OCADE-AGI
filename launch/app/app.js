@@ -226,8 +226,16 @@ const translateOnline = body => (state.session && navigator.onLine ? api('transl
 function applyLanguage() {
   return setLanguage(prefs().uiLang || 'en', translateOnline)
 }
+/** Offline, the strip only offers offline chat when it is ready: its model cannot be downloaded without internet. */
+function drawNetGate() {
+  $('#net-gate-text').textContent = state.offlineReady ? "You're offline. Online chat and OCADE Control need the internet."
+    : "You're offline. What you type is kept; send it when you are back online."
+  $('#net-gate-link').hidden = !state.offlineReady
+}
+$('#net-gate-link').onclick = e => { e.preventDefault(); switchMode('offline') }
 function applyNetwork() {
   const on = navigator.onLine
+  drawNetGate()
   document.body.classList.toggle('is-offline', !on)
   $('#net').textContent = !on ? 'Offline' : state.session ? 'Online' : 'Offline account'
   route()
@@ -297,10 +305,18 @@ $('#email-form').onsubmit = async e => {
   if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : 'We could not send a code. Check the address and try again.')
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))
-  $('#code-form').hidden = false
-  $('#code').focus()
-  say('Check your inbox for the code.')
+  $('#code-to').textContent = email
+  loginStep(true)
 }
+/** One question at a time: once a code is on its way, only the code is asked for. */
+function loginStep(code) {
+  $('.auth-card').dataset.step = code ? 'code' : ''
+  $('.auth-card h1').textContent = code ? 'Check your email' : 'Sign in to OCADE'
+  $('#code-form').hidden = !code
+  $('#code').value = ''
+  $(code ? '#code' : '#email').focus()
+}
+$('#code-back').onclick = () => loginStep(false)
 $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
@@ -341,6 +357,7 @@ function route() {
   $('#page').hidden = chat
   $('#net-gate').hidden = navigator.onLine || !['online', 'control'].includes(r.view)
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
+  drawGroups()
   if (chat) {
     state.mode = r.view
     const conv = r.id ? state.store.get(r.id) : null
@@ -373,9 +390,31 @@ function route() {
 const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
+// The long menu folds in groups, so the chats stay in sight. Until the person folds one: a new account sees what there is;
+// once there are chats, those get the room (a tall window has room for Workspace as well).
+const NARROW = '(max-width: 900px)'
+function groupOpen(name) {
+  const saved = prefs().menuGroups?.[name]
+  if (saved != null) return saved
+  const wide = !matchMedia(NARROW).matches
+  return name === 'workspace' ? state.newcomer || (wide && innerHeight >= 900) : name === 'studios' && wide && state.newcomer
+}
+function drawGroup(name, open) {
+  $(`[data-group=${name}]`).setAttribute('aria-expanded', String(open))
+  for (const a of $$(`[data-in=${name}]`)) a.classList.toggle('folded', !open)
+}
+/** The group of the page on screen is always open, so the menu shows where you are. */
+function drawGroups() {
+  for (const b of $$('[data-group]')) drawGroup(b.dataset.group, groupOpen(b.dataset.group) || Boolean($(`[data-in=${b.dataset.group}][aria-current]`)))
+}
+for (const b of $$('[data-group]')) b.onclick = () => {
+  const open = b.getAttribute('aria-expanded') !== 'true'
+  setPref('menuGroups', { ...prefs().menuGroups, [b.dataset.group]: open })
+  drawGroup(b.dataset.group, open)
+}
 function toggleSidebar(force) {
   const shell = $('#app')
-  if (matchMedia('(max-width: 900px)').matches) {
+  if (matchMedia(NARROW).matches) {
     const open = force ?? !shell.classList.contains('drawer')
     shell.classList.toggle('drawer', open)
     $('.scrim').hidden = !open
@@ -517,10 +556,36 @@ async function shareConversation(c) {
 }
 
 // ---------- conversation view ----------
+// In a chat one tap gives a first answer, so each of these is complete as it stands; the first one asks for a file.
+// A device task is only typed in: it acts on the computer, so the person reads it and sends it.
+const ABOUT_FILE = { online: 'Summarise this in a few clear points.', offline: 'Describe this picture.' }
 const SUGGEST = {
-  online: ['Explain a concept simply', 'Draft a polite follow-up email', 'Summarise a long text I paste', 'Plan a week of meals on a budget'],
-  offline: ['Describe an image I attach', 'Rewrite this paragraph more clearly', 'Brainstorm names for a project', 'Explain an error message'],
+  online: ['Summarise a file or photo', 'Write a polite follow-up email', 'Plan a week of meals on a budget', 'Explain how loan interest works, with an example'],
+  offline: ['Describe a photo', 'Write a short thank-you note', 'Suggest ten names for a small shop', 'Explain what "access denied" means'],
   control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode', 'Take a screenshot of my screen']
+}
+let aboutFile = false // the next chosen file came from the first suggestion
+function suggestion(text, i) {
+  const mode = state.mode
+  const file = !i && mode !== 'control'
+  return el('button', { type: 'button', hidden: file && !flagOn('attachments'), onclick: async () => {
+    if (file) {
+      $('#file').click()
+      aboutFile = true
+    } else if (mode === 'control') {
+      $('#prompt').value = text
+      autosize()
+      saveDraft()
+      $('#prompt').focus()
+    } else {
+      const typed = $('#prompt').value // something already being written stays in the box
+      await send(text)
+      if (!typed.trim()) return
+      $('#prompt').value = typed
+      autosize()
+      saveDraft()
+    }
+  } }, file ? icon('attach', 16) : '', el('span', { textContent: text }))
 }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
@@ -555,10 +620,14 @@ function renderEmpty() {
   const mode = state.mode
   const show = !state.conv?.messages.length && !(mode === 'offline' && !state.offlineReady)
   const temporary = mode !== 'control' && (state.temporary || state.conv?.temporary)
+  // Coming back: the last chat is one tap away.
+  const last = !temporary && show ? state.store.list(mode).filter(c => c.messages.length).sort((a, b) => b.updated - a.updated)[0] : null
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
-    mode === 'control' && !state.devices.length ? el('p', { className: 'muted' }, 'Pair a computer or phone first. ', el('a', { href: '#/devices', textContent: 'Connect a device' })) : '',
-    el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
+    el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
+      ...SUGGEST[mode].slice(0, last ? 3 : 4).map(suggestion)),
+    mode === 'control' && devicesLoaded && !state.devices.length ? el('div', { className: 'first-device' }, el('p', { className: 'muted', textContent: 'OCADE needs one connected device to work on.' }),
+      el('button', { type: 'button', className: 'btn primary', textContent: 'Connect a device', onclick: () => ctx.pair() })) : ''] : []))
 }
 
 const LONG = 2400
@@ -586,7 +655,12 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
-  if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }), index === conv.messages.length - 1 && !busy ? el('div', { className: 'row' },
+    m.limit ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Try again', onclick: () => regenerate(conv, m) }),
+    conv.mode === 'online' && flagOn('offline_chat') && (m.limit || state.offlineReady) ? el('button', { type: 'button', className: 'btn small', textContent: 'Ask in offline chat', onclick: () => {
+      state.store.setDraft('new-offline', conv.messages[index - 1]?.text || '')
+      go('#/offline')
+    } }) : '') : '')
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
@@ -858,7 +932,7 @@ async function send(text) {
   $('#prompt').value = ''
   clearTimeout(draftTimer)
   draftFor = undefined
-  state.store.setDraft(draftKey(), '')
+  for (const key of [draftKey(), 'new-' + mode]) state.store.setDraft(key, '') // it was typed before the chat existed
   autosize()
   renderAttachments()
   openConversation(conv)
@@ -930,6 +1004,7 @@ async function reply(conv, cont) {
       m.text ||= ''
     } else {
       m.state = 'error'
+      m.limit = error.status === 429 || error.message === 'chat_limit'
       m.error = ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
@@ -959,7 +1034,10 @@ async function sendTask(goal) {
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
   if (deviceId === ALL) return sendToAll(goal)
-  if (!target) return say('Connect a computer or phone first, then choose it here.')
+  if (!target) { // the task stays in the box while the device is connected
+    saveDraft()
+    return ctx.pair()
+  }
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
   let conv = state.conv
@@ -984,11 +1062,20 @@ async function sendTask(goal) {
   $('#prompt').value = ''
   clearTimeout(draftTimer)
   draftFor = undefined
-  state.store.setDraft(draftKey(), '')
+  for (const key of [draftKey(), 'new-control']) state.store.setDraft(key, '') // it was typed before the chat existed
   autosize()
   openConversation(conv)
   renderHistory()
   scrollToEnd()
+  offerNotify()
+}
+/** Asked once, when it first helps: a task is running and the person could do something else meanwhile. */
+function offerNotify() {
+  if (globalThis.Notification?.permission !== 'default' || prefs().notify || localStorage.getItem('ocade.notifyAsked')) return
+  localStorage.setItem('ocade.notifyAsked', '1')
+  say('OCADE is working. You can do something else meanwhile.', { label: 'Tell me when it is done', run: async () => {
+    if ((await Notification.requestPermission()) === 'granted') setPref('notify', true)
+  } })
 }
 /** One task on the computer and phones together: the server splits it, and each device starts when it can. */
 async function sendToAll(goal) {
@@ -1011,7 +1098,7 @@ async function sendToAll(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   clearPrompt()
-  state.store.setDraft(draftKey(), '')
+  for (const key of [draftKey(), 'new-control']) state.store.setDraft(key, '')
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1180,12 +1267,14 @@ function renderDeviceSelect() {
 $('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
 
 // Pages opened straight from a link wait for the first device list instead of claiming that there is none.
+let devicesLoaded = false
 let devicesRead
 ctx.devicesKnown = new Promise(resolve => { devicesRead = resolve })
 async function loadDevices() {
   const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
   if (error) return
   state.devices = data || []
+  devicesLoaded = true
   devicesRead()
   if (state.route.view === 'control') {
     renderDeviceSelect()
@@ -1223,7 +1312,15 @@ function taskFinished(t) {
   // Phones (iPhone and Android) allow notifications only through the service worker.
   navigator.serviceWorker?.ready.then(r => r.showNotification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/investor-assets/icon-192.png', tag: t.id, data: { task: t.id } })).catch(() => {})
 }
-const { pair, pairThis, approve } = connectFlow(ctx, { api, route })
+/** The new device takes the next task; one that is already typed only needs Send. */
+function deviceJoined(dev) {
+  localStorage.setItem('ocade.lastDevice', dev.id)
+  if (state.route.view !== 'control') return
+  renderDeviceSelect()
+  $('#device').value = dev.id
+  if ($('#prompt').value.trim()) $('#send').focus()
+}
+const { pair, pairThis, approve } = connectFlow(ctx, { api, route, deviceJoined })
 Object.assign(ctx, { pair, controlPhone: pairThis, approveConnect: approve })
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
@@ -1287,7 +1384,7 @@ function updateComposer() {
     send.replaceChildren(icon(send.dataset.icon, 18))
   }
   send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : 'Send (Enter)'
-  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
+  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !devicesLoaded))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
@@ -1406,7 +1503,18 @@ function runCommand({ name, arg }) {
   if (hint && !arg && ['plan', 'goal', 'tone'].includes(name)) return say(`Type /${name} followed by ${hint.split(' | ')[0]}.`)
   return COMMAND_RUN[name](arg)
 }
-for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.dataset.mode)
+/** Between online and offline: what was typed but not sent comes along. */
+function switchMode(mode) {
+  const text = $('#prompt').value
+  if (!state.conv && text.trim() && mode !== state.mode) {
+    state.store.setDraft('new-' + mode, text)
+    state.store.setDraft(draftKey(), '')
+    clearTimeout(draftTimer)
+    draftFor = undefined
+  }
+  go('#/' + mode)
+}
+for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => switchMode(b.dataset.mode)
 
 // Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
 // into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
@@ -1439,10 +1547,21 @@ function renderAttachments() {
   )
   updateComposer()
 }
-$('#attach').onclick = () => $('#file').click()
-$('#file').onchange = () => {
-  attach([...$('#file').files])
+$('#attach').onclick = () => {
+  aboutFile = false
+  $('#file').click()
+}
+$('#file').onchange = async () => {
+  const ask = aboutFile && !$('#prompt').value.trim() && ABOUT_FILE[state.mode]
+  aboutFile = false
+  await attach([...$('#file').files])
   $('#file').value = ''
+  if (!ask || !state.attachments.length) return
+  // From the first suggestion: the question is ready too, so Send is the only step left.
+  $('#prompt').value = ask
+  autosize()
+  saveDraft()
+  $('#send').focus()
 }
 const LONG_PASTE = 4000
 $('#prompt').onpaste = e => {
@@ -1499,6 +1618,7 @@ $('#to-bottom').onclick = () => {
 // ---------- offline model ----------
 async function refreshOffline() {
   state.offlineReady = await offline.isReady()
+  drawNetGate()
   const badge = $('#offline-badge')
   badge.textContent = state.offlineReady ? 'Ready' : state.installing ? 'Downloading' : 'Not set up'
   badge.className = 'pill' + (state.offlineReady ? ' ok' : state.installing ? ' run' : '')
@@ -1551,7 +1671,6 @@ async function setupOffline() {
 async function removeOffline() {
   if (!(await ask({ title: 'Remove the offline model?', text: 'Offline chat stops working until you download it again. Your offline chats are kept.', ok: 'Remove', danger: true }))) return false
   await offline.remove()
-  sessionStorage.setItem('ocade.setupAsked', '1')
   say('Offline model removed.')
   await refreshOffline()
   return true
@@ -1579,6 +1698,14 @@ const COMMANDS = () => [
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
 ]
+// What people call things when they do not know our names for them.
+const ALSO = {
+  'MADEE: code an app': 'program website developer', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
+  'Business: audit a spreadsheet': 'office excel word powerpoint document slides sheet presentation invoice letter resume cv', 'Business: merge, split or sign PDFs': 'pdf signature combine',
+  'Study: notebook, flashcards and quizzes': 'exam homework learn notes school', 'Content: edit a video': 'film clip subtitles reel captions',
+  'Connect a device': 'pair computer laptop phone link add', 'Activity log': 'history', 'Change language': 'hindi translate', 'New offline chat': 'private no internet', 'Stop everything': 'cancel panic',
+  Recipes: 'template', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
+}
 function paletteResults() {
   const q = $('#palette-input').value.trim().toLowerCase()
   const box = $('#palette-results')
@@ -1589,7 +1716,9 @@ function paletteResults() {
   }
   const convs = state.store.all().filter(c => !c.deletedAt && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
     .sort((a, b) => b.updated - a.updated).slice(0, q ? 30 : 8)
-  const commands = COMMANDS().filter(([label]) => !q || label.toLowerCase().includes(q)).slice(0, q ? 12 : 6)
+  const all = COMMANDS()
+  const named = all.filter(([label]) => !q || label.toLowerCase().includes(q))
+  const commands = [...named, ...(q ? all.filter(x => !named.includes(x) && ALSO[x[0]]?.split(' ').some(w => w.startsWith(q))) : [])].slice(0, q ? 12 : 6)
   const out = []
   if (convs.length) out.push(el('div', { className: 'group-label', textContent: q ? 'Chats' : 'Recent chats' }),
     ...convs.map(c => option(c.title, () => go(`#/${c.mode}/${c.id}`), c.mode === 'control' ? 'control' : c.mode === 'offline' ? 'offline' : 'chat', (c.archived ? 'Archived · ' : '') + MODES[c.mode])))
@@ -1831,6 +1960,7 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
+  state.newcomer = !state.store.all().length
   $('#who').textContent = state.store.settings().name || a.email
   $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
 }
@@ -1872,8 +2002,7 @@ async function enter(s) {
   watchSite()
   refreshUsage()
   loadNotices()
-  // First sign-in, or new terms: accept them, then a short tour of where things are.
-  if (await onboard(ctx)) sessionStorage.setItem('ocade.setupAsked', '1')
+  await onboard(ctx) // first sign-in, or new terms
   // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.
   const sync = startSync(ctx)
   let rounds = 0
@@ -1890,15 +2019,7 @@ async function enter(s) {
   }
   clearTimeout(timer)
   poll()
-  // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
-  if (navigator.onLine && flagOn('offline_chat') && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
-    && !document.querySelector('dialog[open]') && location.hash.startsWith('#/online')) {
-    // Asked only on a calm chat screen: never stacked over another dialog or a page the person opened.
-    sessionStorage.setItem('ocade.setupAsked', '1')
-    $('#setup-dialog').showModal()
-  }
 }
-$('#setup-dialog').onclose = () => $('#setup-dialog').returnValue === 'setup' && setupOffline()
 
 /** No internet: the last account used here opens straight into offline chat, without the server. */
 function enterOffline() {
