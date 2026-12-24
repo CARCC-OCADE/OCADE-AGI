@@ -19,6 +19,12 @@ android {
         buildConfigField 'String', 'API', '"https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app/"'
     }
 
+    // The words on buttons that are always asked about: one list for the Companion and this app.
+    sourceSets.main.resources {
+        srcDir '../../companion/ocade_companion'
+        include 'words.txt'
+    }
+
     buildFeatures {
         buildConfig true
     }

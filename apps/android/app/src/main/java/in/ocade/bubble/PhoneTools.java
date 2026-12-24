@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.os.Build;
@@ -250,14 +252,27 @@ final class PhoneTools {
         String wanted = name.trim().toLowerCase(Locale.ROOT);
         ResolveInfo best = null;
         for (ResolveInfo info : pm.queryIntentActivities(launcher, 0)) {
-            String label = info.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
-            if (label.equals(wanted)) { best = info; break; }
-            if (best == null && label.contains(wanted)) best = info;
+            String label = info.loadLabel(pm).toString().toLowerCase(Locale.ROOT), english = englishLabel(pm, info).toLowerCase(Locale.ROOT);
+            if (label.equals(wanted) || english.equals(wanted)) { best = info; break; }
+            if (best == null && (label.contains(wanted) || english.contains(wanted))) best = info;
         }
         if (best == null) throw new IllegalArgumentException("no app named " + name + " is installed");
         Intent open = pm.getLaunchIntentForPackage(best.activityInfo.packageName);
         if (open == null) throw new IllegalStateException(name + " cannot be opened");
         service.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         return "opened " + best.loadLabel(pm);
+    }
+
+    /** The app's name in English: the model may say "Settings" on a phone that shows सेटिंग. */
+    private String englishLabel(PackageManager pm, ResolveInfo info) {
+        int id = info.activityInfo.labelRes != 0 ? info.activityInfo.labelRes : info.activityInfo.applicationInfo.labelRes;
+        if (id == 0) return "";
+        try {
+            Configuration english = new Configuration(service.getResources().getConfiguration());
+            english.setLocale(Locale.ENGLISH);
+            return service.createPackageContext(info.activityInfo.packageName, 0).createConfigurationContext(english).getText(id).toString();
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return ""; // removed a moment ago, or its texts cannot be read: the name on the screen still counts
+        }
     }
 }

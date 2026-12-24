@@ -1,0 +1,109 @@
+# The words on buttons that OCADE always asks about first, in every language it knows besides English. One line for each
+# kind and language. The Companion (guard.py) and the Android app (Guard.java) both read this file. A word matches at the
+# start of a word, so a stem covers its forms: हटा is हटाएं, हटाएँ and हटाना. A full stop after it means the whole word only. Chinese, Japanese and Korean match anywhere.
+# In a language that has no lines here, OCADE asks once in each task before it presses buttons.
+pay hi भुगतान|पेमेंट|खरीद|ऑर्डर|रिचार्ज|पैसे|सदस्यता लें|दान
+pay mr पेमेंट|देय|पैसे|खरेदी|ऑर्डर|रिचार्ज|सदस्यत्व घ्या|दान
+pay bn পেমেন্ট|অর্থপ্রদান|অর্থ প্রদান|পরিশোধ|টাকা|কিনুন|কেনাকাটা|অর্ডার|রিচার্জ|দান
+pay ta பணம்|கட்டண|செலுத்து|வாங்கு|ஆர்டர்|ரீசார்ஜ்|நன்கொடை
+pay te చెల్లించ|చెల్లింపు|పేమెంట్|డబ్బు|కొనుగోలు|కొనండి|ఆర్డర్|రీఛార్జ్|విరాళం
+pay gu ચુકવણી|ચૂકવ|પેમેન્ટ|પૈસા|ખરીદ|ઑર્ડર|ઓર્ડર|રિચાર્જ|દાન
+pay kn ಪಾವತಿ|ಹಣ|ಖರೀದಿ|ಆರ್ಡರ್|ರೀಚಾರ್ಜ್|ದಾನ|ದೇಣಿಗೆ
+pay ml പേയ്‌മെന്റ്|പണം|പണമട|വാങ്ങ|ഓർഡർ|റീചാർജ്|സംഭാവന
+pay pa ਭੁਗਤਾਨ|ਪੈਸੇ|ਖਰੀਦ|ਖ਼ਰੀਦ|ਆਰਡਰ|ਰੀਚਾਰਜ|ਦਾਨ
+pay ur ادائیگی|ادا کر|پیسے|رقم|خرید|آرڈر|ری چارج|عطیہ
+pay es pagar|pago|comprar|compra|pedir|donar|transferir|retirar|suscrib
+pay fr payer|paiement|acheter|achat|commander|donner|virement|retirer|s'abonner
+pay de bezahl|zahl|kaufen|kauf|bestell|spenden|überweis|abheben|abonnieren
+pay pt pagar|pagamento|comprar|compra|pedir|doar|transferir|sacar|assinar
+pay it paga.|pagamento|acquist|compra.|ordina.|dona.|trasferisci|preleva|abbonati
+pay id bayar|pembayaran|beli.|pesan sekarang|donasi|transfer|tarik|langganan
+pay ru оплат|заплат|плат|купить|покупк|заказать|пожертв|перевести|вывести|подписаться
+pay ar ادفع|دفع|شراء|اشتر|طلب|تبرع|تحويل|سحب|اشتراك
+pay zh 付款|支付|购买|購買|下单|下單|转账|轉帳|充值|捐|提现|订阅|訂閱
+pay ja 支払|購入|買う|注文|送金|振込|チャージ|寄付|出金
+pay ko 결제|구매|구입|주문|송금|이체|충전|기부|출금|구독
+delete hi हटा|मिटा|डिलीट|रीसेट|साफ़ करें|ब्लॉक|खारिज|सदस्यता छोड़ें|अनसब्सक्राइब
+delete mr हटव|काढून|काढा|पुसून|डिलीट|रीसेट|साफ करा|ब्लॉक|अवरोधित
+delete bn মুছ|সরান|সরিয়ে|ডিলিট|রিসেট|ব্লক|বাতিল করুন
+delete ta நீக்கு|அகற்று|அழி|ரீசெட்|மீட்டமை|தடு|நிராகரி
+delete te తొలగించ|తీసివేయ|తుడిచ|రీసెట్|బ్లాక్|విస్మరించ
+delete gu કાઢી|કાઢો|ડિલીટ|દૂર કર|રીસેટ|સાફ કર|બ્લૉક|બ્લોક
+delete kn ಅಳಿಸ|ತೆಗೆದು|ತೆಗೆ|ಡಿಲೀಟ್|ರೀಸೆಟ್|ಮರುಹೊಂದಿಸ|ನಿರ್ಬಂಧಿಸ|ಬ್ಲಾಕ್
+delete ml ഇല്ലാതാക്ക|നീക്ക|മായ്ക്ക|മായ്‌ക്ക|ഡിലീറ്റ്|റീസെറ്റ്|ബ്ലോക്ക്
+delete pa ਮਿਟਾ|ਹਟਾ|ਡਿਲੀਟ|ਰੀਸੈੱਟ|ਰੀਸੈਟ|ਸਾਫ਼ ਕਰੋ|ਬਲਾਕ
+delete ur حذف|ہٹا|مٹا|ڈیلیٹ|ری سیٹ|صاف کر|مسدود|بلاک
+delete es eliminar|borrar|quitar|descartar|vaciar|restablecer|bloquear|desinstalar
+delete fr supprimer|effacer|retirer.|vider.|réinitialiser|bloquer|désinstaller|ignorer les modifications
+delete de löschen|entfern|verwerfen|leeren|zurücksetzen|blockier|deinstallier
+delete pt excluir|eliminar|apagar|remover|descartar|esvaziar|redefinir|repor.|bloquear|desinstalar
+delete it elimina|cancella.|rimuovi|scarta|svuota|reimposta|ripristina|blocca|disinstalla
+delete id hapus|buang|kosongkan|setel ulang|reset|blokir|uninstal|copot
+delete ru удал|стереть|очист|сброс|заблок|отменить изменения
+delete ar حذف|احذف|إزالة|مسح|إعادة ضبط|إعادة تعيين|حظر|تجاهل
+delete zh 删除|刪除|移除|清除|清空|重置|重設|卸载|解除安裝|屏蔽|封鎖|放弃|捨棄
+delete ja 削除|消去|リセット|アンインストール|ブロック|破棄|空にする
+delete ko 삭제|제거|지우기|초기화|재설정|차단|비우기|버리기
+send hi भेज|शेयर|साझा|पोस्ट|प्रकाशित|जवाब|सबमिट|जमा करें|अपलोड|कॉल|टिप्पणी|आमंत्रित|फ़ॉरवर्ड
+send mr पाठव|शेअर|पोस्ट|प्रकाशित|उत्तर|सबमिट|अपलोड|कॉल|टिप्पणी|आमंत्रित|फॉरवर्ड
+send bn পাঠা|শেয়ার|পোস্ট|প্রকাশ|উত্তর|জমা|আপলোড|কল|মন্তব্য|আমন্ত্রণ|ফরওয়ার্ড
+send ta அனுப்பு|பகிர்|இடுகை|வெளியிடு|பதிலளி|சமர்ப்பி|பதிவேற்று|அழை|கருத்து|முன்னனுப்பு
+send te పంప|షేర్|పోస్ట్|ప్రచురించ|ప్రత్యుత్తర|రిప్లయి|సమర్పించ|అప్‌లోడ్|కాల్|వ్యాఖ్య|ఆహ్వాని|ఫార్వర్డ్
+send gu મોકલ|શેર|પોસ્ટ|પ્રકાશિત|જવાબ|સબમિટ|અપલોડ|કૉલ|કોલ|ટિપ્પણી|આમંત્રિત|ફૉરવર્ડ
+send kn ಕಳುಹಿಸ|ಹಂಚ|ಶೇರ್|ಪೋಸ್ಟ್|ಪ್ರಕಟಿಸ|ಪ್ರತ್ಯುತ್ತರ|ಸಲ್ಲಿಸ|ಅಪ್‌ಲೋಡ್|ಕರೆ|ಕಾಮೆಂಟ್|ಆಹ್ವಾನಿಸ|ಫಾರ್ವರ್ಡ್
+send ml അയ|പങ്കിട|ഷെയർ|പോസ്റ്റ്|പ്രസിദ്ധീകരിക്ക|മറുപടി|സമർപ്പിക്ക|അപ്‌ലോഡ്|വിളിക്ക|കോൾ|അഭിപ്രായ|ക്ഷണിക്ക
+send pa ਭੇਜ|ਸਾਂਝਾ|ਸ਼ੇਅਰ|ਪੋਸਟ|ਪ੍ਰਕਾਸ਼ਿਤ|ਜਵਾਬ|ਸਪੁਰਦ|ਜਮ੍ਹਾ|ਅੱਪਲੋਡ|ਕਾਲ|ਟਿੱਪਣੀ|ਸੱਦਾ|ਅੱਗੇ ਭੇਜੋ
+send ur بھیج|شیئر|اشتراک|پوسٹ|شائع|جواب|جمع کر|اپ لوڈ|کال|تبصرہ|مدعو|فارورڈ
+send es enviar|compartir|publicar|responder|subir|llamar|comentar|invitar|reenviar
+send fr envoyer|partager|publier|répondre|soumettre|téléverser|appeler|commenter|inviter|transférer
+send de senden|absenden|teilen|veröffentlich|posten|antwort|hochladen|anrufen|kommentier|einladen|weiterleiten
+send pt enviar|compartilhar|partilhar|publicar|postar|responder|carregar|ligar|comentar|convidar|encaminhar
+send it invia|condividi|pubblica|rispondi|carica.|chiama|commenta|invita.|inoltra
+send id kirim|bagikan|posting.|publikasikan|balas|unggah|panggil|komentar|undang|teruskan
+send ru отправ|поделиться|опублик|ответить|загрузить|позвонить|комментир|пригласить|переслать
+send ar إرسال|أرسل|مشاركة|شارك|نشر|انشر|رد|الرد|تحميل|رفع|اتصال|اتصل|تعليق|دعوة
+send zh 发送|發送|传送|傳送|分享|发布|發佈|发表|提交|回复|回覆|上传|上傳|呼叫|拨打|评论|邀请|转发|轉寄
+send ja 送信|送る|共有|投稿|公開|返信|提出|アップロード|発信|電話|コメント|招待|転送
+send ko 보내기|전송|공유|게시|답장|제출|업로드|전화|통화|댓글|초대|전달
+admin hi अनुमति|सिर्फ़ इस बार|केवल इस बार|ऐप का इस्तेमाल|इंस्टॉल|अनइंस्टॉल|चालू करें|सक्रिय
+admin mr परवानगी|अनुमती|अनुमति|फक्त या वेळी|फक्त यावेळी|ॲप वापरताना|इंस्टॉल|इन्स्टॉल|अनइंस्टॉल|अनइन्स्टॉल|चालू करा|सक्रिय
+admin bn অনুমতি|শুধু এবার|শুধুমাত্র এবার|শুধু এই|শুধুমাত্র এই|অ্যাপ ব্যবহার|ইনস্টল|আনইনস্টল|চালু করুন|সক্রিয়
+admin ta அனுமதி|இந்த முறை மட்டும்|இம்முறை மட்டும்|இப்போது மட்டும்|ஆப்ஸைப் பயன்படுத்தும்|நிறுவ|இயக்கு|செயல்படுத்து
+admin te అనుమతి|అనుమతించ|ఈసారి మాత్రమే|ఈ ఒక్కసారి|యాప్‌ను ఉపయోగిస్తున్న|ఇన్‌స్టాల్|అన్‌ఇన్‌స్టాల్|ఆన్ చేయ|యాక్టివేట్
+admin gu મંજૂરી|પરવાનગી|ફક્ત આ વખતે|માત્ર આ વખતે|ઍપનો ઉપયોગ|ઇન્સ્ટૉલ|ઇન્સ્ટોલ|અનઇન્સ્ટૉલ|અનઇન્સ્ટોલ|ચાલુ કરો|સક્રિય
+admin kn ಅನುಮತಿ|ಈ ಬಾರಿ ಮಾತ್ರ|ಈ ಸಮಯ ಮಾತ್ರ|ಆ್ಯಪ್ ಬಳಸುವಾಗ|ಇನ್‌ಸ್ಟಾಲ್|ಅನ್‌ಇನ್‌ಸ್ಟಾಲ್|ಸ್ಥಾಪಿಸ|ಆನ್ ಮಾಡ|ಸಕ್ರಿಯ
+admin ml അനുവദിക്ക|അനുമതി|ഇത്തവണ മാത്രം|ഇപ്പോൾ മാത്രം|ആപ്പ് ഉപയോഗിക്കുമ്പോൾ|ഇൻസ്റ്റാൾ|ഇൻസ്‌റ്റാൾ|അൺഇൻസ്റ്റാൾ|അൺഇൻസ്‌റ്റാൾ|ഓണാക്ക|ഓൺ ചെയ്യ|സജീവ
+admin pa ਆਗਿਆ|ਇਜਾਜ਼ਤ|ਸਿਰਫ਼ ਇਸ ਵਾਰ|ਸਿਰਫ਼ ਇਸ ਸਮੇਂ|ਐਪ ਵਰਤਣ|ਸਥਾਪਤ|ਸਥਾਪਿਤ|ਇੰਸਟਾਲ|ਅਣਸਥਾਪਤ|ਅਣਇੰਸਟਾਲ|ਚਾਲੂ ਕਰੋ|ਕਿਰਿਆਸ਼ੀਲ
+admin ur اجازت|صرف اس وقت|صرف اس بار|ایپ استعمال|انسٹال|ان انسٹال|آن کر|فعال
+admin es permitir|solo esta vez|mientras se usa|instalar|conceder|autorizar|activar
+admin fr autoriser|uniquement cette fois|lorsque vous utilisez|installer.|accorder|activer
+admin de zulassen|erlauben|nur dieses mal|nur dieses eine mal|bei nutzung|während der nutzung|installier|gewähren|aktivier
+admin pt permitir|apenas esta vez|só desta vez|durante o uso|instalar|conceder|autorizar|ativar
+admin it consenti|solo questa volta|mentre usi|installa|concedi|autorizza|attiva.
+admin id izinkan|hanya kali ini|saat aplikasi digunakan|instal.|pasang|aktifkan|beri izin
+admin ru разреш|только в этот раз|при использовании|установ|предостав|включить|активир
+admin ar السماح|سماح|هذه المرة فقط|أثناء استخدام|تثبيت|إلغاء التثبيت|تفعيل|تشغيل|منح
+admin zh 允许|允許|仅限这一次|僅允許這一次|使用时|安装|安裝|授权|授權|启用|啟用|开启|開啟
+admin ja 許可|今回のみ|アプリの使用時|インストール|有効にする|オンにする|承認
+admin ko 허용|이번만|앱 사용 중에만|설치|승인|활성화|사용 설정
+password hi पासवर्ड|पासकोड
+password mr पासवर्ड|पासकोड
+password bn পাসওয়ার্ড|পাসকোড
+password ta கடவுச்சொல்|கடவுக்குறியீடு
+password te పాస్‌వర్డ్|పాస్‌కోడ్
+password gu પાસવર્ડ|પાસકોડ
+password kn ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್‌ಕೋಡ್
+password ml പാസ്‌വേഡ്|പാസ്‌കോഡ്
+password pa ਪਾਸਵਰਡ|ਪਾਸਕੋਡ
+password ur پاس ورڈ|پاس کوڈ
+password es cambiar contraseña|cambiar la contraseña|restablecer contraseña|restablecer la contraseña|nueva contraseña
+password fr changer le mot de passe|changer de mot de passe|modifier le mot de passe|réinitialiser le mot de passe|nouveau mot de passe
+password de passwort ändern|passwort zurücksetzen|neues passwort
+password pt alterar senha|mudar senha|redefinir senha|alterar palavra-passe|nova senha
+password it cambia password|modifica password|reimposta password|nuova password
+password id ubah sandi|ganti sandi|setel ulang sandi|sandi baru|ubah kata sandi|ganti kata sandi
+password ru изменить пароль|сменить пароль|сбросить пароль|новый пароль
+password ar تغيير كلمة المرور|إعادة تعيين كلمة المرور|كلمة مرور جديدة|تغيير كلمة السر
+password zh 修改密码|更改密码|重置密码|新密码|變更密碼|重設密碼|新密碼
+password ja パスワードを変更|パスワードの変更|パスワードをリセット|パスワードの再設定|新しいパスワード
+password ko 비밀번호 변경|비밀번호 재설정|새 비밀번호

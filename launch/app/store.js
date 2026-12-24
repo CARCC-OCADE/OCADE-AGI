@@ -34,12 +34,70 @@ export const prefs = () => {
 }
 export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value, ...(key === 'accent' ? { accentChosen: true } : {}) })
 
+/** One chat changed in two tabs: a field changed only there is taken; messages added on both sides are all kept. The
+ * objects stay the same ones, because an answer being written holds on to them. */
+function merge(mine, theirs, was) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const keep = same(mine.messages, was.messages)
+  const own = new Map(mine.messages.map(m => [m.id, m]))
+  const before = new Set((was.messages || []).map(m => m.id))
+  const messages = keep
+    ? theirs.messages.map(m => Object.assign(own.get(m.id) || {}, m))
+    : [...mine.messages, ...theirs.messages.filter(m => !own.has(m.id) && !before.has(m.id))]
+  for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) if (key !== 'messages' && same(mine[key], was[key])) mine[key] = theirs[key]
+  mine.updated = Math.max(mine.updated, theirs.updated)
+  mine.messages = messages
+}
+
 // ---------- one account's data ----------
 export function accountStore(accountId) {
   const k = name => `ocade.v2.${accountId}.${name}`
-  let convos = read(k('convos'), [])
-  // Temporary chats live only in this tab: never written, never listed.
-  const save = () => write(k('convos'), convos.filter(c => !c.temporary))
+  // Several tabs share one saved list. `shared` is that list as this tab last saw it, one JSON text per chat; what differs
+  // from it on either side is a change, so a save takes the other tabs' changes in instead of writing over them.
+  const KEY = k('convos')
+  let raw = localStorage.getItem(KEY)
+  let convos = read(KEY, [])
+  let shared = new Map(convos.map(c => [c.id, JSON.stringify(c)]))
+  /** Takes in what other tabs saved since. Returns the ids of the chats that changed here. */
+  function pull() {
+    const now = localStorage.getItem(KEY)
+    const changed = new Set()
+    if (now === raw) return changed
+    let theirs
+    try { theirs = JSON.parse(now) || [] } catch { return changed }
+    const next = new Map(theirs.map(c => [c.id, JSON.stringify(c)]))
+    const mine = new Map(convos.map(c => [c.id, c]))
+    for (const c of theirs) {
+      const was = shared.get(c.id)
+      if (was === next.get(c.id) || (was && !mine.has(c.id))) continue // unchanged there, or removed here
+      if (mine.has(c.id)) merge(mine.get(c.id), c, was ? JSON.parse(was) : {})
+      else convos.unshift(c)
+      changed.add(c.id)
+    }
+    convos = convos.filter(c => {
+      const gone = shared.has(c.id) && !next.has(c.id)
+      if (gone) changed.add(c.id)
+      return !gone
+    })
+    raw = now
+    shared = next
+    return changed
+  }
+  function save() {
+    pull()
+    // Temporary chats live only in this tab: never written, never listed.
+    const next = new Map(convos.filter(c => !c.temporary).map(c => [c.id, JSON.stringify(c)]))
+    const text = `[${[...next.values()].join(',')}]`
+    try {
+      localStorage.setItem(KEY, text)
+    } catch {
+      dispatchEvent(new CustomEvent('ocade:quota'))
+      return false
+    }
+    raw = text
+    shared = next
+    return true
+  }
   // Remove what has sat in Recently deleted longer than the trash keeps it.
   const cutoff = Date.now() - TRASH_DAYS * 864e5
   if (convos.some(c => c.deletedAt && c.deletedAt < cutoff)) {
@@ -87,6 +145,8 @@ export function accountStore(accountId) {
       convos = [c, ...convos.filter(x => x.id !== c.id)]
       save()
     },
+    /** Another tab saved its chats. */
+    pull,
     touch: id => api.update(id, { updated: Date.now() }),
     save,
     remove: id => api.update(id, { deletedAt: Date.now() }),

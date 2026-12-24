@@ -11,7 +11,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   const now = new Date().toISOString()
   const devices = [
     { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now, apps: ['Microsoft Excel - budget.xlsx', 'Google Chrome - Gmail', 'Blender'],
-      state: { version: '0.2.0', permissions: { screen: 'allowed', accessibility: 'denied', startup: 'allowed', usb: 'not needed' },
+      state: { version: '0.2.0', permissions: { screen: 'allowed', accessibility: 'denied', startup: 'allowed' },
         skills: [{ id: 'sk-1', name: 'Weekly report', steps: 4, params: [{ name: 'week', label: 'Week', default: '' }] }, { id: 'sk-2', name: 'Tidy Downloads', steps: 2, params: [] }],
         automations: [{ id: 'au-1', skill: 'sk-1', name: 'Weekly report', when: 'At 09:00, Mon', on: false }], index: { files: 120, folders: ['/home/me/Documents'] } } },
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
@@ -128,7 +128,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       if (body.signIn) {
         calls.connect = body
         // The service's own sign-in page, reduced to its redirect back.
-        return json({ authorize: 'http://127.0.0.1:4173/plugins/callback?code=good-code&state=st-1' })
+        return json({ authorize: `http://127.0.0.1:${process.env.PORT || 4173}/plugins/callback?code=good-code&state=st-1` })
       }
       connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
       return json({ ok: true, tools: 5 })
