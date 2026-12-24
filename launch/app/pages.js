@@ -338,7 +338,7 @@ function devicesPanel(root, page) {
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
-    const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
+    const item = d => h('div', { id: 'device-' + d.id }, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
       h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
       button('Remove', async () => {
         if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
@@ -381,10 +381,21 @@ function devicesPanel(root, page) {
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
-  document.addEventListener('ocade:devices', draw)
-  const off = () => document.removeEventListener('ocade:devices', draw)
-  addEventListener('hashchange', off, { once: true })
-  draw()
+  // The list arrives every few seconds. It is drawn again only when the page would say something else, and the control
+  // the keyboard is on keeps the focus.
+  const says = () => JSON.stringify([c.online(), c.state.devicesFailed, c.state.store.settings().blocked, c.state.devices.map(d => [d.id, d.name, d.platform, c.deviceOnline(d), d.last_seen && new Date(d.last_seen).toLocaleString()])])
+  let said
+  const refresh = () => {
+    if (said === says()) return
+    said = says()
+    const name = n => [n.closest('[id^=device-]')?.id, n.ariaLabel, n.textContent].join()
+    const on = root.contains(document.activeElement) && name(document.activeElement)
+    draw()
+    if (on) [...root.querySelectorAll('button, a, input')].find(n => name(n) === on)?.focus()
+  }
+  document.addEventListener('ocade:devices', refresh)
+  addEventListener('hashchange', () => document.removeEventListener('ocade:devices', refresh), { once: true })
+  refresh()
 }
 
 // ---------- Apps and websites ----------

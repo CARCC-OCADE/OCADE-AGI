@@ -133,3 +133,15 @@ test('26 a file too large to be kept aside: the browser asks before the page is 
   await saved(page)
   await left
 })
+test('20 Connected devices: the keyboard focus stays while the list refreshes, also when something changed', async ({ page }) => {
+  const mock = await mockBackend(page)
+  await page.goto('/app#/devices')
+  const remove = page.getByRole('button', { name: 'Remove', exact: true }).first()
+  await remove.focus()
+  const list = () => page.waitForResponse(r => r.url().includes('/rest/v1/ocade_app_devices') && r.request().method() === 'GET')
+  await list(); await list()
+  await expect(remove).toBeFocused()
+  mock.devices[0].name = 'Renamed computer'
+  await expect(page.locator('#page')).toContainText('Renamed computer', { timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Remove', exact: true }).first()).toBeFocused()
+})
