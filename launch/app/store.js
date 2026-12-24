@@ -143,7 +143,25 @@ export function accountStore(accountId) {
     },
     /** A chat that arrived from another device replaces the older copy here. */
     adopt(c) {
-      convos = [c, ...convos.filter(x => x.id !== c.id)]
+      const old = api.get(c.id)
+      if (!old) convos.unshift(c)
+      else { // the same object: the chat on screen holds on to it
+        for (const key of Object.keys(old)) delete old[key]
+        Object.assign(old, c)
+      }
+      save()
+    },
+    /** A chat that was written in here and on another device: the messages of both stay. `before` are the ids both sides
+     * had: what one side removed since then stays removed. The chat stays the same object, for an answer being written. */
+    join(theirs, before = []) {
+      const c = api.get(theirs.id)
+      const had = new Set(before), here = new Set(c.messages.map(m => m.id)), there = new Set(theirs.messages.map(m => m.id))
+      const { messages, updated, ...rest } = theirs
+      if (updated > c.updated) Object.assign(c, rest)
+      const added = messages.filter(m => !here.has(m.id) && !had.has(m.id))
+      c.messages = [...c.messages.filter(m => there.has(m.id) || !had.has(m.id)), ...added]
+      if (added.length) c.messages.sort((a, b) => a.at - b.at)
+      c.updated = Math.max(Date.now(), updated + 1, c.updated + 1) // a new version, for every device
       save()
     },
     /** Another tab saved its chats. */

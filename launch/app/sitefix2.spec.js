@@ -1,6 +1,7 @@
 // Site tester's findings, second part: the numbers are those of reports/site-r1.md. (runs: webkit, firefox)
 import { test, expect } from '@playwright/test'
-import { mockBackend } from './mock.js'
+import { mockBackend, USER } from './mock.js'
+import { accountStore } from './store.js'
 
 const open = async (page, hash) => { await mockBackend(page); await page.goto('/app' + hash); await expect(page.locator('#app')).toBeVisible() }
 const saved = page => expect(page.locator('.office-saved')).toHaveText('Saved on this device')
@@ -303,4 +304,50 @@ test('45 a failing offline download says so and offers to try again', async ({ p
   await expect(page.locator('#notice')).toContainText('does not answer', { timeout: 40000 })
   await expect(page.locator('#notice').getByRole('button', { name: 'Try again' })).toBeVisible()
   await expect(page.locator('#offline-install')).toBeVisible()
+})
+// Findings of round 3 (lab-r3.spec.js), under their numbers there.
+test.describe('round 3', () => {
+  test.skip(({ viewport }) => viewport.width < 800, 'one size')
+  const chatsOf = (page, mock) => page.route('**/rest/v1/ocade_app_chats*', r => {
+    const method = r.request().method()
+    if (method === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+    if (method === 'POST') for (const row of r.request().postDataJSON()) { const i = mock.chats.findIndex(x => x.id === row.id); i < 0 ? mock.chats.push(row) : (mock.chats[i] = row) }
+    return r.fulfill({ json: method === 'GET' ? structuredClone(mock.chats) : null, status: method === 'POST' ? 201 : 200, headers: cors })
+  })
+  const syncOn = page => page.evaluate(id => localStorage.setItem('ocade.sync', id), USER.id)
+  const inAccount = (mock, text) => expect.poll(() => JSON.stringify(mock.chats), { timeout: 15000 }).toContain(text)
+
+  test('r3-14 Continue anywhere: messages written on two devices are both kept', async ({ page, browser }) => {
+    const mock = await mockBackend(page); await chatsOf(page, mock)
+    await page.goto('/app#/online'); await expect(page.locator('#app')).toBeVisible(); await syncOn(page)
+    await send(page, 'Start of the plan'); await answered(page); await inAccount(mock, 'Start of the plan')
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const other = await context.newPage()
+    await mockBackend(other); await chatsOf(other, mock)
+    await other.goto('/app#/online'); await expect(other.locator('#app')).toBeVisible(); await syncOn(other)
+    await expect(other.locator('#history')).toContainText('Start of the plan', { timeout: 15000 })
+    // The first device is in a pocket and fetches nothing while the second one writes.
+    const look = v => page.evaluate(x => Object.defineProperty(document, 'visibilityState', { value: x, configurable: true }), v)
+    await look('hidden')
+    await other.locator('#history .convo a').first().click()
+    await send(other, 'Written on the second device'); await answered(other); await inAccount(mock, 'Written on the second device')
+    await send(page, 'Written on the first device'); await look('visible')
+    await inAccount(mock, 'Written on the first device')
+    expect(JSON.stringify(mock.chats)).toContain('Written on the second device')
+    for (const tab of [page, other]) for (const text of ['first', 'second']) await expect(tab.locator('#messages')).toContainText(`Written on the ${text} device`, { timeout: 15000 })
+    await context.close()
+  })
+
+  test('r3-14 joining two versions of a chat: what one side removed stays removed, and the order is that of time', () => {
+    const kept = new Map()
+    globalThis.localStorage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }
+    const m = (id, at) => ({ id, role: 'user', text: id, at })
+    const store = accountStore('a')
+    store.adopt({ id: 'c', title: 'Old', updated: 5, messages: [m('one', 1), m('two', 2), m('mine', 4)] }) // 'three' was removed here
+    store.join({ id: 'c', title: 'New', updated: 9, messages: [m('one', 1), m('three', 3), m('theirs', 3.5)] }, ['one', 'two', 'three']) // 'two' was removed there
+    delete globalThis.localStorage
+    expect(store.get('c').messages.map(x => x.id)).toEqual(['one', 'theirs', 'mine'])
+    expect(store.get('c').title).toBe('New')
+    expect(store.get('c').updated).toBeGreaterThan(9)
+  })
 })

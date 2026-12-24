@@ -40,32 +40,43 @@ const shared = c => !c.temporary && c.mode !== 'offline'
 
 export function startSync(ctx) {
   const { sb, state } = ctx
-  const known = new Map() // chat id -> the version both sides have
+  // A chat's `synced` is the version that both this browser and the account have. If only one side has moved on, it wins; if
+  // both have, their messages are joined. `had`: the messages of that version, as far as this page has seen it.
+  const had = new Map()
+  const ids = c => c.messages.map(m => m.id)
   let busy = false
   async function pull(store, account) {
     const { data, error } = await sb.from('ocade_app_chats').select('id,data,updated').order('updated', { ascending: false }).limit(300)
     if (error || store !== state.store) return false // another account signed in meanwhile
     const gone = data.filter(row => store.purged(row.id)).map(row => row.id)
     if (gone.length) await sb.from('ocade_app_chats').delete().in('id', gone)
-    let changed = false
+    const changed = new Set()
     for (const row of data) {
       if (gone.includes(row.id)) continue
-      known.set(row.id, row.updated)
+      if (store.get(row.id)?.synced === row.updated) continue
+      const theirs = await unpack(account, { ...row.data, id: row.id, updated: row.updated })
+      if (store !== state.store) return false
       const mine = store.get(row.id)
-      if (mine && mine.updated >= row.updated) continue
-      store.adopt(await unpack(account, { ...row.data, id: row.id, updated: row.updated }))
-      changed = true
+      if (!mine || mine.updated === mine.synced) store.adopt(theirs)
+      else if (mine.updated !== row.updated) store.join(theirs, had.get(row.id))
+      store.get(row.id).synced = row.updated
+      had.set(row.id, ids(theirs))
+      store.save()
+      changed.add(row.id)
     }
-    if (changed) document.dispatchEvent(new CustomEvent('ocade:synced'))
+    if (changed.size) document.dispatchEvent(new CustomEvent('ocade:synced', { detail: changed }))
     return true
   }
   async function push(store) {
-    const due = store.all().filter(c => shared(c) && c.messages.length && known.get(c.id) !== c.updated).slice(0, 20)
+    const due = store.all().filter(c => shared(c) && c.messages.length && c.synced !== c.updated).slice(0, 20)
     if (!due.length) return
-    const rows = await Promise.all(due.map(async ({ id, updated, ...data }) => ({ id, updated, data: await withFiles(data) })))
+    const sent = due.map(c => [c, c.updated, ids(c)]) // what is written meanwhile goes with the next round
+    const rows = await Promise.all(due.map(async ({ id, updated, synced, ...data }) => ({ id, updated, data: await withFiles(data) })))
     if (store !== state.store) return
     const { error } = await sb.from('ocade_app_chats').upsert(rows)
-    if (!error) for (const c of due) known.set(c.id, c.updated)
+    if (error) return
+    for (const [c, updated, list] of sent) { c.synced = updated; had.set(c.id, list) }
+    store.save()
   }
   return async function sync() {
     if (!syncOn(ctx) || busy || !state.session || !navigator.onLine) return

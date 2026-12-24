@@ -1951,10 +1951,10 @@ async function endedElsewhere() {
   sessionStorage.setItem('ocade.ended', '1')
   location.href = '/app'
 }
-document.addEventListener('ocade:synced', () => {
+document.addEventListener('ocade:synced', ({ detail: changed }) => {
   renderHistory()
   const conv = state.conv && state.store.get(state.conv.id)
-  if (conv && conv !== state.conv && !state.busy.has(conv.id)) openConversation(conv)
+  if (conv && changed.has(conv.id) && !state.busy.has(conv.id) && !$('#messages .edit-box')) openConversation(conv)
 })
 
 // Another tab of this account saved its chats: show them here too, unless a message is being edited on this screen.
