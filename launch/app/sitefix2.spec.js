@@ -196,7 +196,7 @@ test('27 a reload with an unsent file: the browser asks first, also when the fil
   await page.reload()
   await expect(page.locator('#app')).toBeVisible()
   expect(asked).toBe(1)
-  await page.click('#prompt'); await page.reload()
+  await page.mouse.click(200, 300); await page.reload()
   expect(asked).toBe(1) // nothing waits any more
 })
 test('28 Docs opens at a readable size', async ({ page }) => {
@@ -237,7 +237,7 @@ test('32 Hindi: the message box and the title follow the page, a name of a chat 
   await expect(box).toHaveAttribute('placeholder', /^[^a-z]*[\u0900-\u097f][^a-z]*$/)
   await expect(box).not.toHaveAttribute('placeholder', 'OCADE को संदेश लिखें')
   await page.evaluate(() => { location.hash = '#/settings' })
-  await expect(title).toHaveText('सेटिंग')
+  await expect(title).toHaveText('सेटिंग्स')
   await page.evaluate(() => { location.hash = '#/online' })
   await expect(box).toHaveAttribute('placeholder', 'OCADE को संदेश लिखें')
   await send(page, 'Settings'); await answered(page)
