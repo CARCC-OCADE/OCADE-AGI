@@ -240,14 +240,19 @@ export function rest(key: Key, now = Date.now(), refused = false) {
 }
 export const restingNow = (key: Key, now = Date.now()) => (resting.get(keyId(key))?.until ?? 0) > now;
 
-export async function pass(keys: Key[], request: Row, wanted: string, chain: string[]): Promise<Row | string> {
-  let last = "no provider key configured";
-  if (!keys.length) return last;
-  const start = turn++ % keys.length;
-  const ready = keys.filter((k) => !restingNow(k));
+/** The keys to try, each time starting with the next one, so the work and its cost are shared between them. */
+function rotated(keys: Key[], resting: (k: Key) => boolean): Key[] {
+  if (!keys.length) return [];
+  const ready = keys.filter((k) => !resting(k));
   // When every key is resting, try them all anyway rather than fail outright.
   const pool = ready.length ? ready : keys;
-  const order = [...pool.slice(start % pool.length), ...pool.slice(0, start % pool.length)];
+  const start = turn++ % keys.length % pool.length;
+  return [...pool.slice(start), ...pool.slice(0, start)];
+}
+
+export async function pass(keys: Key[], request: Row, wanted: string, chain: string[]): Promise<Row | string> {
+  let last = "no provider key configured";
+  const order = rotated(keys, restingNow);
   // The person's own key is always tried first and alone: their requests never spend site keys.
   for (const key of order) {
     for (const model of modelsFor(key, wanted, chain)) {
@@ -316,12 +321,13 @@ export function aspect(width: number, height: number): string {
   return ASPECTS.reduce((best, a) => (off(a) < off(best) ? a : best));
 }
 
+/** Pictures have a limit of their own, none at all on a free key: a key that has used it up rests for pictures, not for chats. */
+const forPictures = (key: Key): Key => ({ ...key, id: "pictures:" + keyId(key) });
 /** One picture from the first key that makes one: { mime, data } (base64), or why none could. With `from`, a changed copy of it. */
 export async function image(keys: Key[], prompt: string, ratio: string, from?: { mime: string; data: string }): Promise<{ mime: string; data: string } | string> {
   let last = "no key that can make pictures";
   const usable = keys.filter((k) => k.provider === "gemini" || (k.provider === "openai" && !from));
-  const ready = usable.filter((k) => !restingNow(k));
-  for (const key of ready.length ? ready : usable) {
+  for (const key of rotated(usable, (k) => restingNow(k) || restingNow(forPictures(k)))) {
     const models = key.provider === "gemini" ? IMAGE_MODELS : ["gpt-image-1"];
     for (const model of models) {
       let response: Response;
@@ -343,7 +349,7 @@ export async function image(keys: Key[], prompt: string, ratio: string, from?: {
         last = `provider ${response.status}`;
         console.log("ocade-app.image", key.provider, model, response.status);
         if (response.status === 404 || response.status === 400) continue;
-        // No rest after a 429: pictures have a limit of their own, none at all on a free key, and the key still answers chats.
+        if (response.status === 429) rest(forPictures(key));
         if (response.status === 401 || response.status === 403) rest(key, Date.now(), true);
         break;
       }

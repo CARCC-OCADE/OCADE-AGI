@@ -135,3 +135,21 @@ Deno.test("pictures: a change by words sends the picture along, and a free key's
   assertEquals(await image([gem], "a car", "1:1"), "provider 429");
   assertEquals(restingNow(gem), false);
 });
+
+Deno.test("pictures: the keys take turns, and one that has used up its pictures is passed over", async () => {
+  const keys = ["a", "b", "c"].map((id): Key => ({ provider: "gemini", secret: "AIza-" + id, base: "https://g", source: "site", id: "turn-" + id }));
+  let asked: string[] = [];
+  let spent = "";
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    const key = (init.headers as Record<string, string>)["x-goog-api-key"];
+    asked.push(key);
+    if (key === spent) return Promise.resolve(new Response("{}", { status: 429 }));
+    return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "P" } }] } }] })));
+  }) as typeof fetch;
+  for (let i = 0; i < 6; i++) await image(keys, "a car", "1:1");
+  assertEquals([...asked].sort(), ["AIza-a", "AIza-a", "AIza-b", "AIza-b", "AIza-c", "AIza-c"]);
+  spent = "AIza-b";
+  asked = [];
+  for (let i = 0; i < 6; i++) assertEquals(await image(keys, "a car", "1:1"), { mime: "image/png", data: "P" });
+  assertEquals(asked.filter((k) => k === spent).length, 1);
+});
