@@ -936,6 +936,7 @@ async function reply(conv, cont) {
   if (!cont) conv.messages.push(m)
   delete m.state
   const controller = new AbortController()
+  let late = false
   let ended
   state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
   if (!cont && conv.messages.length > 1) rerender(conv, conv.messages.at(-2)) // no longer unanswered: its Retry goes
@@ -962,11 +963,16 @@ async function reply(conv, cont) {
       const search = prefs().webSearch === true
       if (search) m.activity = 'Searching the web'
       const ask = { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }
-      let answer = await api('chat', ask, controller.signal)
+      // No answer in this time means none will come; the wait for a person's Allow does not count.
+      const answered = async body => {
+        const limit = setTimeout(() => { late = true; controller.abort() }, 170_000)
+        try { return await api('chat', body, controller.signal) } finally { clearTimeout(limit) }
+      }
+      let answer = await answered(ask)
       // A plugin wants to change something: the chat waits here until the person decides.
       while (answer.approve) {
         const allow = await approval(conv, m, answer.approve, controller.signal)
-        answer = await api('chat', { ...ask, resume: answer.resume, allow }, controller.signal)
+        answer = await answered({ ...ask, resume: answer.resume, allow })
       }
       const { text, activity, sources } = answer
       if (activity?.length) m.activity = activity.join(' · ')
@@ -990,12 +996,12 @@ async function reply(conv, cont) {
     }
     m.at = Date.now()
   } catch (error) {
-    if (error.name === 'AbortError') {
+    if (error.name === 'AbortError' && !late) {
       m.state = 'stopped'
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
+      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
             : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
