@@ -992,12 +992,12 @@ function sending(on) {
   state.sending = on
   updateComposer()
 }
-async function sendTask(goal) {
+async function sendTask(goal, typed = $('#prompt').value) {
   if (state.sending) return
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
-  if (deviceId === ALL) return sendToAll(goal)
+  if (deviceId === ALL) return sendToAll(goal, typed)
   if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
@@ -1018,18 +1018,30 @@ async function sendTask(goal) {
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
-  mentions.reset()
+  const here = state.route.view === 'control' && state.conv?.id === conv.id
+  conv = state.store.get(conv.id) || conv
+  if (here) mentions.reset()
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  promptSent(from)
-  openConversation(conv)
+  taskSent(conv, from, typed, here)
+}
+/** Shows the chat of a task that was just sent, unless the person went elsewhere meanwhile. What they typed since stays. */
+function taskSent(conv, from, typed, here) {
+  const now = $('#prompt').value
+  if (here) promptSent(from)
+  else state.store.setDraft(from, '')
+  state.store.setDraft(conv.id, here && now !== typed ? now : '')
   renderHistory()
+  if (!here) return
+  openConversation(conv)
   scrollToEnd()
 }
 /** One task on the computer and phones together: the server splits it, and each device starts when it can. */
-async function sendToAll(goal) {
+async function sendToAll(goal, typed) {
+  const from = draftKey()
+  const before = state.conv
   const blocked = new Set(state.store.settings().blocked)
   let r
   sending(true)
@@ -1041,10 +1053,13 @@ async function sendToAll(goal) {
     sending(false)
   }
   refreshUsage()
-  const from = draftKey()
-  const conv = state.conv || state.store.create('control', { deviceId: ALL })
-  state.conv = conv
-  history.replaceState(null, '', `#/control/${conv.id}`)
+  // Splitting the work takes seconds: the tasks belong to the chat they were sent from, not to the one open now.
+  const here = state.route.view === 'control' && state.conv?.id === before?.id
+  const conv = (before && state.store.get(before.id)) || state.store.create('control', { deviceId: ALL })
+  if (here) {
+    state.conv = conv
+    history.replaceState(null, '', `#/control/${conv.id}`)
+  }
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() })
   for (const t of r.tasks) {
     state.tasks.set(t.id, t)
@@ -1052,10 +1067,7 @@ async function sendToAll(goal) {
   }
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  promptSent(from)
-  openConversation(conv)
-  renderHistory()
-  scrollToEnd()
+  taskSent(conv, from, typed, here)
 }
 /** The panic button: every task on every device, from anywhere in the app or the Stop shortcut. */
 async function stopEverything() {
@@ -1109,7 +1121,7 @@ function taskCard(conv, m) {
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
     box.append(liveLine(line), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
-        asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, t), 'btn small primary') : '',
+        asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, state.tasks.get(t.id)), 'btn small primary') : '',
         uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
         t ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
     return box
@@ -1235,7 +1247,7 @@ function retryTask(conv, m) {
   const goal = state.tasks.get(m.taskId)?.goal || conv.messages[conv.messages.indexOf(m) - 1]?.text
   if (!goal) return
   $('#device').value = m.deviceId
-  sendTask(goal)
+  sendTask(goal, '') // the message box may hold the start of another task
 }
 const ALL = 'all'
 function renderDeviceSelect() {
@@ -1368,13 +1380,14 @@ function updateComposer() {
   const empty = !$('#prompt').value.trim() && !state.attachments.length
   const netless = needsNet(mode) && !navigator.onLine
   send.classList.toggle('stop', busy)
-  const face = busy ? 'stop' : state.sending ? 'sending' : 'send'
+  const sendingTask = mode === 'control' && state.sending
+  const face = busy ? 'stop' : sendingTask ? 'sending' : 'send'
   if (send.dataset.icon !== face) {
     send.dataset.icon = face
     send.replaceChildren(face === 'sending' ? el('span', { className: 'spinner' }) : icon(face, 18))
   }
-  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : state.sending ? 'Sending' : 'Send (Enter)'
-  send.disabled = !busy && (empty || state.sending || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
+  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : sendingTask ? 'Sending' : 'Send (Enter)'
+  send.disabled = !busy && (empty || sendingTask || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'

@@ -424,8 +424,9 @@ export function speedCard(ctx, t, undone) {
   const undo = u.undo ? working('Undo this task', async () => {
     if (!(await c.ask({ title: 'Undo this task?', text: `Puts back the files from ${u.undo} ${u.undo === 1 ? 'change' : 'changes'}. ${(u.cannot_undo || []).join(' ')}`.trim(), ok: 'Undo task' }))) return
     const text = await run(c, t.device_id, 'undo', { task: t.id })
+    // Nothing put back, or files left alone because they are open or newer: the button stays, so it can be tried again.
+    if (/^Put back/.test(text) && !/^Left alone/m.test(text)) undone(text)
     c.say(text)
-    undone(text)
   }) : ''
   if (undo) undo.dataset.ui = ''
   return { undo, receipt: h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, word('dt', k), h('dd', { textContent: v })))),
