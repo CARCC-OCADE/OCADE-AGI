@@ -254,7 +254,7 @@ function openEditor(root, ctx, file) {
     const waiting = () => timer || editor.busy?.()
     if (e.data !== file.id || waiting()) return
     const theirs = await store.get(file.id)
-    if (!theirs || theirs.id !== file.id || waiting()) return
+    if (!theirs || theirs.by === by || theirs.id !== file.id || waiting()) return // `by`: the news of a save reaches the page that saved, too
     editor.destroy()
     collect = undefined
     host.replaceChildren()
