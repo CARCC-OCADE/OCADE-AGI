@@ -381,6 +381,21 @@ test.describe('round 3', () => {
     await inAccount(mock, 'Private matter')
     await other.context().close()
   })
+  test('r3-15 Continue anywhere: a new name and the bin reach the other device', async ({ page, browser }) => {
+    const mock = await mockBackend(page); await chatsOf(page, mock)
+    await page.goto('/app#/online'); await expect(page.locator('#app')).toBeVisible(); await syncOn(page)
+    await send(page, 'Start of the plan'); await answered(page); await inAccount(mock, 'Start of the plan')
+    const other = await second(browser, mock)
+    await expect(other.locator('#history')).toContainText('Start of the plan', { timeout: 15000 })
+    const option = async name => { await page.locator('#top-actions').getByRole('button', { name: 'Chat options' }).click(); await page.getByRole('menuitem', { name, exact: true }).click() }
+    await option('Rename'); await page.fill('#ask-input', 'Holiday plan'); await page.click('#ask-ok')
+    await expect(other.locator('#history')).toContainText('Holiday plan', { timeout: 15000 })
+    await option('Delete')
+    await expect(other.locator('#history')).not.toContainText('Holiday plan', { timeout: 15000 })
+    await page.locator('#notice').getByRole('button', { name: 'Undo' }).click()
+    await expect(other.locator('#history')).toContainText('Holiday plan', { timeout: 15000 })
+    await other.context().close()
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })

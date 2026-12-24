@@ -1,6 +1,6 @@
 // Continue anywhere: when the person turns it on, chats are kept in their OCADE account too, so a chat or task started
 // on the phone goes on at the computer. Off by default. Offline chats and temporary chats never leave this browser.
-import { files } from './store.js'
+import { files, version } from './store.js'
 
 const KEY = 'ocade.sync'
 /** Chosen by the account that is signed in now: another person on this computer has not agreed to it. */
@@ -69,11 +69,13 @@ export function startSync(ctx) {
     for (const row of data) {
       if (gone.includes(row.id)) continue
       if (store.get(row.id)?.synced === row.updated) continue
-      const theirs = await unpack(account, { ...row.data, id: row.id, updated: row.updated })
+      const theirs = await unpack(account, { ...row.data, id: row.id, updated: row.data.moved || row.updated })
+      delete theirs.moved
       if (store !== state.store) return false
       const mine = store.get(row.id)
-      if (!mine || mine.updated === mine.synced) store.adopt(theirs)
-      else if (mine.updated !== row.updated) store.join(theirs, had.get(row.id))
+      theirs.folder = mine?.folder // projects are this browser's own
+      if (!mine || version(mine) === mine.synced) store.adopt(theirs)
+      else if (version(mine) !== row.updated) store.join(theirs, had.get(row.id))
       store.get(row.id).synced = row.updated
       had.set(row.id, ids(theirs))
       store.save()
@@ -83,10 +85,10 @@ export function startSync(ctx) {
     return true
   }
   async function push(store) {
-    const due = store.all().filter(c => shared(c) && !removed.has(c.id) && c.messages.length && c.synced !== c.updated).slice(0, 20)
+    const due = store.all().filter(c => shared(c) && !removed.has(c.id) && c.messages.length && c.synced !== version(c)).slice(0, 20)
     if (!due.length) return
-    const sent = due.map(c => [c, c.updated, ids(c)]) // what is written meanwhile goes with the next round
-    const rows = await Promise.all(due.map(async ({ id, updated, synced, ...data }) => ({ id, updated, data: await withFiles(data) })))
+    const sent = due.map(c => [c, version(c), ids(c)]) // what is written meanwhile goes with the next round
+    const rows = await Promise.all(due.map(async ({ synced, ...c }) => ({ id: c.id, updated: version(c), data: await withFiles({ ...c, moved: c.updated }) })))
     if (store !== state.store || !syncOn(ctx)) return
     const { error } = await sb.from('ocade_app_chats').upsert(rows)
     if (error) return
