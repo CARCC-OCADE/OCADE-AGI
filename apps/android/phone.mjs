@@ -61,9 +61,7 @@ export async function press(label, { scroll = 0 } = {}) {
 }
 /** The size of the screen as it is turned now. */
 export async function size() {
-  const [w, h] = /(\d+)x(\d+)\s*$/.exec(await sh('wm size')).slice(1).map(Number)
-  const turned = /mCurrentRotation=(?:ROTATION_)?(\d+)/.exec(await sh('dumpsys window displays'))?.[1] || '0'
-  return ['1', '3', '90', '270'].includes(turned) ? [h, w] : [w, h]
+  return /\bcur=(\d+)x(\d+)/.exec(await sh('dumpsys window displays')).slice(1).map(Number)
 }
 export async function scrollBy(from, to) {
   const [w, h] = await size()

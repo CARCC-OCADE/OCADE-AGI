@@ -5,7 +5,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -14,6 +16,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
 
 /**
  * The OCADE bubble: on screen only while a task runs. Tapping it opens three round options around it:
@@ -67,7 +70,7 @@ final class Bubble {
     }
 
     /** Pause and Stop are always one tap away while OCADE works; the O opens the website and more instructions. */
-    void show() {
+    void show(boolean wakes) {
         if (root != null) return;
         paused = false;
         root = new FrameLayout(service);
@@ -99,7 +102,35 @@ final class Bubble {
         web.setOnClickListener(v -> openWebsite());
         prompt.setOnClickListener(v -> showInput());
         root.addView(bar);
-        wm.addView(root, params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, false));
+        WindowManager.LayoutParams p = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, false);
+        p.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; // nothing can be read or pressed once it is dark
+        if (wakes) p.flags |= WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+        wm.addView(root, p);
+    }
+
+    /** While OCADE itself taps or swipes where the bubble is, the touch goes to the app below. */
+    boolean aside(boolean on, float x1, float y1, float x2, float y2) {
+        boolean moved = false;
+        for (View view : new View[] {root, input}) {
+            if (view == null || on && !crosses(view, x1, y1, x2, y2)) continue;
+            WindowManager.LayoutParams p = (WindowManager.LayoutParams) view.getLayoutParams();
+            int flags = on ? p.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : p.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            if (flags == p.flags) continue;
+            p.flags = flags;
+            wm.updateViewLayout(view, p);
+            moved = true;
+        }
+        return moved;
+    }
+
+    private static boolean crosses(View view, float x1, float y1, float x2, float y2) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        for (int i = 0; i <= 40; i++) {
+            float x = x1 + (x2 - x1) * i / 40, y = y1 + (y2 - y1) * i / 40;
+            if (x >= at[0] && x <= at[0] + view.getWidth() && y >= at[1] && y <= at[1] + view.getHeight()) return true;
+        }
+        return false;
     }
 
     private void openWebsite() {
@@ -108,7 +139,21 @@ final class Bubble {
 
     private void showInput() {
         if (input != null) return;
-        input = new LinearLayout(service);
+        input = new LinearLayout(service) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) { // Back closes the box, as it closes everything else
+                if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event);
+                if (event.getAction() == KeyEvent.ACTION_UP) closeInput();
+                return true;
+            }
+
+            @Override
+            protected void onAttachedToWindow() { // since Android 13 Back may come this way instead
+                super.onAttachedToWindow();
+                if (Build.VERSION.SDK_INT >= 33 && findOnBackInvokedDispatcher() != null)
+                    findOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> closeInput());
+            }
+        };
         input.setOrientation(LinearLayout.HORIZONTAL);
         input.setPadding(dp(10), dp(10), dp(10), dp(10));
         GradientDrawable bg = new GradientDrawable();

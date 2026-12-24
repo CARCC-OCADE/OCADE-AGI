@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
@@ -116,7 +117,8 @@ public final class OcadeService extends AccessibilityService {
         }
         tools.resume();
         agent = new Agent(this, token, tools, new Guard(rules, task.optString("permission")));
-        main.post(bubble::show);
+        boolean wakes = Setup.background(this); // "Answer with the screen off"
+        main.post(() -> bubble.show(wakes));
         try {
             String status = agent.run(task);
             Log.i(TAG, "task " + task.optString("id") + " " + status);
@@ -124,6 +126,18 @@ public final class OcadeService extends AccessibilityService {
             agent = null;
             main.post(bubble::hide);
         }
+    }
+
+    /** Lets a finger of OCADE's own through the bubble, when its way leads over it. False when the bubble is not in the way. */
+    boolean aside(boolean on, float x1, float y1, float x2, float y2) throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        boolean[] moved = {false};
+        main.post(() -> {
+            moved[0] = bubble.aside(on, x1, y1, x2, y2);
+            done.countDown();
+        });
+        done.await(1, TimeUnit.SECONDS);
+        return moved[0];
     }
 
     /** "Open settings" on the Permissions page: the only action without a model that a phone knows. */
@@ -147,6 +161,7 @@ public final class OcadeService extends AccessibilityService {
         look.release();
         Agent a = agent;
         if (a != null) a.leave();
+        Setup.tell(getApplicationContext());
         super.onDestroy();
     }
 }

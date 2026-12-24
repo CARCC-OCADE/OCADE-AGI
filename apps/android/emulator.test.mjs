@@ -223,7 +223,7 @@ test('the app installs, and its first screen is the web app on a link for this p
   await sh(`am start -n ${APP}/.MainActivity`)
   await until(async () => s.psql("select count(*) from public.ocade_app_links where platform = 'android' and user_id is null") === '1', 'a link made by the phone')
   // Its first page, even Chrome's own welcome page, must be there before the next test opens a link, or it would come up in front of it.
-  await until(async () => /chrome|browser|webview/i.test(await resumed()), 'the browser')
+  await until(async () => (await dump()).some(n => /chrome|browser|webview/i.test(n.package) && (n.text || n['content-desc'])), 'the page of the browser')
   assert.equal(await stored(), '')
 })
 test('an expired link and a used one both say what to do next', { skip }, async () => {

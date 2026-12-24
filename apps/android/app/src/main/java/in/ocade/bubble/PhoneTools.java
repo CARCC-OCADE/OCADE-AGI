@@ -2,6 +2,9 @@ package in.ocade.bubble;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.os.PowerManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -23,11 +26,11 @@ import org.json.JSONObject;
 
 /** The phone tool set the server plans with: the screen comes from the accessibility tree, not pixels. */
 final class PhoneTools {
-    private final AccessibilityService service;
+    private final OcadeService service;
     private final List<AccessibilityNodeInfo> elements = new ArrayList<>();
     private volatile boolean stopped;
 
-    PhoneTools(AccessibilityService service) {
+    PhoneTools(OcadeService service) {
         this.service = service;
     }
 
@@ -99,6 +102,20 @@ final class PhoneTools {
         } catch (PackageManager.NameNotFoundException e) {
             return packageName;
         }
+    }
+
+    /** Why nothing can be done on this phone right now, or "". A task that arrives while the screen is off may turn it on. */
+    String unreachable() throws InterruptedException {
+        PowerManager power = (PowerManager) service.getSystemService(Context.POWER_SERVICE);
+        for (int i = 0; i < 20 && !power.isInteractive() && !stopped; i++) pause(100); // the bubble is turning it on
+        if (!power.isInteractive()) return "The screen of the phone is off. Turn it on and send the task again. If OCADE may turn it on by itself, allow Answer with the screen off on the phone.";
+        KeyguardManager lock = (KeyguardManager) service.getSystemService(Context.KEYGUARD_SERVICE);
+        if (!lock.isKeyguardLocked()) return "";
+        if (lock.isDeviceSecure()) return "The phone is locked. Unlock it and send the task again. OCADE never enters a PIN or pattern.";
+        DisplayMetrics m = service.getResources().getDisplayMetrics();
+        gesture("swipe", m.widthPixels / 2f, m.heightPixels * .8f, m.widthPixels / 2f, m.heightPixels * .2f, 200);
+        for (int i = 0; i < 20 && lock.isKeyguardLocked() && !stopped; i++) pause(100);
+        return lock.isKeyguardLocked() ? "The phone is locked. Unlock it and send the task again." : "";
     }
 
     /** Runs one tool; returns {ok, output}. */
@@ -240,13 +257,19 @@ final class PhoneTools {
         path.moveTo(x1, y1);
         path.lineTo(x2, y2);
         GestureDescription g = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, ms)).build();
+        boolean under = service.aside(true, x1, y1, x2, y2);
+        if (under) pause(120); // Android does not say when a window has really let go of touches; this is several frames
         CountDownLatch latch = new CountDownLatch(1);
         boolean[] done = {false};
-        service.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
-            @Override public void onCompleted(GestureDescription d) { done[0] = true; latch.countDown(); }
-            @Override public void onCancelled(GestureDescription d) { latch.countDown(); }
-        }, null);
-        latch.await(5, TimeUnit.SECONDS);
+        try {
+            service.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
+                @Override public void onCompleted(GestureDescription d) { done[0] = true; latch.countDown(); }
+                @Override public void onCancelled(GestureDescription d) { latch.countDown(); }
+            }, null);
+            latch.await(5, TimeUnit.SECONDS);
+        } finally {
+            if (under) service.aside(false, x1, y1, x2, y2);
+        }
         pause(250);
         if (!done[0]) throw new IllegalStateException(what + " was not delivered");
     }

@@ -63,6 +63,19 @@ final class Setup {
         }
     }
 
+    /** Tells ocade.in what is allowed now. The service does it while it runs; this is for when it was switched off. */
+    static void tell(Context context) {
+        String token = Store.token(context);
+        if (token.isEmpty() || accessibility(context)) return;
+        new Thread(() -> {
+            try {
+                Api.call("poll", new JSONObject().put("away", true).put("state", state(context)), token);
+            } catch (Api.Error | JSONException offline) {
+                // Told the next time this app is opened.
+            }
+        }, "ocade-state").start();
+    }
+
     /** For the Permissions page on ocade.in. */
     static JSONObject state(Context context) throws JSONException {
         JSONObject p = new JSONObject().put("accessibility", accessibility(context) ? "allowed" : "denied").put("notifications", notifications(context) ? "allowed" : "denied")

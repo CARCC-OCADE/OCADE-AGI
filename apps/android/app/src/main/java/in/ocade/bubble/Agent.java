@@ -132,6 +132,16 @@ final class Agent {
                 JSONObject args = call.optJSONObject("args") == null ? new JSONObject() : call.optJSONObject("args");
                 if (ok && name.equals("finish")) return finish("done", args.optString("summary", "done"));
                 if (ok && name.equals("fail")) return finish("failed", args.optString("reason", "failed"));
+                if (ok && !name.equals("wait") && !name.equals("hand_over")) {
+                    String why;
+                    try {
+                        why = tools.unreachable();
+                    } catch (InterruptedException e) {
+                        throw new Stopped();
+                    }
+                    check();
+                    if (!why.isEmpty()) return finish("failed", why);
+                }
                 boolean runs = ok, changes = ok && !name.equals("read_screen") && !name.equals("wait");
                 if (changes) remember(contents, parts, i, i, responses);
                 // A step that failed changes what the next ones would touch: they go back to the planner.

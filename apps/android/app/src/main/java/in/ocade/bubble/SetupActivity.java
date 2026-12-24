@@ -25,11 +25,15 @@ import android.widget.TextView;
 public final class SetupActivity extends Activity {
     private static final int INK = 0xFFF4F1EA, MUTED = 0xFFA9B3B0, PANEL = 0xFF121A18, GREEN = 0xFF3DDC97;
     private LinearLayout page;
-    private String message = "";
+    // One screen, so one message: it outlives turning the phone, also while the link is still being used.
+    private static int message;
+    private static SetupActivity shown;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state == null) message = 0;
+        shown = this;
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(0xFF070B0A);
         scroll.setFitsSystemWindows(true);
@@ -56,29 +60,28 @@ public final class SetupActivity extends Activity {
 
     /** `sure`: the person said yes to the question of confirm(). */
     private void redeem(String claim, boolean sure) {
-        message = "Connecting to your account…";
+        message = R.string.setup_connecting;
         new Thread(() -> {
-            String result = "";
+            int result = 0;
             try {
                 Connect.redeem(this, claim, sure);
             } catch (Api.Error e) {
                 if (e.code.equals("confirm")) {
-                    runOnUiThread(() -> confirm(claim));
+                    runOnUiThread(() -> { if (shown != null) shown.confirm(claim); });
                     return;
                 }
-                result = e.status == 404 ? "That link has expired or was already used. In OCADE, open Connected devices and tap Let OCADE control this phone again." : "No internet. Check the connection, then tap Let OCADE control this phone again.";
+                result = e.status == 404 ? R.string.setup_expired : R.string.setup_no_internet;
             } catch (Exception e) {
-                result = "Connecting did not finish. Tap Let OCADE control this phone again.";
+                result = R.string.setup_not_finished;
             }
-            String shown = result;
-            runOnUiThread(() -> { message = shown; if (!isDestroyed()) draw(); });
+            int said = result;
+            runOnUiThread(() -> { message = said; if (shown != null) shown.draw(); });
         }).start();
     }
 
     /** Any web page can open a connect link. A stranger's would let them control this phone. */
     private void confirm(String claim) {
-        message = "This phone was not connected.";
-        if (isDestroyed()) return;
+        message = R.string.setup_not_connected;
         draw();
         new AlertDialog.Builder(this).setTitle(R.string.connect_title)
             .setMessage(getString(R.string.connect_text, Build.MANUFACTURER + " " + Build.MODEL))
@@ -88,33 +91,41 @@ public final class SetupActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        shown = this;
+        Setup.tell(this);
         draw(); // the person is back from a settings page: tick what changed
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (shown == this) shown = null;
+        super.onDestroy();
     }
 
     private void draw() {
         page.removeAllViews();
         boolean signedIn = !Store.token(this).isEmpty(), on = Setup.accessibility(this), held = !Setup.restricted(this).equals("allowed");
-        page.addView(text(signedIn && on ? "This phone is ready" : "Set up phone control", 26, INK, true));
-        page.addView(text("OCADE works on this phone only while you run a task. A bubble with Pause and Stop is on screen the whole time.", 15, MUTED, false));
-        if (!message.isEmpty()) page.addView(text(message, 15, 0xFFF2B84B, true));
+        page.addView(text(signedIn && on ? R.string.setup_ready : R.string.setup_set_up, 26, INK, true));
+        page.addView(text(R.string.setup_intro, 15, MUTED, false));
+        if (message != 0) page.addView(text(message, 15, 0xFFF2B84B, true));
         if (Setup.advancedProtection(this) && !on)
-            page.addView(card(R.drawable.step_shield, "Advanced Protection is on", "Android's Advanced Protection can stop apps from outside the Play Store from using Accessibility. This keeps your phone safer, and OCADE will not try to get around it. You can still chat here and send tasks to your computer.", null, null, false));
-        page.addView(card(R.drawable.step_account, "Sign in", signedIn ? "This phone is connected to your account." : "Sign in to OCADE. That connects the phone. There is no code.", signedIn ? null : "Sign in", v -> openApp(), signedIn));
+            page.addView(card(R.drawable.step_shield, R.string.setup_protection, R.string.setup_protection_text, 0, null, false));
+        page.addView(card(R.drawable.step_account, R.string.setup_sign_in, R.string.setup_sign_in_text, signedIn ? 0 : R.string.setup_sign_in, v -> openApp(), signedIn));
         if (Build.VERSION.SDK_INT >= 33 && (held || on))
-            page.addView(card(R.drawable.step_restricted, "Allow restricted settings", "Android asks for this because OCADE did not come from the Play Store. On the App info page, tap the three dots at the top right, then Allow restricted settings. If you do not see it, turn on OCADE Control in Accessibility once, close the message, and come back. If Android never shows a message, skip this step.",
-                on ? null : "Open App info", v -> settings("restricted"), !held));
-        page.addView(card(R.drawable.step_accessibility, "Turn on OCADE Control in Accessibility", "Tap Installed apps or Downloaded apps, then OCADE Control, and switch it on. It lets OCADE read the screen as text and press buttons for your tasks. It is not an accessibility tool. You can switch it off at any time.",
-            on ? null : "Open Accessibility", v -> settings("accessibility"), on));
+            page.addView(card(R.drawable.step_restricted, R.string.setup_restricted, R.string.setup_restricted_text,
+                on ? 0 : R.string.setup_restricted_button, v -> settings("restricted"), !held));
+        page.addView(card(R.drawable.step_accessibility, R.string.setup_accessibility, R.string.setup_accessibility_text,
+            on ? 0 : R.string.setup_accessibility_button, v -> settings("accessibility"), on));
         boolean notify = Setup.notifications(this);
-        page.addView(card(R.drawable.step_bell, "Notifications (optional)", "Tells you when a task is done or needs your answer.", notify ? null : "Allow notifications", v -> {
+        page.addView(card(R.drawable.step_bell, R.string.setup_notifications, R.string.setup_notifications_text, notify ? 0 : R.string.setup_notifications_button, v -> {
             if (Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Setup.NOTIFY) && !Store.asked(this)) {
                 Store.setAsked(this);
                 requestPermissions(new String[] {Setup.NOTIFY}, 1);
             } else settings("notifications");
         }, notify));
         boolean background = Setup.background(this);
-        page.addView(card(R.drawable.step_battery, "Answer with the screen off (optional)", "Find OCADE Control in the list and choose Don't optimise. Without it Android may delay tasks.", background ? null : "Open battery settings", v -> settings("battery"), background));
-        Button open = button("Open OCADE", GREEN, 0xFF06100C);
+        page.addView(card(R.drawable.step_battery, R.string.setup_battery, R.string.setup_battery_text, background ? 0 : R.string.setup_battery_button, v -> settings("battery"), background));
+        Button open = button(R.string.setup_open, GREEN, 0xFF06100C);
         open.setOnClickListener(v -> openApp());
         page.addView(open);
     }
@@ -127,13 +138,14 @@ public final class SetupActivity extends Activity {
 
     private void settings(String name) {
         try {
-            startActivity(Setup.page(this, name));
+            // A task of its own: opened inside this one, it would come back in place of these steps the next time.
+            startActivity(Setup.page(this, name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
             startActivity(new Intent(Settings.ACTION_SETTINGS));
         }
     }
 
-    private View card(int picture, String title, String body, String action, View.OnClickListener click, boolean done) {
+    private View card(int picture, int title, int body, int action, View.OnClickListener click, boolean done) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -145,8 +157,8 @@ public final class SetupActivity extends Activity {
         LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         space.topMargin = dp(14);
         card.setLayoutParams(space);
-        TextView heading = text((done ? "✓ " : "") + title, 18, done ? GREEN : INK, true);
-        heading.setContentDescription(title + (done ? ", done" : ", not done yet"));
+        TextView heading = text((done ? "✓ " : "") + getString(title), 18, done ? GREEN : INK, true);
+        heading.setContentDescription(getString(done ? R.string.setup_done : R.string.setup_not_done, getString(title)));
         card.addView(heading);
         if (done) return card;
         ImageView image = new ImageView(this);
@@ -155,12 +167,16 @@ public final class SetupActivity extends Activity {
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); // the text below says the same
         card.addView(image, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
         card.addView(text(body, 15, MUTED, false));
-        if (action != null) {
+        if (action != 0) {
             Button b = button(action, 0xFF1F2B28, INK);
             b.setOnClickListener(click);
             card.addView(b);
         }
         return card;
+    }
+
+    private TextView text(int value, int size, int colour, boolean bold) {
+        return text(getString(value), size, colour, bold);
     }
 
     private TextView text(String value, int size, int colour, boolean bold) {
@@ -174,7 +190,7 @@ public final class SetupActivity extends Activity {
         return v;
     }
 
-    private Button button(String label, int fill, int ink) {
+    private Button button(int label, int fill, int ink) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);

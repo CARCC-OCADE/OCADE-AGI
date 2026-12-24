@@ -1055,7 +1055,7 @@ const DEVICE_ROUTES: Record<string, DeviceHandler> = {
     const state = body.state === undefined ? null : deviceState(body.state);
     if (state) update.state = state;
     if (Object.keys(update).length) await db.from("ocade_app_devices").update(update).eq("id", device.id);
-    const [task, extras] = await Promise.all([nextTask(db, device), pollExtras(db, device)]);
+    const [task, extras] = await Promise.all([body.away === true ? null : nextTask(db, device), pollExtras(db, device)]) // away: only says that it cannot work now;
     return reply(200, { task, ...extras });
   },
   // After a restart the device asks which of its tasks are still open, and goes on with those.
