@@ -135,7 +135,7 @@ export async function importFile(f, ctx) {
     b.sheets[0].name = name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' ') || 'Sheet1'
     return make('sheet', name, b)
   }
-  if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); return make('doc', name, { html: sanitize(d.html), header: sanitize(d.header), footer: sanitize(d.footer), comments: [] }) }
+  if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); return make('doc', name, { html: sanitize(d.html), header: sanitize(d.header), footer: sanitize(d.footer), comments: d.comments, ...(d.page ? { page: d.page } : {}) }) }
   if (/\.(md|markdown)$/i.test(f.name)) { const box = document.createElement('div'); box.append(ctx.markdown(await f.text())); return make('doc', name, { html: sanitize(box.innerHTML), comments: [] }) }
   if (/\.(txt|html?)$/i.test(f.name)) { const t = await f.text(); return make('doc', name, { html: sanitize(/\.html?$/i.test(f.name) ? t : t.split(/\n{2,}/).map(p => `<p>${p.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]).replace(/\n/g, '<br>')}</p>`).join('')), comments: [] }) }
   if (/\.pptx$/i.test(f.name)) { const d = await readPptx(await f.arrayBuffer(), name); return make('deck', name, d) }

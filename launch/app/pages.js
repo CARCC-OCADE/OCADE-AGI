@@ -613,8 +613,7 @@ export const SECTIONS = [
   { id: 'data', group: 'Privacy and data', title: 'Data controls', draw: data },
   { id: 'security', group: 'Privacy and data', title: 'Security', draw: security },
   { id: 'account', group: 'Account and plan', title: 'Account', draw: account },
-  { id: 'usage', group: 'Account and plan', title: 'Usage', draw: usage },
-  { id: 'subscription', group: 'Account and plan', title: 'Subscription', draw: subscription },
+  { id: 'usage', group: 'Account and plan', title: 'Plan and usage', draw: usage },
   { id: 'keys', group: 'Account and plan', title: 'API keys', draw: keysPanel },
   { id: 'offline', group: 'Offline chat', title: 'Offline intelligence', draw: offlineSection },
   { id: 'storage', group: 'Offline chat', title: 'Model storage', draw: storage },
@@ -623,8 +622,10 @@ export const SECTIONS = [
   { id: 'about', group: 'Help', title: 'About OCADE', draw: about }
 ]
 const GLYPH = { General: 'settings', Appearance: 'sun', 'About you': 'user', 'Privacy and data': 'shield', 'Account and plan': 'key', 'Offline chat': 'offline', 'OCADE Control': 'control', Help: 'chat' }
+// Old addresses: two are pages of the menu, one is part of Plan and usage.
+const MOVED = { devices: '#/devices', apps: '#/apps', subscription: '#/settings/usage' }
 function settings(root, id) {
-  if (['devices', 'apps'].includes(id)) return c.go('#/' + id) // pages of their own, in the menu
+  if (MOVED[id]) return c.go(MOVED[id])
   const current = SECTIONS.find(s => s.id === id)
   const wide = !matchMedia('(max-width: 900px)').matches
   const shown = current || (wide ? SECTIONS[0] : null)
@@ -915,20 +916,12 @@ function usageRows(u) {
     return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: label }), h('strong', { textContent: pct + '% used' })), meter)
   }
   return rows(
-    line('Plan', u.plan === 'pro' ? 'Pro (weekly)' : 'Free'),
-    bar('Online chat', 'chat'), bar('OCADE Control tasks', 'task'),
+    line('Plan', u.plan === 'pro' ? 'Pro' : 'Free'),
+    bar('Online chat and pictures', 'chat'), bar('OCADE Control tasks', 'task'),
     h('small', { className: 'muted', textContent: `This window refills at ${c.resetAt()} (every 6 h 28 min). Offline chat is unlimited. With your own API key (Settings → API keys), online chat is not counted.` }),
     line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`))
 }
-function subscription(root) {
-  const pro = c.state.usage?.plan === 'pro'
-  const plan = (name, price, points, current) => h('div', { className: 'plan-card' + (current ? ' current' : '') }, h('strong', { textContent: name }), h('span', { className: 'price', textContent: price }),
-    h('ul', {}, ...points.map(p => h('li', { textContent: p }))), current ? h('span', { className: 'pill ok', textContent: 'Your plan' }) : '')
-  root.append(h('div', { className: 'plans' },
-    plan('Free', '$0', ['Online chat: a full allowance every 6 h 28 min', 'OCADE Control: 10 tasks per window', 'Offline chat: unlimited', 'Bring your own key: unlimited online chat'], !pro),
-    plan('Pro (weekly)', 'Ask us', ['About 3.5× the online chat allowance', 'OCADE Control: 100 tasks per window', 'Swarm agents and priority models', 'Everything in Free'], pro)),
-  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:support@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
-}
+/** Everyone is on the free plan until payment exists, so there is nothing here to buy. */
 // ---------- Bring your own key ----------
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
   ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]

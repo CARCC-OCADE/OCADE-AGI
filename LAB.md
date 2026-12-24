@@ -56,5 +56,6 @@ where they are while a task runs. A finished task shows its result first and the
 |---|---|---|---|
 | Designer 1 | OCADE Control: every state has one main action; no double sending | Chrome, desktop size: control, connect, install, app and a11y specs, 211 passed, 7 skipped | Safari, Firefox and phones: NOT TESTED yet; pictures to come |
 | Designer 2, part 1 | Tokens, components, icon rail, message box and first-use journey merged with the bug fixes | Chrome, desktop and phone size: see the hand-over; pictures in `launch/lab-shots/designer/` | Safari: checked on GitHub with this push |
+| Lead 1 | Pictures: Gemini's current model (`gemini-nano-banana-3`, $0.0336 for a 1K picture), changes by words, keys take turns. Usage only in percent, nothing to buy | Server file: 11 of 11 tests; usage page: phone and desktop size | Real pictures: NOT TESTED, no key here. The chat part is being built |
 
 ## Ideas not built
