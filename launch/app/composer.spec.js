@@ -193,3 +193,21 @@ test('files stay with the chat they were attached in, and go along when the pers
   await expect(page.locator('#prompt')).toHaveValue('And this?')
   await expect(page.locator('.attachment')).toContainText('private.txt')
 })
+
+test('Send pressed while a file is still being read waits for it and then goes, once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = Blob.prototype.arrayBuffer
+    Blob.prototype.arrayBuffer = async function () { await new Promise(r => setTimeout(r, 400)); return read.call(this) }
+  })
+  const backend = await mockBackend(page)
+  await open(page)
+  await page.locator('#file').setInputFiles(text('slow.txt', 'slow words'))
+  await expect(page.locator('.attachment[aria-busy=true]')).toBeVisible()
+  await page.locator('#prompt').fill('Read this')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#send')).toHaveAccessibleName('Sending')
+  await expect(page.locator('.msg.user')).toContainText('Read this')
+  await expect(page.locator('.msg.assistant table')).toBeVisible()
+  expect(backend.calls.chat).toHaveLength(1)
+  expect(backend.calls.chat[0].messages.at(-1).text).toContain('slow words')
+})

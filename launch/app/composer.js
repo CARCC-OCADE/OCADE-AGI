@@ -25,30 +25,32 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   let items = [] // the files of the place on screen
   let shown // that place, as the draft names it
   const elsewhere = new Map() // files attached in other places, until the person comes back or reloads
+  let waiting = false // Send was pressed while a file was still being read: it goes as soon as that is done
   let job = null // the message being worked on, when the box keeps count itself
   const busy = () => (on.busy ? on.busy() : Boolean(job))
 
   /** Brings the round button and whatever the owner shows beside it up to date. */
   function update() {
-    const face = busy() ? 'stop' : on.sending?.() ? 'sending' : 'send'
+    const face = busy() ? 'stop' : waiting || on.sending?.() ? 'sending' : 'send'
     send.classList.toggle('stop', face === 'stop')
     if (send.dataset.icon !== face) {
       send.dataset.icon = face
       send.replaceChildren(face === 'sending' ? el('span', { className: 'spinner' }) : icon(face, 18))
     }
     send.ariaLabel = send.title = { stop: 'Stop generating (Esc)', sending: 'Sending', send: 'Send (Enter)' }[face]
-    send.disabled = face !== 'stop' && Boolean(face === 'sending' || (!box.value.trim() && !items.length) || items.some(a => a.reading) || on.blocked?.())
+    send.disabled = face !== 'stop' && Boolean(face === 'sending' || (!box.value.trim() && !items.length) || on.blocked?.())
     on.changed?.()
   }
-  /** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
-  function autosize() {
+  /** Grows or shrinks the message box from its current height, so the change animates instead of jumping. `atOnce` when it just came on the page. */
+  function autosize(atOnce = false) {
     if (!box.offsetParent) return update() // not on the page yet: fit() measures it there
     const from = box.offsetHeight
     box.style.transition = 'none'
     box.style.height = 'auto'
     const to = Math.min(box.scrollHeight, innerHeight * 0.4)
     box.style.height = from + 'px'
-    if (from !== to) {
+    if (atOnce) box.style.height = to + 'px'
+    else if (from !== to) {
       void box.offsetHeight // commit the start height before animating
       box.style.transition = ''
       box.style.height = to + 'px'
@@ -77,6 +79,7 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     flush()
     dictation.stop()
     const key = on.draft.key()
+    if (shown !== key) waiting = false
     if (shown !== undefined && shown !== key) {
       items.length ? elsewhere.set(shown, items) : elsewhere.delete(shown)
       items = elsewhere.get(key) || []
@@ -145,6 +148,10 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
       Object.assign(a, { file, reading: false, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null, url: seen.kind === 'image' ? URL.createObjectURL(file) : '' })
       render()
     }
+    if (!waiting || items.some(a => a.reading)) return
+    waiting = false
+    update()
+    form.requestSubmit()
   }
   function remove(gone) {
     if (!gone.length) return
@@ -227,7 +234,10 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   form.addEventListener('submit', e => {
     e.preventDefault()
     if (busy()) return stop()
-    if (!send.disabled) start(box.value.trim())
+    if (send.disabled) return
+    if (!items.some(a => a.reading)) return start(box.value.trim())
+    waiting = true
+    update()
   })
   async function start(text) {
     if (on.busy) return on.send(text)
@@ -246,5 +256,5 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   const stop = () => (on.stop ? on.stop() : job?.abort())
 
   const dictation = mountDictation({ mic, box, say, heard: () => { unsaved = on.draft.key(); autosize() }, saved: flush })
-  return { box, update, set, load, carry, holding, flush, sent, attach, remove, release, adopt, pickFiles, start, submit: () => form.requestSubmit(), fit: autosize, working: busy, stop, files: () => [...items], canListen: dictation.can }
+  return { box, update, set, load, carry, holding, flush, sent, attach, remove, release, adopt, pickFiles, start, submit: () => form.requestSubmit(), fit: () => autosize(true), working: busy, stop, files: () => [...items], canListen: dictation.can }
 }

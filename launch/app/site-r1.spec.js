@@ -73,6 +73,7 @@ test.describe('site r1', () => {
     const mock = await start(page, 'control')
     await page.selectOption('#device', 'all')
     await send(page, 'Send my address')
+    await page.click('#ask-ok') // a phone is among the devices, so OCADE asks first
     await expect(page.locator('.task')).toHaveCount(2)
     Object.assign(mock.tasks[0], { status: 'done', result: 'The address is 5 Hill Road' })
     Object.assign(mock.tasks[1], { status: 'failed', result: 'Could not write' })

@@ -215,9 +215,11 @@ async function copy(text, button) {
   try {
     await navigator.clipboard.writeText(text)
     if (button) {
-      const old = button.firstChild
+      // Pressed again while the tick shows: the icon to come back is still the button's own.
+      button.own ??= button.firstChild
+      clearTimeout(button.back)
       button.replaceChildren(icon('check', 17))
-      setTimeout(() => button.replaceChildren(old), 1200)
+      button.back = setTimeout(() => button.replaceChildren(button.own), 1200)
     } else say('Copied')
   } catch {
     say('Copying is blocked in this browser. Select the text and copy it instead.')
@@ -1211,7 +1213,7 @@ async function reply(conv, cont) {
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.limit = error.status === 429 || error.message === 'chat_limit'
+      m.limit = error.message !== 'rate_limited' && (error.status === 429 || error.message === 'chat_limit')
       m.error = conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : error.final || error.plain ? error.message : ctx.problem(error)
       if (error.made?.length) { // what was finished before it failed stays, and can be taken back
         m.made = error.made.map(({ kind, name, ref }) => ({ kind, name, ref }))
@@ -2001,6 +2003,7 @@ ctx.usedPct = usedPct
 ctx.resetAt = resetAt
 const ERRORS = {
   late: () => 'No answer came. Retry in a moment.',
+  rate_limited: () => 'Too many messages in a short time. Wait a minute, then try again.',
   chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit, and your own API key is not counted.`,
   feature_off: () => 'This feature is turned off right now.',
   file_type: () => 'One of the attachments is not a PDF or picture OCADE accepts.',
@@ -2216,7 +2219,7 @@ function useAccount(a) {
   state.devicesRead = undefined
   try { state.devices = JSON.parse(localStorage.getItem(`ocade.v2.${a.id}.devices`)) || [] } catch { state.devices = [] }
   $('#who').textContent = state.store.settings().name || a.email
-  $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
+  $('#avatar').textContent = [...(state.store.settings().name || a.email || '?').trim()][0].toUpperCase() // a whole letter, also when it is an emoji
 }
 ctx.useAccount = a => {
   useAccount(a)
