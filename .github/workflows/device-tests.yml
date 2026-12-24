@@ -137,6 +137,9 @@ jobs:
           - { api: 34, profile: pixel }
           - { api: 35, profile: pixel }
           - { api: 36, profile: pixel }
+          - { api: '37.0', profile: pixel }
+          - { api: '37.2', profile: pixel }
+          - { api: 38.0-beta2, profile: pixel, target: google_apis_ps16k }
           - { api: 36, profile: small_phone }
           - { api: 36, profile: pixel_9_pro_xl }
           - { api: 36, profile: pixel_tablet }
@@ -175,6 +178,12 @@ jobs:
           api-level: ${{ matrix.api }}
           profile: ${{ matrix.profile }}
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.target || 'google_apis' }}
           disable-animations: true
           script: bash apps/android/ci-local.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-${{ matrix.api }}-${{ matrix.profile }}
+          path: apps/android/out
+          if-no-files-found: ignore
