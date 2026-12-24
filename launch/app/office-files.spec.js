@@ -61,6 +61,7 @@ test('Word file: title, lists with levels, merged cells, comments, spacing, pict
 test('PowerPoint file: 4:3 shape, text runs, table, chart, group, connector and cropped picture come back', async ({ page }) => {
   await open(page, 'rich.pptx')
   await expect(page.locator('.sl-thumb')).toHaveCount(3)
+  // Forced: a person's press right after opening does not wait for the start screen to finish fading.
   await page.locator('.sl-thumb').nth(2).click({ force: true })
   await expect(page.locator('.sl-stage .sl-obj')).toHaveCount(6)
   await expect(page.locator('.sl-stage th')).toHaveCount(3)
