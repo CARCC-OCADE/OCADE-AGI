@@ -1,6 +1,7 @@
 // A finished thing in an answer: a preview, one main button (Download) and one menu for the rest. In a document or a
 // spreadsheet a click on a text or a cell corrects it by hand, without AI and without internet.
 import { icon } from './icons.js'
+import { resultCard } from './made.js'
 import { Calc, colName, display, key, unkey } from './office-book.js'
 import { live, printHtml, sanitize, setHtml } from './office-doc.js'
 import { store as office } from './office-home.js'
@@ -26,41 +27,28 @@ export async function fileOf(t) {
 }
 
 /** The card for one thing. `undo()` takes back what the answer did, when it can. */
-export function resultCard(ctx, t, { undo } = {}) {
-  const { el, say } = ctx
-  const view = el('div', { className: 'made-view', ariaBusy: 'true' }, el('span', { className: 'spinner', role: 'status', ariaLabel: 'Loading' }))
-  const name = el('strong', { textContent: t.name })
-  const save = el('button', { type: 'button', className: 'btn primary small', textContent: 'Download', onclick: async () => {
-    save.disabled = true
-    try {
-      const f = await fileOf(t)
+export function madeCard(ctx, t, { undo } = {}) {
+  const { say } = ctx
+  const card = resultCard(ctx, {
+    kind: t.kind, title: t.name.replace(/\.(png|jpe?g|webp|svg|mp4|webm)$/, ''), note: [NAMES[t.kind] || 'File', t.note].filter(Boolean).join('. '),
+    open: t.kind === 'picture' ? () => large(ctx, t) : undefined,
+    async download() {
+      const f = await fileOf(t).catch(() => { throw new Error('The file could not be written. Try again.') })
       f ? ctx.download(f.name, f) : say('This file is not on this device.')
-    } catch { say('The file could not be written. Try again.') } finally { save.disabled = false }
-  } })
-  const menu = el('button', { type: 'button', className: 'icon-btn', title: 'More', ariaLabel: 'More for ' + t.name, ariaHasPopup: 'menu', onclick: () => ctx.openMenu(menu, [
-    { text: 'Open large', icon: 'expand', run: () => large(ctx, t) },
-    ['doc', 'deck'].includes(t.kind) && { text: 'Save as PDF', icon: 'download', run: () => pdf(t, say) },
-    t.kind === 'tool' && { text: 'Show code', icon: 'code', run: async () => { const f = await load(t); if (f) ctx.openCanvas(await f.blob.text()) } },
-    undo && { text: 'Undo', icon: 'back', run: undo }
-  ]) }, icon('more', 17))
-  const card = el('figure', { className: 'made made-' + t.kind }, view,
-    el('figcaption', {}, el('span', { className: 'made-name' }, name, el('small', { textContent: NAMES[t.kind] || 'File' })), save, menu))
-  if (t.note) card.append(el('p', { className: 'muted', textContent: t.note }))
-  draw(ctx, t, view).then(found => { save.hidden = menu.hidden = !found }).finally(() => view.removeAttribute('aria-busy'))
+    },
+    actions: [
+      t.kind !== 'picture' && { text: 'Open large', icon: 'maximize', run: () => large(ctx, t) },
+      ['doc', 'deck'].includes(t.kind) && { text: 'Save as PDF', icon: 'download', run: () => pdf(t, say) },
+      t.kind === 'tool' && { text: 'Show code', icon: 'code', run: async () => { const f = await load(t); if (f) ctx.openCanvas(await f.blob.text()) } },
+      undo && { text: 'Undo', icon: 'back', run: undo }
+    ]
+  })
+  load(t).catch(() => null).then(f => (f ? card.show(preview(ctx, t, f)) : card.gone('This file is on the device where it was made, or it was deleted.')))
   return card
 }
-async function draw(ctx, t, view, big = false) {
-  const f = await load(t).catch(() => null)
-  if (!f) {
-    view.replaceChildren(ctx.el('p', { className: 'muted', textContent: 'This file is on the device where it was made, or it was deleted.' }))
-    return false
-  }
-  try {
-    view.replaceChildren(DRAW[t.kind](ctx, f, big))
-  } catch {
-    view.replaceChildren(ctx.el('p', { className: 'muted', textContent: 'There is no preview of this file. It can still be downloaded.' }))
-  }
-  return true
+/** The address of a picture, or a node to look at and work in; null when it cannot be shown. */
+function preview(ctx, t, f, big = false) {
+  try { return DRAW[t.kind](ctx, f, big) } catch { return null }
 }
 /** Saves a correction made by hand, on the newest version: OCADE may have changed another part meanwhile. */
 async function correct(ctx, id, change) {
@@ -70,11 +58,14 @@ async function correct(ctx, id, change) {
   await office.put(now).catch(() => ctx.say('Not saved: this browser is out of space.'))
 }
 
+// One address for each file while the page is open: an answer is drawn again and again.
+const addresses = new Map()
+const address = f => {
+  if (!addresses.has(f.id)) addresses.set(f.id, URL.createObjectURL(f.blob))
+  return addresses.get(f.id)
+}
 const DRAW = {
-  picture: ({ el }, f) => {
-    const url = URL.createObjectURL(f.blob)
-    return el('img', { src: url, alt: f.name.replace(/\.\w+$/, ''), onload: () => URL.revokeObjectURL(url) })
-  },
+  picture: (ctx, f) => address(f),
   tool: ({ el }, f) => {
     const frame = el('iframe', { title: f.name.replace(/\.html$/, ''), className: 'made-frame' })
     frame.setAttribute('sandbox', 'allow-scripts allow-modals') // no origin of its own, no network (canvas.js)
@@ -178,13 +169,16 @@ function deckView({ el }, f, big) {
 
 function large(ctx, t) {
   const { el } = ctx
-  const view = el('div', { className: 'made-view' })
+  const view = el('div', { className: 'made-view live' })
   const d = el('dialog', { className: 'dialog made-large', ariaLabel: t.name }, el('div', { className: 'row' }, el('h2', { textContent: t.name }), el('span', { className: 'grow' }),
     el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => d.close() })), view)
   d.onclose = () => { d.remove(); document.dispatchEvent(new CustomEvent('ocade:made', { detail: t.ref.id })) }
   document.body.append(d)
   d.showModal()
-  draw(ctx, t, view, true)
+  load(t).then(f => {
+    const p = f && preview(ctx, t, f, true)
+    view.replaceChildren(typeof p === 'string' ? el('img', { src: p, alt: t.name }) : p || '')
+  })
 }
 async function pdf(t, say) {
   const f = await load(t)

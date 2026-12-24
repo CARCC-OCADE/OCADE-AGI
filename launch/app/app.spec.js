@@ -24,8 +24,11 @@ test('online chat renders answers and keeps per-message controls', async ({ page
   // Rating toggles, regenerate replaces the answer, delete has an undo.
   const answer = page.locator('#messages .msg.assistant').last()
   await answer.hover()
-  await answer.getByRole('button', { name: 'Good response' }).click()
-  await expect(answer.getByRole('button', { name: 'Remove good rating' })).toHaveAttribute('aria-pressed', 'true')
+  await answer.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Good response' }).click()
+  await answer.getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Remove good rating' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await answer.getByRole('button', { name: 'Regenerate' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   await expect(page.locator('#messages .msg')).toHaveCount(2)
@@ -241,8 +244,8 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
   await page.locator('[data-nav=online]').click()
   await expect(page.locator('#app')).not.toHaveClass(/drawer/)
   await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await page.locator('[data-nav=library]').click()
-  await expect(page).toHaveURL(/#\/library/)
+  await page.locator('[data-nav=files]').click()
+  await expect(page).toHaveURL(/#\/files/)
 })
 
 test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
@@ -272,7 +275,9 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await expect(page).toHaveURL(/#\/control\//)
   backend.tasks[0].status = 'done'
   await expect(bar).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Save as recipe' })).toBeVisible()
+  await expect(page.locator('#messages .task-state')).toHaveText('Done')
+  await page.locator('#messages .msg').last().getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Save as a job' })).toBeVisible()
 })
 
 test('voice conversation listens, answers aloud and listens again, hands-free', async ({ page }) => {
@@ -460,7 +465,7 @@ test('chat stops and asks before a plugin changes something', async ({ page }) =
 
 test('top bar frosts once a view scrolls', async ({ page }) => {
   await mockBackend(page)
-  await open(page, '#/settings')
+  await open(page, '#/apps')
   const bar = page.locator('.topbar')
   await expect(bar).not.toHaveClass(/scrolled/)
   await page.locator('.page').evaluate(view => view.scrollBy(0, 200))
@@ -469,20 +474,21 @@ test('top bar frosts once a view scrolls', async ({ page }) => {
   await expect(bar).not.toHaveClass(/scrolled/)
 })
 
-test('Recipes match a described job, run with Swarm on, save, rate and share', async ({ page }) => {
+test('Saved jobs match what is described, run with Swarm on, are saved and shared', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/recipes')
-  await expect(page.locator('#view-title')).toHaveText('Recipes')
-  await page.getByLabel('Find a recipe').fill('edit my youtube video into a reel')
+  await expect(page.locator('#view-title')).toHaveText('Saved jobs')
+  await page.getByLabel('Find a job').fill('edit my youtube video into a reel')
   const first = page.locator('.recipe').first()
   await expect(first).toContainText('Cut a highlight reel')
   await expect(first).toContainText('Best match')
-  await first.getByRole('button', { name: '4 of 5' }).click()
-  await expect(page.locator('.recipe').first().getByRole('button', { name: '4 of 5' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByLabel('Find a recipe').fill('')
+  await first.getByRole('button', { name: /^Options for/ }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy share link']) // a ready-made job cannot be removed
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Find a job').fill('')
   await page.getByLabel('Name').fill('Weekly sales summary')
   await page.getByLabel('Task', { exact: true }).fill('Summarise sales.xlsx into a one-page report')
-  await page.getByRole('button', { name: 'Save recipe' }).click()
+  await page.getByRole('button', { name: 'Save job' }).click()
   await expect(page.locator('.recipe').first()).toContainText('Weekly sales summary')
   await page.locator('.recipe').first().getByRole('button', { name: 'Run Weekly sales summary' }).click()
   await expect(page).toHaveURL(/#\/control$/)
@@ -495,7 +501,7 @@ test('a shared recipe link offers to add the recipe', async ({ page }) => {
   const data = Buffer.from(JSON.stringify({ title: 'Friend recipe', goal: 'Do the friendly thing', tags: '' })).toString('base64')
   await open(page, '#/recipes/' + encodeURIComponent(data))
   await expect(page.locator('.shared-recipe')).toContainText('Shared with you: Friend recipe')
-  await page.getByRole('button', { name: 'Add to my recipes' }).click()
+  await page.getByRole('button', { name: 'Add to my jobs' }).click()
   await expect(page).toHaveURL(/#\/recipes$/)
   await expect(page.locator('.recipe').first()).toContainText('Friend recipe')
 })
@@ -1003,10 +1009,10 @@ test('accessibility: every answer can be read aloud at a chosen speed', async ({
   expect(await page.evaluate(() => window.__said[0][1])).toBe(1.25)
 })
 
-test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ page }) => {
+test('every studio is one Ctrl+K away and its old address still opens it', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/online')
-  for (const [name, hash] of [['MADEE', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create']]) {
+  for (const [name, hash] of [['Code', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create']]) {
     await page.keyboard.press('ControlOrMeta+K')
     await page.locator('#palette-input').fill(name)
     await page.keyboard.press('Enter')

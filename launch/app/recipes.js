@@ -39,30 +39,24 @@ export function saved(account) {
   const all = read(STORE)
   return Array.isArray(all[account]?.mine) ? all[account].mine : []
 }
-export function ratings(account) {
-  return read(STORE)[account]?.ratings || {}
-}
 function update(account, change) {
   const all = read(STORE)
-  all[account] = change({ mine: [], ratings: {}, ...all[account] })
+  all[account] = change({ mine: [], ...all[account] })
   localStorage.setItem(STORE, JSON.stringify(all))
 }
 export function addRecipe(account, recipe) {
   const clean = { id: 'mine-' + Date.now().toString(36), category: 'Mine', title: String(recipe.title).slice(0, 80).trim(),
     goal: String(recipe.goal).slice(0, 2000).trim(), tags: String(recipe.tags || '').slice(0, 200) }
-  if (!clean.title || !clean.goal) throw new Error('A recipe needs a name and a task')
+  if (!clean.title || !clean.goal) throw new Error('A job needs a name and a task')
   update(account, s => ({ ...s, mine: [clean, ...s.mine.filter(r => r.goal !== clean.goal)] }))
   return clean
 }
 export function removeRecipe(account, id) {
   update(account, s => ({ ...s, mine: s.mine.filter(r => r.id !== id) }))
 }
-export function rate(account, id, stars) {
-  update(account, s => ({ ...s, ratings: { ...s.ratings, [id]: Math.max(1, Math.min(5, stars)) } }))
-}
 
-/** How well a recipe fits what someone typed: shared words, title words count double, rating breaks ties. */
-export function score(recipe, text, stars = 0) {
+/** How well a recipe fits what someone typed: shared words, title words count double. */
+export function score(recipe, text) {
   const words = new Set(String(text).toLowerCase().match(/[a-z0-9]{3,}/g) || [])
   const title = recipe.title.toLowerCase()
   let points = 0
@@ -70,7 +64,7 @@ export function score(recipe, text, stars = 0) {
     if (title.includes(word)) points += 2
     else if ((recipe.goal + ' ' + recipe.tags).toLowerCase().includes(word)) points += 1
   }
-  return points * 10 + stars
+  return points * 10
 }
 
 // A shared recipe travels in the link itself, so sharing needs no account or server.

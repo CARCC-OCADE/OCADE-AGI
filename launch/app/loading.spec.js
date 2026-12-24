@@ -21,8 +21,6 @@ async function slowly(page, path) {
 }
 async function open(page, hash = '#/online', options) {
   const backend = await mockBackend(page, options)
-  // As someone who opens these pages from the menu has it: its groups are open, so only the page itself can move.
-  await page.addInitScript(() => { if (!localStorage.getItem('ocade.prefs')) localStorage.setItem('ocade.prefs', JSON.stringify({ menuGroups: { workspace: true, studios: true, connections: true } })) })
   await page.goto('/app' + hash)
   await expect(page.locator('#app')).toBeVisible()
   await expect(page.locator('#boot')).toHaveClass(/done/)

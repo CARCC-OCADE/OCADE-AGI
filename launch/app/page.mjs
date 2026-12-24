@@ -35,7 +35,7 @@ export const appHtml = (key, v, boot) => `<!doctype html>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button>
       <button id="code-back" class="link-btn" type="button">Send again or change the address</button></form>
-    <button class="btn wide" type="button" data-install hidden>Install app</button>
+    <button class="link-btn" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
 </main>
@@ -48,42 +48,29 @@ export const appHtml = (key, v, boot) => `<!doctype html>
     <button id="new-chat" class="side-new" type="button" data-icon="plus"><span>New chat</span><kbd>Ctrl Shift O</kbd></button>
     <div class="side-scroll">
     <nav class="side-nav" aria-label="Main">
-      <a href="#/online" data-nav="online" data-icon="chat">Online chat</a>
-      <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a>
+      <a href="#/online" data-nav="online" data-icon="chat">Chat</a>
       <a href="#/control" data-nav="control" data-icon="control">OCADE Control</a>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
-      <h2 class="side-group"><button type="button" data-group="workspace" aria-expanded="true"><span>Workspace</span><small aria-hidden="true">Library, files, projects</small></button></h2>
-      <a href="#/library" data-nav="library" data-in="workspace" data-icon="library">Library</a>
-      <a href="#/recipes" data-nav="recipes" data-in="workspace" data-icon="spark">Recipes</a>
-      <a href="#/files" data-nav="files" data-in="workspace" data-icon="files">Files</a>
-      <a href="#/projects" data-nav="projects" data-in="workspace" data-icon="folder">Projects</a>
-      <h2 class="side-group"><button type="button" data-group="studios" aria-expanded="true"><span>Studios</span><small aria-hidden="true">Code, images, office, video</small></button></h2>
-      <a href="#/code" data-nav="code" data-in="studios" data-icon="code">MADEE <span class="beta">Beta</span></a>
-      <a href="#/studio" data-nav="studio" data-in="studios" data-icon="image">Image Studio <span class="beta">Beta</span></a>
-      <a href="#/business" data-nav="business" data-in="studios" data-icon="chart">Business <span class="beta">Beta</span></a>
-      <a href="#/study" data-nav="study" data-in="studios" data-icon="library">Study <span class="beta">Beta</span></a>
-      <a href="#/create" data-nav="create" data-in="studios" data-icon="play">Content <span class="beta">Beta</span></a>
-      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, apps</small></button></h2>
-      <a href="#/devices" data-nav="devices" data-in="connections" data-icon="devices">Connected devices</a>
-      <a href="#/skills" data-nav="skills" data-in="connections" data-icon="spark">Skills</a>
-      <a href="#/activity" data-nav="activity" data-in="connections" data-icon="history">Activity</a>
-      <a href="#/permissions" data-nav="permissions" data-in="connections" data-icon="shield">Permissions</a>
-      <a href="#/apps" data-nav="apps" data-in="connections" data-icon="plug">Apps and connectors</a>
+      <a href="#/files" data-nav="files" data-icon="files">Files</a>
+      <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
+      <a href="#/recipes" data-nav="recipes" data-icon="refresh">Saved jobs</a>
+      <a href="#/study" data-nav="study" data-icon="library">Study</a>
+      <a href="#/code" data-nav="code" data-icon="code">Code</a>
       <h2 class="side-group" data-staff hidden>Admin</h2>
       <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
     </nav>
     <section class="history" aria-labelledby="history-title">
-      <div class="history-head"><h2 id="history-title">Chats</h2></div>
+      <h2 id="history-title" class="sr">Chats</h2>
       <div id="history" class="history-list"></div>
     </section>
     </div>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <button id="install-app" class="side-link" type="button" data-icon="download" data-install hidden>Install app</button>
-      <a href="#/settings" data-nav="settings" class="side-link" data-icon="settings">Settings</a>
-      <button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
+      <div class="side-me"><button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="who"><span id="who"></span><span id="net" class="net">Online</span></span></button>
+        <a href="#/settings" data-nav="settings" class="icon-btn" aria-label="Settings" title="Settings" data-icon="settings"></a></div>
     </div>
   </aside>
   <div class="scrim" data-action="toggle-sidebar" hidden></div>
@@ -91,6 +78,7 @@ export const appHtml = (key, v, boot) => `<!doctype html>
     <header class="topbar">
       <button class="icon-btn open-side" data-action="toggle-sidebar" aria-label="Open sidebar" title="Open sidebar (Ctrl+Shift+S)" data-icon="menu"></button>
       <h1 id="view-title" class="view-title">OCADE</h1>
+      <button id="manage" class="model-pick" type="button" aria-haspopup="menu" title="Devices, skills, activity, permissions and apps" hidden>Manage</button>
       <div id="top-actions" class="top-actions"></div>
       <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell"><span id="bell-count" class="count" hidden></span></button>
       <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>

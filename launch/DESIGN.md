@@ -14,7 +14,7 @@ The landing page (`story/`) and the legal and portal pages (`style.css`) have th
 | State | `--hover`, `--active` | Laid over any surface: pointed at; pressed, open or selected. |
 | Text | `--ink`, `--ink-2`, `--muted` | Main, second, captions. All pass AA on every surface. `--silver` is for drawings only, never text. |
 | Lines | `--line`, `--line-2` | Between rows; around controls. |
-| Accent | `--accent`, `--on-accent`, `--focus`, `--accent-soft` | The person's colour. Only for the one main button, what is switched on (switch, tick, slider) and the focus. |
+| Accent | `--accent`, `--on-accent`, `--focus`, `--accent-soft` | The person's colour. Only for the one main button and the focus. What is switched on (switch, tick, slider) is ink. |
 | Meaning | `--ok`, `--warn`, `--bad` | Always with a word. Red is for errors and the last step before something is lost. |
 | Space | `--s1` to `--s7`: 4 8 12 16 24 32 48 | 8 inside a group, 24 between groups. `--edge` is the page's margin; title and content share it. |
 | Corners | `--r-xs` 4, `--r-sm` 6, `--r` 8, `--r-lg` 12, `--r-xl` 20, `--r-full` | Small parts; small buttons; buttons and fields; cards and menus; dialogs and the message box; round things. |
@@ -47,8 +47,11 @@ Icons: 24 px grid, 1.75 line, round ends (`app/icons.js`). No emoji, no letters 
 | Tiles | `.cards` > `.tile` | Selected: accent outline. |
 | Menu | `ctx.openMenu(button, items)` | Arrows, Home, End, Escape; the focus returns. |
 | Dialog | `.dialog`, on phones `.sheet` | Title, one sentence, buttons at the end: Cancel, then the main one. |
+| Result | `resultCard`, `resultWait` in `app/made.js` | What OCADE made: large preview, title, Download, one menu. While it is made: what, how far, Stop; same size. |
+| Tabs | `.seg` with `role=tablist` | Parts of one place, at most four; each has its own address. |
+| Waiting | `load`, `openPart`, `busy` in `app/loading.js` | Shape at once, one line after a second, a way out after ten. |
 | Nothing here | `.empty-state` | What will be here and the one step that fills it. No box around it. |
-| Side bar | `.sidebar`, `.side-scroll`, `.side-foot` | Groups; folded it is a rail: the main places and one button per group. A drawer under 901 px. |
+| Side bar | `.sidebar`, `.side-scroll`, `.side-foot` | Seven places, no groups, then the chats; folded it is a rail of icons. What belongs to OCADE Control is in Manage, in its top bar. A drawer under 901 px. |
 | Installed window | `display-mode: window-controls-overlay` | The top bar moves the window and stays clear of the system's buttons. |
 
 ## The 36 laws and where they apply
@@ -81,7 +84,7 @@ Icons: 24 px grid, 1.75 line, round ends (`app/icons.js`). No emoji, no letters 
 | 24 | Postel's law | Accept liberal input, output conservatively | Inputs trim, accept pasted codes and links, and explain errors with a fix |
 | 25 | Serial position effect | First and last items are remembered best | Most used items first and last in the sidebar; key action last in dialogs |
 | 26 | Tesler's law | Complexity cannot vanish, only move | The system handles pairing, retries and formats so the person does not |
-| 27 | Von Restorff effect | The item that differs is remembered | The accent marks the main action and what is switched on, nothing else |
+| 27 | Von Restorff effect | The item that differs is remembered | The accent marks the main action, nothing else |
 | 28 | Working memory | Short-term store for the current task | Drafts persist; the chat title and context stay visible |
 | 29 | Zeigarnik effect | Unfinished tasks are remembered | Running tasks and unsent drafts stay visible until finished |
 | 30 | Law of continuity | The eye follows lines and curves | Aligned left edges; one column per reading flow |

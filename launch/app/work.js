@@ -87,7 +87,7 @@ export async function work(request, job) {
       const { action, input, wrong } = checkCall(call, offered, things)
       if (wrong) return wrong
       if (asksFirst(action) && !(await job.allow(action, input))) throw Object.assign(final('You did not allow it, so nothing was done.'), { plain: true, did, made })
-      job.step(action.title + '…')
+      job.step(action.title + '…', undefined, action.gives)
       try {
         const result = await action.run(input, Object.assign(job, { things, lastTry }))
         const good = action.check ? await action.check(result, job) : true

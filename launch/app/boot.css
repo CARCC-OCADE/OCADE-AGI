@@ -32,7 +32,7 @@ html[data-start=page] .b-dock { display: none; }
 /* Signed out: the sign-in card instead of the frame. */
 html[data-start=out] .boot { grid-template-columns: 1fr; }
 html[data-start=out] .boot :is(.b-side, .b-top, .b-dock) { display: none; }
-html[data-start=out] .b-in { display: block !important; width: min(380px, calc(100% - 48px)); height: 461px; margin: auto; padding-top: 63px; }
+html[data-start=out] .b-in { display: block !important; width: min(380px, calc(100% - 48px)); height: 441px; margin: auto; padding-top: 63px; }
 .b-in i + i { margin-top: 18px; }
 .boot .b-field { height: 36px; border-radius: var(--r); }
 .b-in i + .b-field { margin-top: 43px; }
@@ -51,6 +51,6 @@ html[data-start=out] .b-say { inset: auto 16px 24px; }
 }
 @media (max-width: 560px) { .b-dock { padding: 0 8px 10px; } .boot .b-box { height: 98px; } }
 @media (pointer: coarse) { .boot .b-new, .b-nav > i { height: 44px; } .b-nav > i { padding-block: 16px; } .b-top { height: 60px; } .b-logo { height: 50px; } .boot .b-box { height: 102px; }
-  html[data-start=out] .b-in { height: 496px; } .boot .b-field:not(:nth-of-type(4)) { height: 44px; } }
+  html[data-start=out] .b-in { height: 468px; } .boot .b-field:not(:nth-of-type(4)) { height: 44px; } }
 @media (pointer: coarse) and (max-width: 560px) { .boot .b-box { height: 106px; } }
 @media (prefers-reduced-motion: reduce) { .boot, .boot * { animation: none !important; transition: none !important; } }

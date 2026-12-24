@@ -72,7 +72,7 @@ export async function make(ctx, conv, m, want, signal, step) {
   const wish = user.text || 'Make what fits the attached file best.'
   const job = { api: ctx.call, markdown: ctx.markdown, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step,
     allow: a => ctx.ask({ title: a.title + '?', text: a.forever || '', ok: 'Continue' }) }
-  step('Reading…')
+  step('Reading…', undefined, user.make)
   const { things, given } = await thingsFor(conv, user, job)
   // A picture that was asked for by name needs no plan: its words are the wish.
   const direct = want.must && want.offer.length === 1 && want.offer[0] === 'make_picture'
@@ -90,7 +90,7 @@ export async function make(ctx, conv, m, want, signal, step) {
   if (done.notes?.length) m.notes = done.notes
 }
 async function alone(a, input, job) {
-  job.step(a.title + '…')
+  job.step(a.title + '…', undefined, a.gives)
   const result = await a.run(input, job)
   const good = await a.check(result, job)
   if (good === true) return { say: '', made: [result.thing], did: [{ action: a, undo: result.undo }] }

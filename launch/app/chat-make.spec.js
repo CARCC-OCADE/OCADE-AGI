@@ -13,7 +13,7 @@ const pick = async (page, name) => { await page.getByRole('button', { name: 'Add
 const attach = async (page, ...files) => { await page.locator('#file').setInputFiles(files); await expect(page.locator('.attachment[aria-busy=false]')).toHaveCount(files.length) }
 const csv = (name, body) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(body) })
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC', 'base64')
-const made = page => page.locator('.msg.assistant .made').last()
+const made = page => page.locator('.msg.assistant .made:not(.wait)').last()
 const menu = async (page, name) => { await made(page).getByRole('button', { name: /^More for/ }).click(); await page.getByRole('menuitem', { name }).click() }
 const bytes = async file => Buffer.concat(await (await file.createReadStream()).toArray())
 const save = async page => { const d = page.waitForEvent('download'); await made(page).getByRole('button', { name: 'Download' }).click(); return d }
@@ -30,7 +30,7 @@ test('a price list becomes a spreadsheet with formulas; a cell is corrected by h
   await attach(page, csv('prices.csv', 'item,price\nrice,40\noil,60\n'))
   await pick(page, 'Spreadsheet')
   await ask(page, 'A budget from this list')
-  await expect(made(page).locator('.made-name')).toContainText('Shop budget')
+  await expect(made(page).locator('.made-words')).toContainText('Shop budget')
   await expect(made(page).getByRole('cell', { name: '120' })).toBeVisible() // worked out by the app
   let [file] = await office(page)
   expect(file.data.sheets[0].cells['2,0'].v).toBe('oil') // its rows came over without the model writing them
@@ -148,7 +148,7 @@ test('no picture can be made, the limit is reached, a step keeps failing: a plai
   await ask(page, '/image a red kite')
   await expect(page.locator('.msg.assistant.error')).toContainText('Realistic pictures cannot be made right now')
   backend.calls.imageDown = false
-  await page.locator('.msg.assistant').last().getByRole('button', { name: 'Retry' }).click()
+  await page.locator('.msg.assistant').last().getByRole('button', { name: 'Try again' }).click()
   await expect(made(page).locator('img')).toBeVisible()
   await page.goto('/app#/online')
   backend.calls.plan = () => plan([{ name: 'make_sheet', args: { name: 'X', sheets: [{ rows: [['a'], ['=NOPE(1)']] }] } }])
@@ -160,7 +160,7 @@ test('no picture can be made, the limit is reached, a step keeps failing: a plai
   // Not JSON, cut in the middle, or an action that was not offered: another way.
   const odd = ['{"do":[{"name":"make_sheet","args":{"na', plan([{ name: 'delete_everything', args: {} }]), plan([{ name: 'make_sheet', args: { name: 'Fine', sheets: [{ rows: [['a', '1']] }] } }], 'Made it.')]
   backend.calls.plan = () => odd.shift()
-  await page.locator('.msg.assistant').last().getByRole('button', { name: 'Retry' }).click()
+  await page.locator('.msg.assistant').last().getByRole('button', { name: 'Try again' }).click()
   await expect(page.locator('.msg.assistant').last()).toContainText('Made it.')
   await page.route('**/ocade-app/chat', route => route.fulfill({ status: 429, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"chat_limit"}' }))
   await ask(page, 'Add a row')
@@ -265,7 +265,7 @@ test('the card fits every width in both themes, on touch with targets of 44 px, 
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} px`).toBeLessThanOrEqual(0)
-    const small = await made(page).evaluate(card => [...card.querySelectorAll('figcaption button')].map(b => b.getBoundingClientRect()).filter(r => matchMedia('(pointer: coarse)').matches && (r.height < 44 || r.width < 44)).length)
+    const small = await made(page).evaluate(card => [...card.querySelectorAll('.made-foot button')].map(b => b.getBoundingClientRect()).filter(r => matchMedia('(pointer: coarse)').matches && (r.height < 44 || r.width < 44)).length)
     expect(small, `${width} px`).toBe(0)
   }
   await made(page).getByRole('cell', { name: '40' }).focus()

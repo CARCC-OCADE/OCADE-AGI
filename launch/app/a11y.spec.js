@@ -34,7 +34,16 @@ async function open(page, view) {
 /** Every page, then every settings section the app itself lists. */
 async function everyView(page) {
   await open(page, 'settings')
-  const sections = await page.locator('.settings-nav a').evaluateAll(all => all.map(a => a.getAttribute('href').slice(2)))
+  const links = list => list.evaluateAll(all => all.map(a => a.getAttribute('href').slice(2)))
+  const places = await links(page.locator('.settings-nav a'))
+  expect(places).toHaveLength(8)
+  const sections = []
+  for (const place of places) {
+    await page.goto('/app#/' + place)
+    await expect(page.locator('.settings-nav [aria-current=page]')).toHaveAttribute('href', '#/' + place)
+    const tabs = await links(page.locator('.settings-body [role=tab]'))
+    sections.push(...(tabs.length ? tabs : [place]))
+  }
   expect(sections.length).toBeGreaterThan(20)
   return [...PAGES, ...sections]
 }
@@ -120,12 +129,6 @@ test.describe('keyboard only', () => {
     await open(page, 'online')
     await page.locator('#prompt').fill('Hello') // Send is off while there is nothing to send
     await expect(page.locator('#send')).toBeEnabled()
-    // Folded groups of the menu open with the keyboard; their pages are then part of the walk.
-    for (const group of ['studios', 'connections']) {
-      const heading = page.locator(`[data-group=${group}]`)
-      if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.press('Enter')
-      await expect(heading).toHaveAttribute('aria-expanded', 'true')
-    }
     await page.evaluate(() => {
       document.activeElement.blur()
       const look = n => { const s = getComputedStyle(n); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor].join(';') }
@@ -149,7 +152,7 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'plus', 'mic', 'send']) expect(names).toContain(name)
+    for (const name of ['new-chat', 'online', 'control', 'files', 'recipes', 'study', 'code', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'plus', 'mic', 'send']) expect(names).toContain(name)
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])
   })

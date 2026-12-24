@@ -229,9 +229,9 @@ test.describe('site r1', () => {
   })
   test('20 devices: the keyboard focus stays while the list refreshes', async ({ page }) => {
     await start(page, 'devices')
-    await page.getByRole('button', { name: 'Remove', exact: true }).first().focus()
+    await page.getByRole('button', { name: 'Options for Studio PC' }).focus()
     await page.waitForTimeout(5500)
-    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BUTTON')
+    await expect(page.getByRole('button', { name: 'Options for Studio PC' })).toBeFocused()
   })
   test('21 too many requests is not reported as "100% used"', async ({ page }) => {
     await start(page, 'online')

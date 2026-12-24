@@ -2,7 +2,7 @@
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
-import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
+import { BUILT_IN, addRecipe, fromLink, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
 import { LIMITS, install, isInstalled, platform } from './install.js'
@@ -10,6 +10,7 @@ import { devicesFailed, revokeSection, sessionsSection } from './control-pages.j
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
 import { answer, busy, load } from './loading.js'
+import { contextMenu } from './ui.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -36,6 +37,8 @@ export function renderPage(container, route, ctx) {
   const inner = h('div', { className: route.view === 'settings' ? '' : 'page-in' })
   container.replaceChildren(inner)
   container.scrollTop = 0
+  if (route.view === 'files' || route.view === 'library') inner.append(h('div', { className: 'seg', role: 'tablist', ariaLabel: 'Files' }, ...[['files', 'Files'], ['library', 'Saved answers']].map(([view, text]) =>
+    h('a', { role: 'tab', href: '#/' + view, textContent: text, ariaSelected: String(route.view === view) }))))
   PAGES[route.view](inner, route.id)
 }
 
@@ -54,8 +57,8 @@ function library(root) {
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
       h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
-        c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
-      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
+        c.iconButton('close', 'Remove from saved answers', () => { m.saved = false; c.state.store.save(); draw() }))))
+      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save this answer to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
   }
   q.oninput = draw
   root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)
@@ -65,29 +68,25 @@ function library(root) {
 // ---------- Recipes: ready-made Swarm tasks, matched to what the person describes ----------
 function recipesPage(root, shared) {
   const account = c.state.account.id
-  const q = h('input', { type: 'search', name: 'recipe-search', placeholder: 'Describe a job to find the best recipe', ariaLabel: 'Find a recipe' })
+  const q = h('input', { type: 'search', name: 'recipe-search', placeholder: 'Describe what you need', ariaLabel: 'Find a job' })
   const categories = ['All', 'Mine', ...new Set(BUILT_IN.map(r => r.category))]
   const pick = h('select', { name: 'recipe-category', ariaLabel: 'Category' }, ...categories.map(x => h('option', { value: x, textContent: x })))
   const list = h('div')
-  const stars = (r, given) => h('span', { className: 'stars', role: 'group', ariaLabel: `Rate ${r.title}` }, ...[1, 2, 3, 4, 5].map(n =>
-    h('button', { type: 'button', className: 'star', textContent: n <= given ? '★' : '☆', ariaLabel: `${n} of 5`, ariaPressed: String(n === given),
-      onclick: () => { rate(account, r.id, n); draw() } })))
   const draw = () => {
-    const given = ratings(account)
     const mine = saved(account)
     const term = q.value.trim()
     let items = [...mine, ...BUILT_IN].filter(r => pick.value === 'All' || r.category === pick.value)
-    if (term) items = items.map(r => [r, score(r, term, given[r.id] || 0)]).filter(([, s]) => s >= 10).sort((a, b) => b[1] - a[1]).map(([r]) => r)
-    else items.sort((a, b) => (b.category === 'Mine') - (a.category === 'Mine') || (given[b.id] || 0) - (given[a.id] || 0))
-    list.replaceChildren(items.length ? rows(...items.map((r, i) => h('div', { className: 'recipe' },
+    if (term) items = items.map(r => [r, score(r, term)]).filter(([, s]) => s >= 10).sort((a, b) => b[1] - a[1]).map(([r]) => r)
+    else items.sort((a, b) => (b.category === 'Mine') - (a.category === 'Mine'))
+    const menu = r => [{ text: 'Copy share link', icon: 'share', run: () => c.copy(shareLink(r)) },
+      r.category === 'Mine' && { text: 'Remove', icon: 'trash', danger: true, run: () => { removeRecipe(account, r.id); draw() } }]
+    list.replaceChildren(items.length ? rows(...items.map((r, i) => contextMenu(c, h('div', { className: 'recipe' },
       h('div', { className: 'grow' }, h('span', { textContent: r.title }),
         term && i === 0 ? h('small', { className: 'badge', textContent: 'Best match' }) : '',
-        h('small', { textContent: r.goal }), h('small', { className: 'muted', textContent: r.category })),
-      stars(r, given[r.id] || 0),
-      button('Run', () => c.useRecipe(r.goal), 'btn small primary', { ariaLabel: `Run ${r.title}` }),
-      c.iconButton('copy', `Copy share link for ${r.title}`, e => c.copy(shareLink(r), e.currentTarget)),
-      r.category === 'Mine' ? c.iconButton('close', `Remove ${r.title}`, () => { removeRecipe(account, r.id); draw() }) : '')))
-      : empty('No recipe matches', 'Save this job as your own recipe below, or try other words.'))
+        h('small', { textContent: r.goal })),
+      button('Run', () => c.useRecipe(r.goal), 'btn small', { ariaLabel: `Run ${r.title}` }),
+      c.iconButton('more', 'Options for ' + r.title, e => c.openMenu(e.currentTarget, menu(r)), { ariaHasPopup: 'menu' })), () => menu(r))))
+      : empty('No job matches', 'Save it as your own job below, or try other words.'))
   }
   q.oninput = pick.onchange = draw
   const name = h('input', { id: 'recipe-name', name: 'recipe-name', placeholder: 'Weekly sales summary' })
@@ -99,16 +98,16 @@ function recipesPage(root, shared) {
       name.value = goal.value = ''
       pick.value = 'All'
       draw()
-      c.say('Recipe saved')
+      c.say('Job saved')
     } catch (error) { c.say(error.message) }
   } }, h('label', { htmlFor: 'recipe-name', textContent: 'Name' }), name, h('label', { htmlFor: 'recipe-goal', textContent: 'Task' }), goal,
-  h('div', {}, button('Save recipe', null, 'btn small', { type: 'submit' })))
+  h('div', {}, button('Save job', null, 'btn small', { type: 'submit' })))
   const incoming = shared && fromLink(shared)
   const banner = incoming ? h('div', { className: 'banner shared-recipe', role: 'status' }, h('span', { textContent: `Shared with you: ${incoming.title}` }),
-    button('Add to my recipes', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
+    button('Add to my jobs', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
     button('Dismiss', () => c.go('#/recipes'))) : ''
-  root.append(head('Ready-made Swarm tasks. Describe a job to find the best match, run it, or save and share your own.'), banner,
-    h('div', { className: 'toolbar' }, q, pick), list, section('Save your own recipe', save))
+  root.append(head('Jobs OCADE Control can do again with one press.'), banner,
+    h('div', { className: 'toolbar' }, q, pick), list, section('Save your own job', save))
   draw()
 }
 
@@ -342,20 +341,31 @@ const tagged = (kind, node) => {
   node.dataset.devices = kind
   return node
 }
+const PLATFORM = { windows: 'Windows', macos: 'Mac', darwin: 'Mac', linux: 'Linux', android: 'Android', ios: 'iPhone' }
+const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 function devicesPanel(root, page) {
   const sessions = page && c.state.session ? sessionsSection(c) : ''
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
-    const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
-      h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
-      button('Remove', async () => {
-        if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
-        const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
-        if (error) return c.say('Could not remove the device. Check your connection.')
-        await c.loadDevices()
-        draw()
-      }, 'btn small danger'))
+    const remove = async d => {
+      if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
+      const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
+      if (error) return c.say('Could not remove the device. Check your connection.')
+      await c.loadDevices()
+      draw()
+    }
+    const menu = d => [
+      !blocked.has(d.id) && { text: 'Send a task', icon: 'control', run: () => { localStorage.setItem('ocade.lastDevice', d.id); c.go('#/control') } },
+      { text: 'Remove', icon: 'trash', danger: true, run: () => remove(d) }]
+    const item = d => {
+      const on = c.deviceOnline(d)
+      // Only what helps now: a device that is on needs no time, one that is off says when it was last there.
+      const facts = [PLATFORM[d.platform?.toLowerCase()] || d.platform, !on && d.last_seen && when(d.last_seen), blocked.has(d.id) && 'Control off'].filter(Boolean)
+      return contextMenu(c, h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
+        h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (on ? ' on' : '') }), ' ', h('span', { textContent: on ? 'Connected' : 'Not connected' }), ' · ' + facts.join(' · '))),
+        c.iconButton('more', 'Options for ' + d.name, e => c.openMenu(e.currentTarget, menu(d)), { ariaHasPopup: 'menu' })), () => menu(d))
+    }
     const pcs = devices.filter(d => !c.deviceIsPhone(d))
     const phones = devices.filter(d => c.deviceIsPhone(d))
     // Many old, disconnected entries pile up after reinstalls; one click clears them all.
@@ -370,6 +380,7 @@ function devicesPanel(root, page) {
       await c.loadDevices()
       draw()
     }, 'btn small danger') : ''
+    const held = root.contains(document.activeElement) && document.activeElement.ariaLabel
     root.replaceChildren(
       page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
@@ -382,13 +393,15 @@ function devicesPanel(root, page) {
         button('Let OCADE control this phone', c.controlPhone, 'btn', { disabled: !c.online() })) : '',
       page && c.state.session ? sessions : '',
       page && c.state.session ? revokeSection(c) : '',
-      section('How connecting works', h('ol', { className: 'steps' },
+      h('details', { className: 'activity' }, h('summary', { textContent: 'How connecting works' }), h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
         h('li', { textContent: 'Signing in is the connection. OCADE never shows or asks for a device code.' }),
         h('li', { textContent: 'Phone: open ocade.in, tap Install app, open OCADE from the home screen and sign in once.' }),
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
+    // The list is read again every few seconds: the keyboard keeps its place.
+    if (held) [...root.querySelectorAll('button')].find(b => b.ariaLabel === held)?.focus({ preventScroll: true })
   }
   // Read again every few seconds; drawn again only when something changed, so a focused button stays.
   const now = () => JSON.stringify([c.state.devicesRead, c.state.devices.map(d => [d, c.deviceOnline(d)])])
@@ -582,53 +595,58 @@ function pluginsSection() {
 }
 
 // ---------- Settings ----------
+// Eight places instead of a long list. Each part keeps its own address; the parts of one place are its tabs.
 export const SECTIONS = [
-  { id: 'general', group: 'Preferences', title: 'General', draw: general },
-  { id: 'appearance', group: 'Preferences', title: 'Appearance', draw: appearance },
-  { id: 'personalization', group: 'Preferences', title: 'Personalization', draw: personalization },
-  { id: 'instructions', group: 'Preferences', title: 'Custom instructions', draw: instructions },
-  { id: 'accessibility', group: 'Preferences', title: 'Accessibility', draw: accessibility },
-  { id: 'language', group: 'Preferences', title: 'Language', draw: language },
-  { id: 'notifications', group: 'Preferences', title: 'Notifications', draw: notifications },
-  { id: 'shortcuts', group: 'Preferences', title: 'Keyboard shortcuts', draw: shortcuts },
-  { id: 'memory', group: 'Data and privacy', title: 'Memory', draw: el => memoryPanel(el, false) },
-  { id: 'privacy', group: 'Data and privacy', title: 'Privacy', draw: privacy },
-  { id: 'data', group: 'Data and privacy', title: 'Data controls', draw: data },
-  { id: 'security', group: 'Data and privacy', title: 'Security', draw: security },
-  { id: 'account', group: 'Account', title: 'Account', draw: account },
-  { id: 'profile', group: 'Account', title: 'Profile', draw: profile },
-  { id: 'usage', group: 'Account', title: 'Usage', draw: usage },
-  { id: 'subscription', group: 'Account', title: 'Subscription', draw: subscription },
-  { id: 'keys', group: 'Account', title: 'API keys', draw: keysPanel },
-  { id: 'offline', group: 'Offline', title: 'Offline intelligence', draw: offlineSection },
-  { id: 'storage', group: 'Offline', title: 'Model storage', draw: storage },
-  { id: 'devices', group: 'Devices', title: 'Connected devices', draw: el => devicesPanel(el, false) },
-  { id: 'apps', group: 'Devices', title: 'Apps and connectors', draw: appsPanel },
-  { id: 'control', group: 'Devices', title: 'OCADE Control permissions', draw: controlPermissions },
-  { id: 'help', group: 'Support', title: 'Help and support', draw: help },
-  { id: 'about', group: 'Support', title: 'About OCADE', draw: about }
+  { id: 'general', group: 'General', title: 'General', draw: general },
+  { id: 'language', group: 'General', title: 'Language', draw: language },
+  { id: 'notifications', group: 'General', title: 'Notifications', draw: notifications },
+  { id: 'shortcuts', group: 'General', title: 'Keyboard shortcuts', draw: shortcuts },
+  { id: 'appearance', group: 'Appearance', title: 'Appearance', draw: appearance },
+  { id: 'accessibility', group: 'Appearance', title: 'Accessibility', draw: accessibility },
+  { id: 'profile', group: 'About you', title: 'Profile', draw: profile },
+  { id: 'personalization', group: 'About you', title: 'Personalization', draw: personalization },
+  { id: 'instructions', group: 'About you', title: 'Custom instructions', draw: instructions },
+  { id: 'memory', group: 'About you', title: 'Memory', draw: el => memoryPanel(el, false) },
+  { id: 'privacy', group: 'Privacy and data', title: 'Privacy', draw: privacy },
+  { id: 'data', group: 'Privacy and data', title: 'Data controls', draw: data },
+  { id: 'security', group: 'Privacy and data', title: 'Security', draw: security },
+  { id: 'account', group: 'Account and plan', title: 'Account', draw: account },
+  { id: 'usage', group: 'Account and plan', title: 'Usage', draw: usage },
+  { id: 'subscription', group: 'Account and plan', title: 'Subscription', draw: subscription },
+  { id: 'keys', group: 'Account and plan', title: 'API keys', draw: keysPanel },
+  { id: 'offline', group: 'Offline chat', title: 'Offline intelligence', draw: offlineSection },
+  { id: 'storage', group: 'Offline chat', title: 'Model storage', draw: storage },
+  { id: 'control', group: 'OCADE Control', title: 'OCADE Control permissions', draw: controlPermissions },
+  { id: 'help', group: 'Help', title: 'Help and support', draw: help },
+  { id: 'about', group: 'Help', title: 'About OCADE', draw: about }
 ]
+const GLYPH = { General: 'settings', Appearance: 'sun', 'About you': 'user', 'Privacy and data': 'shield', 'Account and plan': 'key', 'Offline chat': 'offline', 'OCADE Control': 'control', Help: 'chat' }
+// Old addresses of two pages that OCADE Control's Manage menu opens.
+const MOVED = { devices: '#/devices', apps: '#/apps' }
 function settings(root, id) {
+  if (MOVED[id]) return c.go(MOVED[id])
   const current = SECTIONS.find(s => s.id === id)
   const wide = !matchMedia('(max-width: 900px)').matches
   const shown = current || (wide ? SECTIONS[0] : null)
   const nav = h('nav', { className: 'settings-nav', ariaLabel: 'Settings sections' })
-  let group
-  for (const s of SECTIONS) {
-    if (s.group !== group) nav.append(h('h2', { textContent: (group = s.group) }))
-    const a = h('a', { href: '#/settings/' + s.id, textContent: s.title })
-    if (s === shown) a.setAttribute('aria-current', 'page')
+  for (const group of new Set(SECTIONS.map(s => s.group))) {
+    const a = h('a', { href: '#/settings/' + SECTIONS.find(s => s.group === group).id }, icon(GLYPH[group], 17), h('span', { textContent: group }))
+    if (group === shown?.group) a.setAttribute('aria-current', 'page')
     nav.append(a)
   }
   const body = h('div', { className: 'settings-body' })
   if (shown) {
+    const parts = SECTIONS.filter(s => s.group === shown.group)
     if (!wide) body.append(h('a', { className: 'btn small', href: '#/settings' }, icon('back', 15), 'All settings'))
-    body.append(h('h2', { textContent: shown.title }))
+    body.append(h('h2', { textContent: shown.group }))
+    if (parts.length > 1) body.append(h('div', { className: 'seg', role: 'tablist', ariaLabel: shown.group }, ...parts.map(s =>
+      h('a', { role: 'tab', href: '#/settings/' + s.id, textContent: s.title, ariaSelected: String(s === shown) }))))
     const inner = h('div', { className: 'settings-body' })
     body.append(inner)
     shown.draw(inner)
   }
   root.append(h('div', { className: 'settings' + (current ? ' detail' : '') }, nav, body))
+  body.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
 const pref = (key, value) => {
   setPref(key, value)
@@ -732,7 +750,7 @@ function notifications(root) {
 }
 const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
   ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
-  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']], ['Commands (/plan, /goal, /compact…)', ['/']], ['Mention an app or the whole PC', ['@']], ['Improve the prompt', ['Ctrl', 'E']]]
+  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']], ['Commands (/plan, /goal, /compact…)', ['/']], ['Mention an app or the whole PC', ['@']], ['Improve the prompt', ['Ctrl', 'E']], ['More tools for the message', ['Ctrl', '.']]]
 function shortcuts(root) {
   root.append(h('div', { className: 'shortcuts' }, ...SHORTCUTS.flatMap(([label, keys]) => [h('span', { textContent: label }), h('span', {}, ...keys.map(k => h('kbd', { textContent: k })))])),
     h('p', { className: 'muted', textContent: 'On a Mac, use ⌘ instead of Ctrl.' }))
@@ -903,14 +921,14 @@ function usageRows(u) {
     line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`))
 }
 /** Everyone is on the free plan until payment exists, so there is nothing here to buy. */
+// ---------- Bring your own key ----------
+const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
+  ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]
 function subscription(root) {
   root.append(h('div', { className: 'plans' }, h('div', { className: 'plan-card current' }, h('strong', { textContent: c.state.usage?.plan === 'pro' ? 'Pro' : 'Free' }),
     h('ul', {}, ...['Online chat and pictures: a full allowance every 6 h 28 min', 'OCADE Control: a full allowance every 6 h 28 min', 'Offline chat: unlimited', 'Your own API key: online chat is not counted'].map(p => h('li', { textContent: p }))),
     h('span', { className: 'pill ok', textContent: 'Your plan' }))))
 }
-// ---------- Bring your own key ----------
-const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
-  ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]
 async function keysPanel(root) {
   const box = h('div')
   root.append(head('Use your own AI provider key for online chat and OCADE Control. It is tested, encrypted on the server and never shown again. Chats on your own key do not count against your plan.'), box)

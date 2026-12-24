@@ -16,7 +16,8 @@ import { mentionMenu } from './mention.js'
 import { mountComposer, size } from './composer.js'
 import { openPlus } from './plus.js'
 import { MAKES, make, takeBack, wanted } from './chat-make.js'
-import { resultCard } from './result.js'
+import { madeCard } from './result.js'
+import { resultWait } from './made.js'
 import { docx, printPdf, slug } from './docs.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64 } from './intake.js'
@@ -394,7 +395,7 @@ const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id
 // Each studio is a file of its own, fetched when its link is first pointed at or opened: [its function, its name].
 const part = get => { let once; return () => (once ??= get().catch(e => { once = null; throw e })) }
 const STUDIOS = {
-  code: [part(() => import('./madee.js').then(m => m.codePage)), 'MADEE'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
+  code: [part(() => import('./madee.js').then(m => m.codePage)), 'Code'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
   business: [part(() => import('./business.js').then(m => m.businessPage)), 'Business'], study: [part(() => import('./study.js').then(m => m.studyPage)), 'Study'],
   create: [part(() => import('./create.js').then(m => m.createPage)), 'Content'], admin: [part(() => import('./owner.js').then(m => m.ownerPage)), 'the dashboard']
 }
@@ -428,14 +429,14 @@ function route() {
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
-  const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
+  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : MANAGE[r.view] ? 'control' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
   showNetwork()
   typed = false
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
-  drawGroups()
+  $('#manage').hidden = nav !== 'control'
   if (chat) {
     state.mode = r.view
     const conv = r.id ? state.store.get(r.id) : null
@@ -444,13 +445,13 @@ function route() {
   } else {
     state.conv = null
     $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
-      : r.view === 'settings' ? 'Settings' : $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
+      : r.view === 'settings' ? 'Settings' : TITLES[r.view] || MANAGE[r.view]?.[0] || $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
       $('#view-title').textContent = 'Owner dashboard'
       openStudio('admin', r.id)
     } else if (STUDIOS[r.view]) {
-      $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
+      $('#view-title').textContent = STUDIOS[r.view][1]
       openStudio(r.view, r.query)
     } else if (CONTROL_PAGES[r.view]) {
       const inner = el('div', { className: 'page-in' })
@@ -466,28 +467,7 @@ function route() {
 const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
-// The long menu folds in groups, so the chats stay in sight. Until the person folds one, a new account sees what
-// there is as far as the window has room; once there are chats, those get the room.
 const NARROW = '(max-width: 900px)'
-function groupOpen(name) {
-  const saved = prefs().menuGroups?.[name]
-  if (saved != null) return saved
-  const tall = !matchMedia(NARROW).matches && innerHeight >= 900
-  return name === 'workspace' ? state.newcomer || tall : name === 'studios' && state.newcomer && tall
-}
-function drawGroup(name, open) {
-  $(`[data-group=${name}]`).setAttribute('aria-expanded', String(open))
-  for (const a of $$(`[data-in=${name}]`)) a.classList.toggle('folded', !open)
-}
-/** The group of the page on screen is always open, so the menu shows where you are. */
-function drawGroups() {
-  for (const b of $$('[data-group]')) drawGroup(b.dataset.group, groupOpen(b.dataset.group) || Boolean($(`[data-in=${b.dataset.group}][aria-current]`)))
-}
-for (const b of $$('[data-group]')) b.onclick = () => {
-  const open = b.getAttribute('aria-expanded') !== 'true'
-  setPref('menuGroups', { ...prefs().menuGroups, [b.dataset.group]: open })
-  drawGroup(b.dataset.group, open)
-}
 function toggleSidebar(force) {
   const shell = $('#app')
   if (matchMedia(NARROW).matches) {
@@ -507,17 +487,10 @@ $('#sidebar').addEventListener('click', e => {
   if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
 })
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
-// Folded to icons, each group is one button that opens its list beside it.
-for (const title of $$('.side-group')) {
-  const name = title.querySelector('span')?.textContent || title.textContent
-  const links = []
-  for (let n = title.nextElementSibling; n && !n.matches('.side-group'); n = n.nextElementSibling) links.push(n)
-  const { icon: glyph } = links.find(n => n.dataset.icon).dataset
-  title.append(iconButton({ library: 'folder', code: 'apps', devices: 'plug', chart: 'shield' }[glyph] || glyph, name, e => {
-    const box = e.currentTarget.getBoundingClientRect()
-    openMenu(e.currentTarget, [{ label: name }, ...links.map(a => ({ text: a.firstElementChild.nextSibling.textContent.trim(), icon: a.dataset.icon, href: a.getAttribute('href') }))], { x: box.right + 8, y: box.top - 4 })
-  }, { ariaHasPopup: 'menu', className: 'icon-btn side-fly' }))
-}
+/** What belongs to OCADE Control and is set up or looked up now and then: one menu in its top bar, on each of its pages. */
+const MANAGE = { devices: ['Connected devices', 'devices'], skills: ['Skills', 'spark'], activity: ['Activity', 'history'], permissions: ['Permissions', 'shield'], apps: ['Apps and connectors', 'plug'] }
+$('#manage').onclick = e => openMenu(e.currentTarget, Object.entries(MANAGE).filter(([view]) => view !== 'apps' || flagOn('connectors'))
+  .map(([view, [text, icon]]) => ({ text, icon, href: '#/' + view })))
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#profile').onclick = e =>
@@ -537,7 +510,7 @@ $('#profile').onclick = e =>
 
 function saveRecipe(goal) {
   addRecipe(state.account.id, { title: autoTitle(goal), goal })
-  say('Saved to your recipes.', { label: 'Open', run: () => go('#/recipes') })
+  say('Saved to your jobs.', { label: 'Open', run: () => go('#/recipes') })
 }
 /** Opens a new OCADE Control task with the recipe typed in and Swarm on, ready to send. */
 function useRecipe(goal) {
@@ -672,6 +645,8 @@ function suggestion(text, i) {
     }
   } }, file ? icon('attach', 16) : '', el('span', { textContent: text }))
 }
+// Pages that are a part of another one, so the menu has no line for them.
+const TITLES = { library: 'Saved answers' }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
@@ -757,6 +732,7 @@ function redrawTask(old, fresh) {
     before.forEach((b, i) => { b.disabled = after[i].disabled })
     return
   }
+  if (old.contains($('#menu').anchor)) closeMenu() // its list was for the task as it was
   const focused = old.contains(document.activeElement)
   const name = document.activeElement?.textContent
   fresh.style.animation = 'none'
@@ -767,6 +743,7 @@ function redrawTask(old, fresh) {
   if (!same) fresh.tabIndex = -1
   ;(same || fresh).focus({ preventScroll: true })
 }
+const waits = new Map() // the card of an answer that is making something now, by message
 function messageNode(conv, m, index) {
   const node = el('article', { className: 'msg ' + m.role + (m.state === 'error' ? ' error' : ''), ariaLabel: m.role === 'user' ? 'You said' : 'OCADE said' })
   node.dataset.id = m.id
@@ -775,6 +752,7 @@ function messageNode(conv, m, index) {
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
   else if (m.approve) body.append(approvalCard(m.approve))
+  else if (busy && waits.has(m.id)) body.append(waits.get(m.id))
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
@@ -784,7 +762,7 @@ function messageNode(conv, m, index) {
       state.store.setDraft('new-offline', conv.messages[index - 1]?.text || '')
       go('#/offline')
     } }) : '') : '')
-  if (m.made?.length) body.append(...m.made.map(t => resultCard(ctx, t, { undo: m.did && !busy ? () => undoMade(conv, m) : null })))
+  if (m.made?.length) body.append(...m.made.map(t => madeCard(ctx, t, { undo: m.did && !busy ? () => undoMade(conv, m) : null })))
   for (const note of m.notes || []) body.append(el('p', { className: 'muted', textContent: note }))
   if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
@@ -796,6 +774,7 @@ function messageNode(conv, m, index) {
     node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show more', onclick: () => { m.expanded = true; rerender(conv, m) } }))
   } else if ((m.text || '').length > LONG) node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show less', onclick: () => { m.expanded = false; rerender(conv, m) } }))
   if (!busy) node.append(messageActions(conv, m, index))
+  if (m.taskId) contextMenu(ctx, node, () => node.querySelector('.actions').items(), 'a, details[open], .actions')
   return node
 }
 function fileChip(f) {
@@ -824,19 +803,18 @@ function messageActions(conv, m, index) {
     // The browser was closed before the answer came: the question is still here, so it can be asked again.
     if (last && conv.mode !== 'control' && !state.busy.has(conv.id)) add('refresh', 'Retry' + why, () => { if (!state.busy.has(conv.id)) reply(conv) }, { disabled: netless })
   } else if (m.taskId) {
-    add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
+    if (!liveTask(m)) add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
-    if ('speechSynthesis' in window && m.text) add('speaker', 'Read aloud', e => readAloud(m.text, e.currentTarget))
-    add('up', m.rating === 1 ? 'Remove good rating' : 'Good response', () => rate(conv, m, 1), { ariaPressed: String(m.rating === 1) })
-    add('down', m.rating === -1 ? 'Remove bad rating' : 'Bad response', () => rate(conv, m, -1), { ariaPressed: String(m.rating === -1) })
-    if (last) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
+    if (last && (m.state !== 'error' || m.limit)) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
   }
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
-  add('more', 'More actions', e => openMenu(e.currentTarget, [
-    m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    m.role === 'assistant' && !m.taskId && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
-    { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
+  const answer = m.role === 'assistant' && !m.taskId
+  const items = () => [
+    ...(m.taskId ? [...taskItems(conv, m), '-'] : []),
+    answer && m.text && 'speechSynthesis' in window && { text: speechSynthesis.speaking ? 'Stop reading' : 'Read aloud', icon: 'speaker', run: () => readAloud(m.text, bar.lastChild) },
+    answer && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
+    answer && !conv.temporary && { text: m.saved ? 'Remove from saved answers' : 'Save this answer', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved. It is in Files, Saved answers.' : 'Removed from saved answers'); rerender(conv, m) } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
     m.role === 'assistant' && m.text && '-',
@@ -844,10 +822,34 @@ function messageActions(conv, m, index) {
     m.role === 'assistant' && m.text && { text: 'Download as Word', icon: 'download', run: () => download(slug(conv.title) + '.docx', docx(m.text, conv.title)) },
     m.role === 'assistant' && m.text && { text: 'Save as PDF', icon: 'download', hint: 'Opens the print dialog: choose Save as PDF', run: () => printPdf(markdown(m.text), conv.title, document.documentElement.dir || 'ltr') },
     m.files?.length && { text: 'Download attachments', icon: 'download', run: () => m.files.forEach(f => files.get(f.id).then(r => r && download(r.name, r.blob))) },
+    answer && '-',
+    answer && { text: m.rating === 1 ? 'Remove good rating' : 'Good response', icon: 'up', run: () => rate(conv, m, 1) },
+    answer && { text: m.rating === -1 ? 'Remove bad rating' : 'Bad response', icon: 'down', run: () => rate(conv, m, -1) },
     '-',
     { text: 'Delete message', icon: 'trash', danger: true, run: () => deleteMessage(conv, m) }
-  ]), { ariaHasPopup: 'menu' })
+  ]
+  add('more', 'More actions', e => openMenu(e.currentTarget, items()), { ariaHasPopup: 'menu' })
+  bar.items = items
   return bar
+}
+const liveTask = m => ['queued', 'running'].includes(state.tasks.get(m.taskId)?.status)
+const taskReceipt = (conv, m) => speedCard(ctx, state.tasks.get(m.taskId), text => { m.undone = text; state.store.save(); rerender(conv, m) })
+/** What can be done with a task: the same list in its menu, on right-click or long press, and in the command palette. */
+function taskItems(conv, m) {
+  const t = state.tasks.get(m.taskId)
+  if (liveTask(m)) return [{ text: 'Change instructions', icon: 'edit', run: () => steerTask(t) }, { text: 'Stop task', icon: 'stop', danger: true, run: () => cancelTask(t) }]
+  const { undo } = taskReceipt(conv, m)
+  return [
+    ['failed', 'cancelled'].includes(t?.status) && { text: 'Try again', icon: 'refresh', disabled: !navigator.onLine, run: () => retryTask(conv, m) },
+    undo && !m.undone && { text: 'Undo this task', icon: 'history', run: () => undo.click() },
+    t?.goal && { text: 'Save as a job', icon: 'refresh', run: () => saveRecipe(t.goal) }
+  ].filter(Boolean)
+}
+/** The palette's own lines for a chat on screen: the tools of the next message, then the newest task's actions. */
+function screenCommands() {
+  if (!(state.route?.view in MODES)) return []
+  const m = state.conv?.messages.findLast(x => x.taskId)
+  return [...($('#chat-view').hidden ? [] : chatOptions().filter(i => i && i.run)), ...(m ? taskItems(state.conv, m) : [])].map(i => [i.text, i.run, i.icon])
 }
 /** Branches a chat into OCADE Control: the task carries what was agreed in the chat, so the agent picks up
  * from there. The person reads and can edit it before sending. */
@@ -1149,7 +1151,17 @@ async function reply(conv, cont) {
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
     if (want) {
-      await make(ctx, conv, m, want, controller.signal, text => { m.activity = text.replace(/…$/, ''); rerender(conv, m) })
+      await make(ctx, conv, m, want, controller.signal, (text, done, kind) => {
+        // The card of the finished thing stands there while it is being made, as soon as it is clear what it will be.
+        if (kind && MAKES[kind] && !waits.has(m.id)) {
+          waits.set(m.id, resultWait(ctx, { kind, title: MAKES[kind].title, stop: () => controller.abort() }))
+          rerender(conv, m)
+        }
+        const card = waits.get(m.id)
+        if (card) return card.step(text.replace(/…$/, ''), done)
+        m.activity = text.replace(/…$/, '')
+        rerender(conv, m)
+      })
       delete m.activity
       refreshUsage()
     } else if (conv.mode === 'online') {
@@ -1199,6 +1211,7 @@ async function reply(conv, cont) {
     }
   } finally {
     clearTimeout(slow)
+    waits.delete(m.id)
     state.busy.delete(conv.id)
     state.store.touch(conv.id)
     rerender(conv, m)
@@ -1381,7 +1394,7 @@ function taskCard(conv, m) {
       el('div', { className: 'task-controls' },
         asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, state.tasks.get(t.id)), 'btn small primary') : '',
         uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
-        t ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
+        t && !asks ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
     return box
   }
   // The newest task shows its receipt and buttons; older ones keep them one press away, so a long history stays readable.
@@ -1390,11 +1403,10 @@ function taskCard(conv, m) {
   const result = m.undone || t?.result || m.text // after Undo: what was put back
   box.append(el('p', { className: 'task-state ' + tone }, icon(glyph, 16), ui('strong', label)))
   if (result && result !== STATUS[status][0]) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
-  const { receipt, undo, note } = speedCard(ctx, t, text => { m.undone = text; state.store.save(); rerender(conv, m) })
+  const { receipt, undo, note } = taskReceipt(conv, m)
   const actions = [
     newest && ['failed', 'cancelled'].includes(status) ? uiButton('Try again', () => retryTask(conv, m), 'btn small primary', { disabled: !navigator.onLine }) : '',
-    undo,
-    status === 'done' && t?.goal ? uiButton('Save as recipe', () => saveRecipe(t.goal), 'btn small') : ''].filter(Boolean)
+    undo].filter(Boolean) // the rest is in the task's menu
   const row = actions.length ? [el('div', { className: 'task-controls' }, ...actions)] : []
   const facts = [receipt, ...row, note]
   const steps = t?.log?.length ? el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action }))) : ''
@@ -1618,9 +1630,14 @@ showModel()
 
 // How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
 const PERMISSIONS = { ask: ['Ask first', 'Confirms every step that changes something'], auto: ['Auto', 'Asks only before irreversible steps'], full: ['Full access', 'Acts without asking inside the allowed apps'] }
-const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().permission || 'auto'][0])
-$('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
-  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
+function showPermission() {
+  const id = prefs().permission || 'auto'
+  $('#perm-name').textContent = PERMISSIONS[id][0]
+  $('#perm').classList.toggle('usual', id === 'auto')
+}
+const permissionItems = () => Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
+  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } }))
+$('#perm').onclick = e => openMenu(e.currentTarget, permissionItems())
 showPermission()
 const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => keepScope())
 
@@ -1672,13 +1689,14 @@ function chatOptions() {
   const mode = state.mode
   return [
     { label: 'Options for this chat' },
-    canEnhance() && { text: 'Enhance prompt', icon: 'wand', run: enhance },
     mode === 'online' && flagOn('web_search') && { text: 'Search the web', sub: 'Answers cite their sources', icon: 'search', checked: prefs().webSearch === true, run: () => $('#web').click() },
+    canEnhance() && { text: 'Enhance prompt', sub: 'Rewrites your words clearly', icon: 'wand', keys: 'Ctrl+E', run: enhance },
     mode === 'online' && { text: 'Choose a model', sub: modelName(prefs().model), icon: 'spark', run: () => $('#model').onclick({ currentTarget: $('#plus') }) },
     mode === 'control' && { text: 'How freely OCADE acts', sub: PERMISSIONS[prefs().permission || 'auto'][0], icon: 'shield', run: () => $('#perm').onclick({ currentTarget: $('#plus') }) },
     canTeam() && { text: 'Swarm', sub: 'Up to ten agents on one goal. Uses 4 tasks of your window.', icon: 'apps', checked: $('#team').getAttribute('aria-pressed') === 'true', run: () => $('#team').click() },
     mode !== 'control' && { text: 'Temporary chat', sub: 'Not saved, no memory', icon: 'ghost', checked: isTemporary(), run: () => $('#temporary').click() },
     chatBox.canListen && 'speechSynthesis' in globalThis && mode !== 'offline' && flagOn('voice') && { text: 'Voice conversation', sub: 'Talk with OCADE hands-free', icon: 'speaker', run: () => $('#talk').click() },
+    mode === 'online' && state.conv?.messages.length > 3 && { text: 'Shorten this chat', sub: 'OCADE goes on from a summary', icon: 'collapse', run: () => compact() },
     mode === 'online' && flagOn('offline_chat') && { text: 'Offline chat', sub: 'Private and on this device', icon: 'offline', run: () => switchMode('offline') },
     mode === 'offline' && { text: 'Online chat', icon: 'chat', run: () => switchMode('online') }
   ]
@@ -1819,9 +1837,6 @@ $('#to-bottom').onclick = () => {
 async function refreshOffline() {
   state.offlineReady = await offline.isReady()
   drawNetGate()
-  const badge = $('#offline-badge')
-  badge.textContent = state.offlineReady ? 'Ready' : state.installing ? 'Downloading' : 'Not set up'
-  badge.className = 'pill' + (state.offlineReady ? ' ok' : state.installing ? ' run' : '')
   if (state.route.view === 'offline') {
     const reason = state.offlineReady ? '' : await offline.unsupportedReason()
     $('#offline-setup').hidden = state.offlineReady
@@ -1885,11 +1900,12 @@ function openPalette() {
   $('#palette').showModal()
 }
 const COMMANDS = () => [
+  ...screenCommands(),
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
+  ['Saved answers', () => go('#/library'), 'library'], ['Saved jobs', () => go('#/recipes'), 'refresh'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
   ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
-  ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
+  ['Code: build an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
@@ -1900,11 +1916,11 @@ const COMMANDS = () => [
 ]
 // What people call things when they do not know our names for them.
 const ALSO = {
-  'MADEE: code an app': 'program website developer', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
+  'Code: build an app': 'program website developer madee', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
   'Business: audit a spreadsheet': 'office excel word powerpoint document slides sheet presentation invoice letter resume cv', 'Business: merge, split or sign PDFs': 'pdf signature combine',
   'Study: notebook, flashcards and quizzes': 'exam homework learn notes school', 'Content: edit a video': 'film clip subtitles reel captions',
   'Connect a device': 'pair computer laptop phone link add', 'Activity log': 'history', 'Change language': 'hindi translate', 'New offline chat': 'private no internet', 'Stop everything': 'cancel panic',
-  Recipes: 'template', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
+  'Saved jobs': 'recipe template', 'Saved answers': 'library', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
 }
 function paletteResults() {
   const q = $('#palette-input').value.trim().toLowerCase()
@@ -1954,6 +1970,7 @@ addEventListener('keydown', e => {
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
   else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => state.mode === 'control' ? say('OCADE Control tasks take text only.') : chatBox.pickFiles())
   else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && canEnhance()) run(enhance)
+  else if (mod && !e.shiftKey && k === '.' && !$('#chat-view').hidden) run(() => openMenu($('#plus'), chatOptions()))
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)
     last ? copy(last.text) : say('No reply to copy yet.')
@@ -2017,9 +2034,7 @@ ctx.openCanvas = openCanvas
 // A preview changed in the large view is drawn again in the chat.
 document.addEventListener('ocade:made', e => { for (const m of state.conv?.messages || []) if (m.made?.some(t => t.ref.id === e.detail)) rerender(state.conv, m) })
 function applySite() {
-  for (const n of $$('[data-nav=offline]')) n.hidden = !flagOn('offline_chat')
   for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')
-  for (const n of $$('[data-nav=apps]')) n.hidden = !flagOn('connectors')
   $('#maintenance').hidden = state.site.flags.maintenance !== true
   showModel()
   renderMeter()
@@ -2180,7 +2195,6 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
-  state.newcomer = !state.store.all().length
   forgetLoaded()
   state.devicesRead = undefined
   try { state.devices = JSON.parse(localStorage.getItem(`ocade.v2.${a.id}.devices`)) || [] } catch { state.devices = [] }
