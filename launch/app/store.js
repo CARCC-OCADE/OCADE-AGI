@@ -200,6 +200,9 @@ export function accountStore(accountId) {
   return api
 }
 
+/** The letter in a person's round picture. It may be an emoji, which is more than one unit of a string. */
+export const initial = name => [...String(name || '').trim()][0]?.toUpperCase() || '?'
+
 /** First words of the first message, so lists stay scannable without a model call. */
 export function autoTitle(text) {
   const clean = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/[#*_`>[\]()]/g, '').replace(/\s+/g, ' ').trim()

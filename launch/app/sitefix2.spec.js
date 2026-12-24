@@ -243,3 +243,11 @@ test('32 Hindi: the message box and the title follow the page, a name of a chat 
   await send(page, 'Settings'); await answered(page)
   await expect(title).toHaveText('Settings')
 })
+test('33 a name that starts with an emoji shows it whole in the round picture', async ({ page }) => {
+  await open(page, '#/settings/personalization')
+  await page.fill('#p-name', '😀 Asha'); await page.press('#p-name', 'Tab')
+  await expect(page.locator('#who')).toContainText('Asha')
+  await expect(page.locator('#avatar')).toHaveText('😀')
+  await page.evaluate(() => { location.hash = '#/settings/profile' })
+  await expect(page.locator('#page .avatar').first()).toHaveText('😀')
+})

@@ -1,7 +1,7 @@
 // The pages beside the chat: Library, Recipes, Files, Projects, Memory, Connected devices, Apps and websites, Settings.
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
-import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
+import { files, initial, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
@@ -864,7 +864,7 @@ function account(root) {
       line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session })),
       line('Delete account', 'Permanently deletes your account, devices, tasks, memory and connectors everywhere, and this browser\'s data.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     section('Accounts in this browser', h('p', { className: 'muted', textContent: 'Each account keeps its own chats, files and memory. Offline, you can open any of them here.' }),
-      rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: a.email[0].toUpperCase() }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
+      rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: initial(a.email) }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
         a.id !== c.state.account.id && !c.state.session ? button('Use offline', () => c.useAccount(a)) : '',
         a.id !== c.state.account.id ? button('Forget', async () => {
           if (!(await c.ask({ title: `Forget ${a.email}?`, text: 'Removes its chats, files and memory from this browser.', ok: 'Forget', danger: true }))) return
@@ -874,7 +874,7 @@ function account(root) {
 }
 function profile(root) {
   const s = account_().settings()
-  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: (s.name || c.state.account.email)[0].toUpperCase() }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
+  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: initial(s.name || c.state.account.email) }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
   personalization(root)
 }
 async function usage(root) {

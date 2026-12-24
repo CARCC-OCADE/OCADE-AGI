@@ -5,7 +5,7 @@ import { detectDevice, MOBILE_PLATFORMS } from './detect.js'
 import * as offline from './offline.js'
 import { icon } from './icons.js'
 import { render as markdown } from './markdown.js'
-import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
+import { initial, accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
@@ -1980,7 +1980,7 @@ function useAccount(a) {
   attachedTo.clear()
   state.attachments = []
   $('#who').textContent = state.store.settings().name || a.email
-  $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
+  $('#avatar').textContent = initial(state.store.settings().name || a.email)
 }
 ctx.useAccount = a => {
   useAccount(a)
