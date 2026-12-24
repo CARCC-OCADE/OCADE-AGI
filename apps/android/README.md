@@ -55,7 +55,7 @@ passwords, Stop, a restart, removal and speed. Without a phone it skips and says
 
 ```bash
 gradle -p apps/android assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
-DENO=$(which deno) COMPANION_PYTHON=$(which python3) node --test apps/android/emulator.test.mjs
+DENO=$(which deno) node --test apps/android/emulator.test.mjs
 ```
 
 The phone reaches the server through `adb reverse`, which the test sets up. `ANDROID_SERIAL` picks one of several phones, and

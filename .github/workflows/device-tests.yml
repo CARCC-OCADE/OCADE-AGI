@@ -143,7 +143,6 @@ jobs:
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
-      COMPANION_PYTHON: python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Enable KVM
@@ -160,16 +159,12 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
         with:
           node-version: '22'
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
       - run: |
           npm install -g deno@2
-          python -m pip install ./apps/companion
           docker pull -q postgrest/postgrest:v12.2.3
           gradle -p apps/android testDebugUnitTest assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
       - working-directory: launch
-        run: npm ci && npx playwright install --with-deps chromium && npm run build
+        run: npm ci
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: ${{ matrix.api }}
