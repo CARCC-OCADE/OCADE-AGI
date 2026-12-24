@@ -142,9 +142,11 @@ function script(...steps) {
 }
 /** The index of the first element with one of these labels. */
 const find = (screen, label) => { const m = new RegExp(`^\\[(\\d+)\\] \\S+ '(?:${label})'`, 'm').exec(screen); return m && Number(m[1]) }
-const PAGE = 'Battery|Apps|Display|Storage|Connected devices|Connections'
-/** The arrow at the top of a page. Android 11 calls it Back, like the system's own Back button, which is no ImageButton. */
-const up = screen => { const m = /^\[(\d+)\] (?:\S+ 'Navigate up'|ImageButton 'Back')/m.exec(screen); return m && Number(m[1]) }
+// Not Connected devices: on Android 9 Settings itself crashes there when the phone has no Bluetooth, as an emulator.
+const PAGE = 'Battery|Apps|Display|Storage|Connections'
+/** The arrow at the top of a page. Android 11 calls it Back, like the system's own Back button, which is no ImageButton. On
+ * the first page of Android 9 the magnifier before Search settings is called Navigate up. */
+const up = screen => { const m = /^\[(\d+)\] (?:\S+ 'Navigate up'(?!.*\n\[\d+\] \S+ 'Search settings')|ImageButton 'Back')/m.exec(screen); return m && Number(m[1]) }
 const tap = index => [fc('tap', { index }), fc('read_screen')]
 const openSettings = () => [fc('open_app', { name: 'Settings' }), fc('read_screen')]
 const openPage = screen => up(screen) === null && find(screen, PAGE) !== null && tap(find(screen, PAGE))
@@ -312,7 +314,12 @@ test('what a person types in a password field never leaves the phone', { skip },
     screen => find(screen, FIELD) !== null && [fc('type_text', { text: 'hello there', index: find(screen, FIELD) })],
     (_, results) => { said = results[0].response; return finish('Looked.') })
   const id = await send('Look at the password page')
-  await until(() => field, 'the password field', 180000)
+  let asked = false // Android 9 first asks whether to need the password before it starts up
+  await until(async () => {
+    const no = !asked && /'Secure start-up'[^]*Button 'NO' \((\d+),(\d+)\)/i.exec(shown)
+    if (no) { asked = true; await sh(`input tap ${no[1]} ${no[2]}`) }
+    return field
+  }, 'the password field', 180000)
   await sh(`input text ${SECRET}`)
   typed = true
   const done = await over(id)
