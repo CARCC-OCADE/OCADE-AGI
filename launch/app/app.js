@@ -641,6 +641,8 @@ function messageActions(conv, m, index) {
   if (m.role === 'user') {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
     if (conv.mode !== 'control') add('edit', 'Edit', () => editMessage(conv, m))
+    // The browser was closed before the answer came: the question is still here, so it can be asked again.
+    if (last && conv.mode !== 'control' && !state.busy.has(conv.id)) add('refresh', 'Retry' + why, () => { if (!state.busy.has(conv.id)) reply(conv) }, { disabled: netless })
   } else if (m.taskId) {
     add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
@@ -914,6 +916,7 @@ async function reply(conv, cont) {
   const controller = new AbortController()
   let ended
   state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
+  if (!cont && conv.messages.length > 1) rerender(conv, conv.messages.at(-2)) // no longer unanswered: its Retry goes
   rerender(conv, m)
   updateComposer()
   renderHistory()
