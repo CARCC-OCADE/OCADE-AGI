@@ -1062,5 +1062,15 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
-  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
+  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
+  // Image Studio
+  "Saving…": "सहेजा जा रहा है…",
+  "Recent pictures…": "हाल के चित्र…",
+  "Recent pictures": "हाल के चित्र",
+  "Kept on this device": "इस डिवाइस पर रखे गए",
+  "Open picture": "चित्र खोलें",
+  "No earlier pictures yet. When you open another picture, this one is kept here.": "अभी कोई पुराना चित्र नहीं है। जब आप दूसरा चित्र खोलेंगे, तो यह चित्र यहाँ रखा जाएगा।",
+  "Merge down needs two visible picture layers, one above the other in the same group.": "नीचे मिलाने के लिए एक ही समूह में ऊपर-नीचे दो दिखती हुई चित्र परतें चाहिए।",
+  "This browser cannot read HEIC photos. Save it as JPG on your phone first, or open it in Safari.": "यह ब्राउज़र HEIC फ़ोटो नहीं पढ़ सकता। पहले फ़ोन पर इसे JPG में सहेजें, या Safari में खोलें।",
+  "Nothing is selected on this layer: pick the layer that has it.": "इस परत पर कुछ भी चुना हुआ नहीं है: वह परत चुनें जिसमें वह है।",
 }

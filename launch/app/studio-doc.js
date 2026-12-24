@@ -91,12 +91,13 @@ export function newDoc(width, height, background = '#ffffff') {
     g.fillStyle = background
     g.fillRect(0, 0, width, height)
   }
-  return { width, height, layers: [bg], active: 0, selection: null, guides: [] }
+  return { width, height, layers: [bg], active: 0, selection: null, guides: [], saved: [] }
 }
 
-/** Gives the layer its own copy of its pixels (copy-on-write) and returns a context to draw on. */
+/** Gives the layer its own copy of its pixels (copy-on-write) and returns a context to draw on. Edited type is pixels from then on. */
 export function edit(l, target = 'canvas') {
   l[target] = cloneCanvas(l[target])
+  if (target === 'canvas') l.text = null
   l.v++
   return ctx2d(l[target])
 }
@@ -275,8 +276,12 @@ function adjustLayer(doc, g, l, i) {
     hit = { key, out: c }
     adjusted.set(l, hit)
   }
+  // The changed pixels replace what is below by the mask and the opacity. Drawing them over it would harden soft edges.
   g.save()
   g.globalAlpha = l.opacity
+  g.globalCompositeOperation = 'destination-out'
+  l.mask ? g.drawImage(l.mask, 0, 0) : g.fillRect(0, 0, w, h)
+  g.globalCompositeOperation = 'lighter'
   g.drawImage(hit.out, 0, 0)
   g.restore()
 }
@@ -293,19 +298,20 @@ export function mergeDown(doc, i) {
   if (i <= 0) return false
   const top = doc.layers[i]
   const below = doc.layers[i - 1]
-  if (top.kind || below.kind || top.group !== below.group) return false
+  if (top.kind === 'group' || below.kind || top.group !== below.group || !top.visible || !below.visible) return false
   const merged = canvas(doc.width, doc.height)
-  const g = merged.getContext('2d')
-  composite({ layers: [{ ...below, blend: 'source-over' }] }, g)
-  composite({ layers: [top] }, g)
-  doc.layers.splice(i - 1, 2, { ...below, canvas: merged, mask: null, style: {}, text: null, v: below.v + 1, dx: 0, dy: 0, opacity: 1, blend: 'source-over' })
+  // Two layers clipped to the same base merge as they are and stay clipped to it.
+  composite({ layers: [{ ...below, blend: 'source-over', clip: false, group: null }, { ...top, clip: !!top.clip && !below.clip, group: null }] }, merged.getContext('2d'))
+  doc.layers.splice(i - 1, 2, { ...below, canvas: merged, mask: null, far: null, style: {}, text: null, v: below.v + 1, dx: 0, dy: 0, opacity: 1 })
   doc.active = i - 1
   return true
 }
+/** One layer of everything visible. `onlyVisible` keeps the hidden layers, and hidden groups with what is in them. */
 export function flatten(doc, onlyVisible = false) {
-  const keep = onlyVisible ? doc.layers.filter(l => !l.visible) : []
+  const hidden = l => { for (let x = l; x; x = doc.layers.find(y => y.id === x.group)) if (!x.visible) return true; return false }
+  const keep = onlyVisible ? doc.layers.filter(hidden) : []
   const merged = layer(doc.width, doc.height, { name: onlyVisible ? 'Merged' : 'Background', canvas: flat(doc) })
-  doc.layers = [...keep.filter(l => !l.kind).map(l => ({ ...l, group: null })), merged]
+  doc.layers = [...keep.map(l => (keep.some(x => x.id === l.group) ? l : { ...l, group: null })), merged]
   doc.active = doc.layers.length - 1
 }
 /** A group becomes one pixel layer where the group was. */
@@ -319,48 +325,114 @@ export function mergeGroup(doc, header) {
   return at >= 0
 }
 
+// Layers are the size of the image. What a move, a transform or a placed picture pushes past the edge waits in
+// `far` ({ canvas, mask }: a canvas and the place of its corner), so moving the layer back brings it back.
+const FAR_LIMIT = 100e6 // pixels
+/** All pixels of a layer, those past the edge included: { c, x, y }. */
+export function whole(l, key = 'canvas') {
+  const far = l.far?.[key]
+  const now = l[key]
+  if (!far) return { c: now, x: 0, y: 0 }
+  const x = Math.min(0, far.x)
+  const y = Math.min(0, far.y)
+  const c = canvas(Math.max(now.width, far.x + far.c.width) - x, Math.max(now.height, far.y + far.c.height) - y)
+  const g = c.getContext('2d')
+  g.drawImage(far.c, far.x - x, far.y - y)
+  g.clearRect(-x, -y, now.width, now.height) // inside the image the layer itself is newer
+  g.drawImage(now, -x, -y)
+  return { c, x, y }
+}
+/** Where a canvas has pixels: { x, y, w, h }, or null when it is empty. */
+export function inkBox(c, x = 0, y = 0, w = c.width, h = c.height) {
+  if (w < 1 || h < 1) return null
+  const a = new Uint32Array(ctx2d(c).getImageData(x, y, w, h).data.buffer)
+  const ink = p => a[p] >>> 24
+  let y0 = 0, y1 = h - 1
+  const row = v => { for (let p = v * w, e = p + w; p < e; p++) if (ink(p)) return true; return false }
+  while (y0 < h && !row(y0)) y0++
+  if (y0 === h) return null
+  while (!row(y1)) y1--
+  let x0 = w, x1 = -1
+  for (let v = y0; v <= y1; v++) {
+    for (let u = 0; u < x0; u++) if (ink(v * w + u)) { x0 = u; break }
+    for (let u = w - 1; u > x1; u--) if (ink(v * w + u)) { x1 = u; break }
+  }
+  return { x: x + x0, y: y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
+}
+/** Whether a piece ({ c, x, y }) has pixels outside a w × h image. */
+function sticksOut({ c, x, y }, w, h) {
+  const top = Math.min(c.height, Math.max(0, -y)), bottom = Math.min(c.height, Math.max(top, h - y))
+  const left = Math.min(c.width, Math.max(0, -x)), right = Math.min(c.width, Math.max(left, w - x))
+  return !!(inkBox(c, 0, 0, c.width, top) || inkBox(c, 0, bottom, c.width, c.height - bottom)
+    || inkBox(c, 0, top, left, bottom - top) || inkBox(c, right, top, c.width - right, bottom - top))
+}
+/** Redraws a layer, its mask and its pixels past the edge through a matrix, into a w × h image. */
+export function transformLayer(l, m, w, h, { crop = false, from = {} } = {}) {
+  const far = {}
+  const slide = m.a === 1 && m.d === 1 && !m.b && !m.c && Number.isInteger(m.e) && Number.isInteger(m.f)
+  // Type that is only moved or scaled evenly stays type.
+  const type = l.text && !m.b && !m.c && m.a > 0 && Math.abs(m.a - m.d) < 1e-6 ? { ...l.text, x: l.text.x * m.a + m.e, y: l.text.y * m.d + m.f, size: l.text.size * m.a } : null
+  for (const key of ['canvas', 'mask']) {
+    if (!l[key] || (type && key === 'canvas')) continue
+    const s = from[key] || whole(l, key)
+    const c = canvas(w, h)
+    const g = c.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.setTransform(m)
+    g.drawImage(s.c, s.x, s.y)
+    l[key] = c
+    if (crop) continue
+    const pts = [[s.x, s.y], [s.x + s.c.width, s.y], [s.x, s.y + s.c.height], [s.x + s.c.width, s.y + s.c.height]].map(([x, y]) => m.transformPoint({ x, y }))
+    const x0 = Math.floor(Math.min(...pts.map(p => p.x)) + 1e-6), x1 = Math.ceil(Math.max(...pts.map(p => p.x)) - 1e-6)
+    const y0 = Math.floor(Math.min(...pts.map(p => p.y)) + 1e-6), y1 = Math.ceil(Math.max(...pts.map(p => p.y)) - 1e-6)
+    if ((x0 >= 0 && y0 >= 0 && x1 <= w && y1 <= h) || (x1 - x0) * (y1 - y0) > FAR_LIMIT) continue
+    let piece = { c: s.c, x: s.x + m.e, y: s.y + m.f }
+    if (!slide) {
+      piece = { c: canvas(x1 - x0, y1 - y0), x: x0, y: y0 }
+      const pg = piece.c.getContext('2d')
+      pg.imageSmoothingQuality = 'high'
+      pg.translate(-x0, -y0)
+      pg.transform(m.a, m.b, m.c, m.d, m.e, m.f)
+      pg.drawImage(s.c, s.x, s.y)
+    }
+    if (sticksOut(piece, w, h)) far[key] = piece
+  }
+  l.far = far.canvas || far.mask ? far : null
+  l.text = type
+  if (type) drawText(l, w, h)
+  l.v++
+}
 /** Moves a layer's pixels by (dx, dy) for good. */
 export function bake(l) {
   if (!l.dx && !l.dy) return
-  const src = l.canvas
-  const g = edit(l)
-  g.clearRect(0, 0, src.width, src.height)
-  g.drawImage(src, l.dx, l.dy)
-  if (l.mask) {
-    const m = l.mask
-    const gm = edit(l, 'mask')
-    gm.clearRect(0, 0, m.width, m.height)
-    gm.drawImage(m, l.dx, l.dy)
-  }
-  if (l.text) { l.text = { ...l.text, x: l.text.x + l.dx, y: l.text.y + l.dy } }
+  const m = new DOMMatrix().translate(l.dx, l.dy)
   l.dx = l.dy = 0
+  transformLayer(l, m, l.canvas.width, l.canvas.height)
 }
-/** Redraws every layer through `fn(oldCanvas, newCanvas, g)` at a new size: crop, resize, rotate, flip. */
-export function transformAll(doc, w, h, fn) {
-  for (const l of doc.layers) {
-    for (const key of ['canvas', 'mask']) {
-      if (!l[key]) continue
-      const c = canvas(w, h)
-      fn(l[key], c, c.getContext('2d'))
-      l[key] = c
-    }
-    l.text = null // a transformed text layer becomes pixels
-    l.v++
-  }
+/** Redraws every layer through a matrix at a new size: crop, resize, rotate, flip. `crop` drops what falls outside. */
+export function transformAll(doc, w, h, m, { crop = false } = {}) {
+  for (const l of doc.layers) transformLayer(l, m, w, h, { crop })
+  const straight = !m.b && !m.c
+  doc.guides = straight ? (doc.guides || []).map(g => ({ axis: g.axis, at: Math.round(g.axis === 'x' ? g.at * m.a + m.e : g.at * m.d + m.f) })).filter(g => g.at > 0 && g.at < (g.axis === 'x' ? w : h)) : []
   doc.width = w
   doc.height = h
   doc.selection = null
+  doc.saved = []
 }
 
 // ---------- selection ----------
-/** A selection from a 0..255 mask: keeps the mask, a Path2D for clipping, the bounds and the outline segments. */
+/** A selection from a 0..255 mask: the mask, a Path2D and bounds of what is at least half selected, and whether it has soft edges. */
 export function selectionFromMask(mask, w, h) {
   const path = new Path2D()
   let x0 = w, y0 = h, x1 = -1, y1 = -1
+  let soft = false
+  let any = false
   for (let y = 0; y < h; y++) {
     let run = -1
     for (let x = 0; x <= w; x++) {
-      const on = x < w && mask[y * w + x] > 127
+      const v = x < w ? mask[y * w + x] : 0
+      if (v) { any = true; if (v < 255) soft = true }
+      const on = v > 127
       if (on && run < 0) run = x
       if (!on && run >= 0) {
         path.rect(run, y, x - run, 1)
@@ -369,8 +441,22 @@ export function selectionFromMask(mask, w, h) {
       }
     }
   }
-  if (x1 < 0) return null
-  return { mask, path, bounds: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } }
+  if (!any) return null
+  // A selection fainter than half everywhere has no outline, but it still counts.
+  if (x1 < 0) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1 }
+  return { mask, path, soft, width: w, height: h, bounds: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } }
+}
+const alphas = new WeakMap()
+/** The selection as a canvas whose alpha is how much each pixel is selected. */
+export function selectionAlpha(sel) {
+  let c = alphas.get(sel)
+  if (c) return c
+  c = canvas(sel.width, sel.height)
+  const img = new ImageData(sel.width, sel.height)
+  for (let p = 0; p < sel.mask.length; p++) img.data[p * 4 + 3] = sel.mask[p]
+  c.getContext('2d').putImageData(img, 0, 0)
+  alphas.set(sel, c)
+  return c
 }
 /** Rasterizes a shape (Path2D) into a selection. mode: 'new' | 'add' | 'subtract' | 'intersect' */
 export function selectShape(doc, shape, mode = 'new') {
@@ -397,7 +483,7 @@ export function combine(doc, next, mode = 'new') {
 export const asImage = c => { const d = ctx2d(c).getImageData(0, 0, c.width, c.height); return image(d.width, d.height, d.data) }
 
 // ---------- history ----------
-const snapshot = doc => ({ width: doc.width, height: doc.height, active: doc.active, selection: doc.selection, guides: [...(doc.guides || [])],
+const snapshot = doc => ({ width: doc.width, height: doc.height, active: doc.active, selection: doc.selection, guides: [...(doc.guides || [])], saved: [...(doc.saved || [])],
   layers: doc.layers.map(l => ({ ...l, style: structuredClone(l.style || {}), text: l.text && { ...l.text } })) })
 export function restore(doc, s) {
   doc.width = s.width
@@ -405,6 +491,7 @@ export function restore(doc, s) {
   doc.active = s.active
   doc.selection = s.selection
   doc.guides = [...(s.guides || [])]
+  doc.saved = [...(s.saved || [])]
   doc.layers = s.layers.map(l => ({ ...l, style: structuredClone(l.style || {}), text: l.text && { ...l.text } }))
 }
 /** Undo and redo, bounded by count and by the memory the kept canvases take. */
@@ -423,7 +510,7 @@ export class History {
   bytes() {
     const seen = new Set()
     let n = 0
-    for (const e of this.entries) for (const l of e.state.layers) for (const c of [l.canvas, l.mask]) if (c && !seen.has(c)) { seen.add(c); n += c.width * c.height * 4 }
+    for (const e of this.entries) for (const l of e.state.layers) for (const c of [l.canvas, l.mask, l.far?.canvas?.c, l.far?.mask?.c]) if (c && !seen.has(c)) { seen.add(c); n += c.width * c.height * 4 }
     return n
   }
   canUndo() { return this.at > 0 }
@@ -440,10 +527,16 @@ export class History {
 
 // ---------- project file ----------
 const PROJECT = 'ocade-image'
-export function serialize(doc) {
-  return { format: PROJECT, version: 2, width: doc.width, height: doc.height, active: doc.active, guides: doc.guides || [],
-    layers: doc.layers.map(l => ({ id: l.id, kind: l.kind, group: l.group, adjust: l.adjust, name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, clip: !!l.clip, style: l.style, text: l.text,
-      png: l.canvas.toDataURL('image/png'), mask: l.mask ? l.mask.toDataURL('image/png') : null })) }
+/** The document as plain data. `png(canvas)` turns each picture into what is stored: a data URL, or bytes for the autosave. */
+export async function serialize(doc, png = async c => c.toDataURL('image/png')) {
+  const layers = []
+  for (const l of doc.layers) {
+    const far = {}
+    for (const key of ['canvas', 'mask']) if (l.far?.[key]) far[key] = { x: l.far[key].x, y: l.far[key].y, w: l.far[key].c.width, h: l.far[key].c.height, png: await png(l.far[key].c) }
+    layers.push({ id: l.id, kind: l.kind, group: l.group, adjust: l.adjust, name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, clip: !!l.clip, style: l.style, text: l.text,
+      png: l.kind ? null : await png(l.canvas), mask: l.mask ? await png(l.mask) : null, far })
+  }
+  return { format: PROJECT, version: 2, width: doc.width, height: doc.height, active: doc.active, guides: doc.guides || [], layers }
 }
 export function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -453,26 +546,38 @@ export function loadImage(src) {
     img.src = src
   })
 }
-export async function deserialize(data) {
+/** Reads a project. With `lost` (an array), a layer whose picture is damaged is left out and named there instead of losing the rest. */
+export async function deserialize(data, lost = null) {
   if (data?.format !== PROJECT || !Array.isArray(data.layers)) throw new Error('This is not an OCADE image project.')
   const width = Math.min(8000, Math.max(1, data.width | 0))
   const height = Math.min(8000, Math.max(1, data.height | 0))
-  const toCanvas = async src => {
-    const c = canvas(width, height)
-    if (typeof src === 'string' && src.startsWith('data:image/')) c.getContext('2d').drawImage(await loadImage(src), 0, 0)
+  const toCanvas = async (src, w = width, h = height) => {
+    const c = canvas(w, h)
+    const url = src instanceof ArrayBuffer ? URL.createObjectURL(new Blob([src], { type: 'image/png' })) : typeof src === 'string' && src.startsWith('data:image/') ? src : ''
+    if (url) try { c.getContext('2d').drawImage(await loadImage(url), 0, 0) } finally { URL.revokeObjectURL(url) }
     return c
   }
   const layers = []
   for (const l of data.layers.slice(0, 200)) {
-    layers.push(layer(width, height, { id: Number.isSafeInteger(l.id) ? l.id : undefined, kind: ['group', 'adjust'].includes(l.kind) ? l.kind : undefined,
-      group: Number.isSafeInteger(l.group) ? l.group : null, adjust: l.adjust && ADJUST[l.adjust.name] ? { name: l.adjust.name, params: l.adjust.params || {} } : undefined,
-      name: String(l.name || 'Layer').slice(0, 80), opacity: Math.max(0, Math.min(1, +l.opacity || 0)),
-      blend: BLENDS.some(([b]) => b === l.blend) ? l.blend : 'source-over', visible: l.visible !== false, locked: !!l.locked, clip: !!l.clip,
-      style: l.style && typeof l.style === 'object' ? l.style : {}, text: l.text && typeof l.text === 'object' ? l.text : null,
-      canvas: await toCanvas(l.png), mask: l.mask ? await toCanvas(l.mask) : null }))
+    try {
+      const far = {}
+      for (const key of ['canvas', 'mask']) {
+        const f = l.far?.[key]
+        if (f && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0 && f.w * f.h <= FAR_LIMIT) far[key] = { c: await toCanvas(f.png, f.w | 0, f.h | 0), x: f.x | 0, y: f.y | 0 }
+      }
+      layers.push(layer(width, height, { id: Number.isSafeInteger(l.id) ? l.id : undefined, kind: ['group', 'adjust'].includes(l.kind) ? l.kind : undefined,
+        group: Number.isSafeInteger(l.group) ? l.group : null, adjust: l.adjust && ADJUST[l.adjust.name] ? { name: l.adjust.name, params: l.adjust.params || {} } : undefined,
+        name: String(l.name || 'Layer').slice(0, 80), opacity: Math.max(0, Math.min(1, +l.opacity || 0)),
+        blend: BLENDS.some(([b]) => b === l.blend) ? l.blend : 'source-over', visible: l.visible !== false, locked: !!l.locked, clip: !!l.clip,
+        style: l.style && typeof l.style === 'object' ? l.style : {}, text: l.text && typeof l.text === 'object' ? l.text : null,
+        canvas: await toCanvas(l.png), mask: l.mask ? await toCanvas(l.mask) : null, far: far.canvas || far.mask ? far : null }))
+    } catch (e) {
+      if (!lost) throw e
+      lost.push(String(l?.name || 'Layer'))
+    }
   }
   if (!layers.length) layers.push(layer(width, height, { name: 'Background' }))
   for (const l of layers) if (l.id === undefined) l.id = ++ids
   const guides = Array.isArray(data.guides) ? data.guides.filter(g => ['x', 'y'].includes(g?.axis) && isFinite(g.at)).slice(0, 100).map(g => ({ axis: g.axis, at: +g.at })) : []
-  return { width, height, layers, active: Math.min(layers.length - 1, Math.max(0, data.active | 0)), selection: null, guides }
+  return { width, height, layers, active: Math.min(layers.length - 1, Math.max(0, data.active | 0)), selection: null, guides, saved: [] }
 }
