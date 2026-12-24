@@ -268,4 +268,33 @@ test.describe('lab r3', () => {
     await page.evaluate(() => { location.hash = '#/code' })
     await expect(page.locator('.cm-content').first()).toBeVisible({ timeout: 6000 })
   })
+  test('23 Hindi: the name of a device stays as it is and is not sent to be translated', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ocade.prefs', JSON.stringify({ uiLang: 'hi' })))
+    const mock = await start(page, 'devices'); await page.waitForTimeout(2000)
+    expect(JSON.stringify(mock.calls.translate)).not.toContain('Studio PC')
+    await expect(page.locator('#page').getByText('Studio PC', { exact: true }).first()).toBeVisible({ timeout: 1500 })
+  })
+})
+
+// These hold today and must stay so: the frame that shows a page written by the model cannot reach the app or the internet.
+test.describe('lab r3, the canvas frame', () => {
+  test.skip(({ viewport }) => viewport.width < 800, 'one size')
+  const show = async (page, script) => {
+    await mockBackend(page, { answer: '```html\n<!doctype html><p id=r>start</p>\n```' })
+    await page.goto('/app#/online'); await page.waitForTimeout(700); await send(page, 'Hi')
+    await page.getByRole('button', { name: 'Open in canvas' }).click()
+    const canvas = page.getByRole('complementary', { name: 'Canvas' })
+    await canvas.getByRole('tab', { name: 'Code' }).click()
+    await canvas.getByLabel('Canvas code').fill(`<!doctype html><p id=r>start</p><script>${script}</script>`)
+    await canvas.getByRole('tab', { name: 'Preview' }).click()
+    return page.frameLocator('.canvas-frame').locator('#r')
+  }
+  test('held: a page in the canvas cannot read the app or its storage', async ({ page }) => {
+    const out = await show(page, `const seen = []; for (const f of [() => localStorage.length, () => document.cookie, () => parent.document.title, () => parent.location.href]) try { seen.push(f()) } catch { seen.push('no') } document.getElementById('r').textContent = seen.join(' ')`)
+    await expect(out).toHaveText('no no no no')
+  })
+  test('held: a page in the canvas cannot fetch', async ({ page }) => {
+    const out = await show(page, `fetch(location.origin === 'null' ? '${'http://127.0.0.1:' + (process.env.PORT || 4173)}/app' : '/app').then(() => 'reached', () => 'no').then(t => { document.getElementById('r').textContent = t })`)
+    await expect(out).toHaveText('no')
+  })
 })
