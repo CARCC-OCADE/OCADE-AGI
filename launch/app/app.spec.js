@@ -1,7 +1,7 @@
 // The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, USER, moreTools } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -170,6 +170,7 @@ test('a Swarm task shows plain agent lanes, no stage box and no Take over', asyn
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Temporary chat' }).click()
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
   await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
@@ -210,6 +211,7 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
 test('web search answers cite their sources', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Search the web' }).click()
   await page.fill('#prompt', 'What happened today?')
   await page.keyboard.press('Enter')
@@ -292,6 +294,7 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   const talk = page.getByRole('button', { name: 'Voice conversation' })
   await talk.click()
   await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
@@ -509,6 +512,7 @@ test('usage shows as a percentage of the window and the magic pen rewrites a rou
     await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
   }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Enhance prompt' }).click()
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
   expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
@@ -557,7 +561,7 @@ test('attachments are checked by their bytes: PDFs go to the model, Word is read
   expect(last.text).toContain('setup.pdf: a program or script. OCADE kept the file but did not open or run it.')
 })
 
-test('a first sign-in accepts the terms, then gets a short tour', async ({ page }) => {
+test('a first sign-in accepts the terms and can ask at once; the tour opens from the profile menu', async ({ page }) => {
   const backend = await mockBackend(page, { fresh: true })
   await page.goto('/app#/online')
   const terms = page.locator('#terms-dialog')
@@ -569,6 +573,11 @@ test('a first sign-in accepts the terms, then gets a short tour', async ({ page 
   await page.getByRole('button', { name: 'Accept and continue' }).click()
   await expect.poll(() => backend.calls.terms).toBe(1)
   const card = page.locator('.tour-card')
+  await expect(page.locator('#prompt')).toBeEnabled()
+  await expect(card).toHaveCount(0)
+  if (!wide({ viewport: page.viewportSize() })) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('#profile').click()
+  await page.getByRole('menuitem', { name: 'Take the tour' }).click()
   await expect(card).toBeVisible()
   await expect(card).toContainText('1 of')
   await card.getByRole('button', { name: 'Next' }).click()
@@ -902,7 +911,6 @@ test('an answer downloads as Markdown or Word, and a chat continues as a Control
 test('Study: sources answer with citations, flashcards turn over, notes are kept', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/study')
-  await page.getByRole('button', { name: 'Add files' }).click()
   await page.locator('.study input[type=file]').setInputFiles({ name: 'plants.txt', mimeType: 'text/plain', buffer: Buffer.from('Photosynthesis happens in chloroplasts and makes glucose and oxygen.') })
   await expect(page.getByRole('list', { name: 'Sources' })).toContainText('S1 · plants.txt')
   await page.getByLabel('Ask your sources').fill('Where does photosynthesis happen?')
@@ -975,6 +983,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Voice conversation' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')

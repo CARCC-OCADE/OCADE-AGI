@@ -118,6 +118,12 @@ test.describe('keyboard only', () => {
     await open(page, 'online')
     await page.locator('#prompt').fill('Hello') // Send is off while there is nothing to send
     await expect(page.locator('#send')).toBeEnabled()
+    // Folded groups of the menu open with the keyboard; their pages are then part of the walk.
+    for (const group of ['studios', 'connections']) {
+      const heading = page.locator(`[data-group=${group}]`)
+      if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.press('Enter')
+      await expect(heading).toHaveAttribute('aria-expanded', 'true')
+    }
     await page.evaluate(() => {
       document.activeElement.blur()
       const look = n => { const s = getComputedStyle(n); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor].join(';') }

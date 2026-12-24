@@ -3,7 +3,7 @@
 export const appHtml = (key, v) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OCADE</title><meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/app.css?v=${v}"><script type="module" src="/app.js?v=${v}"></script></head>
@@ -14,7 +14,7 @@ export const appHtml = (key, v) => `<!doctype html>
   <div class="auth-card">
     <a class="logo" href="/"><span class="mark" aria-hidden="true">O</span>OCADE</a>
     <h1>Sign in to OCADE</h1>
-    <p class="muted">Use your Google account, a one-time code by email, or your password.</p>
+    <p class="muted auth-lead">New here? The same buttons create your free account.</p>
     <p id="login-offline" class="banner" hidden>You're offline. Connect to sign in. Once offline chat is set up, it works without internet.</p>
     <button id="google" class="btn primary wide" type="button">Continue with Google</button>
     <div class="or"><span>or</span></div>
@@ -24,9 +24,11 @@ export const appHtml = (key, v) => `<!doctype html>
       <input id="password" class="pw" type="password" autocomplete="current-password" minlength="8" maxlength="128" hidden>
       <button id="send-code" class="btn wide">Email me a code</button>
       <button id="use-password" class="link-btn" type="button">Use a password instead</button></form>
-    <form id="code-form" hidden><label for="code">6-digit code</label>
+    <form id="code-form" hidden><p>We sent a code to <strong id="code-to"></strong>. If it is not there in a minute, look in spam.</p>
+      <label for="code">6-digit code</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
-      <button class="btn primary wide">Verify and sign in</button></form>
+      <button class="btn primary wide">Verify and sign in</button>
+      <button id="code-back" class="link-btn" type="button">Send again or change the address</button></form>
     <button class="btn wide" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
@@ -38,31 +40,29 @@ export const appHtml = (key, v) => `<!doctype html>
       <button class="icon-btn" data-action="toggle-sidebar" aria-label="Close sidebar" title="Close sidebar (Ctrl+Shift+S)" data-icon="sidebar"></button>
     </div>
     <button id="new-chat" class="side-new" type="button" data-icon="plus"><span>New chat</span><kbd>Ctrl Shift O</kbd></button>
+    <div class="side-scroll">
     <nav class="side-nav" aria-label="Main">
       <a href="#/online" data-nav="online" data-icon="chat">Online chat</a>
       <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a>
       <a href="#/control" data-nav="control" data-icon="control">OCADE Control</a>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
-      <h2 class="side-group">Workspace</h2>
-      <a href="#/library" data-nav="library" data-icon="library">Library</a>
-      <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
-      <a href="#/files" data-nav="files" data-icon="files">Files</a>
-      <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
-      <h2 class="side-group">Studios</h2>
-      <a href="#/code" data-nav="code" data-icon="code">MADEE <span class="beta">Beta</span></a>
-      <a href="#/studio" data-nav="studio" data-icon="image">Image Studio <span class="beta">Beta</span></a>
-      <a href="#/business" data-nav="business" data-icon="chart">Business <span class="beta">Beta</span></a>
-      <a href="#/study" data-nav="study" data-icon="library">Study <span class="beta">Beta</span></a>
-      <a href="#/create" data-nav="create" data-icon="play">Content <span class="beta">Beta</span></a>
-      <h2 class="side-group">Connections</h2>
-      <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
-      <a href="#/skills" data-nav="skills" data-icon="spark">Skills</a>
-      <a href="#/activity" data-nav="activity" data-icon="history">Activity</a>
-      <a href="#/permissions" data-nav="permissions" data-icon="shield">Permissions</a>
-      <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
-      <h2 class="side-group">OCADE</h2>
-      <a href="/" data-icon="link">Home page</a>
-      <a href="/#invest" data-icon="chart">Invest</a>
+      <h2 class="side-group"><button type="button" data-group="workspace" aria-expanded="true"><span>Workspace</span><small aria-hidden="true">Library, files, projects</small></button></h2>
+      <a href="#/library" data-nav="library" data-in="workspace" data-icon="library">Library</a>
+      <a href="#/recipes" data-nav="recipes" data-in="workspace" data-icon="spark">Recipes</a>
+      <a href="#/files" data-nav="files" data-in="workspace" data-icon="files">Files</a>
+      <a href="#/projects" data-nav="projects" data-in="workspace" data-icon="folder">Projects</a>
+      <h2 class="side-group"><button type="button" data-group="studios" aria-expanded="true"><span>Studios</span><small aria-hidden="true">Code, images, office, video</small></button></h2>
+      <a href="#/code" data-nav="code" data-in="studios" data-icon="code">MADEE <span class="beta">Beta</span></a>
+      <a href="#/studio" data-nav="studio" data-in="studios" data-icon="image">Image Studio <span class="beta">Beta</span></a>
+      <a href="#/business" data-nav="business" data-in="studios" data-icon="chart">Business <span class="beta">Beta</span></a>
+      <a href="#/study" data-nav="study" data-in="studios" data-icon="library">Study <span class="beta">Beta</span></a>
+      <a href="#/create" data-nav="create" data-in="studios" data-icon="play">Content <span class="beta">Beta</span></a>
+      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, permissions</small></button></h2>
+      <a href="#/devices" data-nav="devices" data-in="connections" data-icon="devices">Connected devices</a>
+      <a href="#/skills" data-nav="skills" data-in="connections" data-icon="spark">Skills</a>
+      <a href="#/activity" data-nav="activity" data-in="connections" data-icon="history">Activity</a>
+      <a href="#/permissions" data-nav="permissions" data-in="connections" data-icon="shield">Permissions</a>
+      <a href="#/apps" data-nav="apps" data-in="connections" data-icon="plug">Apps and connectors</a>
       <h2 class="side-group" data-staff hidden>Admin</h2>
       <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
@@ -73,6 +73,8 @@ export const appHtml = (key, v) => `<!doctype html>
         <input id="history-filter" type="search" placeholder="Filter" autocomplete="off"></div>
       <div id="history" class="history-list"></div>
     </section>
+    <p class="side-more"><a href="/">Home page</a><a href="/#invest">Invest</a></p>
+    </div>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <button id="install-app" class="side-link" type="button" data-icon="download" data-install hidden>Install app</button>
@@ -92,12 +94,12 @@ export const appHtml = (key, v) => `<!doctype html>
     </header>
     <div id="maintenance" class="strip warn" role="status" hidden>OCADE is being updated. Online features are paused for a few minutes; offline chat keeps working.</div>
     <div id="update-strip" class="strip update" role="status" hidden></div>
-    <div id="net-gate" class="strip" role="status" hidden>You're offline. Online chat and OCADE Control need the internet. <a href="#/offline">Use offline chat</a></div>
+    <div id="net-gate" class="strip" role="status" hidden><span id="net-gate-text"></span> <a id="net-gate-link" href="#/offline">Use offline chat</a></div>
     <section id="chat-view" class="chat-view" hidden>
       <div id="scroller" class="scroller">
         <div id="offline-setup" class="setup" hidden>
           <h2>Chat without internet</h2>
-          <p class="muted">Download the offline model once. It runs on this device: chats and images never leave it, and there is no daily limit. Every OCADE account in this browser can use it.</p>
+          <p class="muted">Download the offline model once (about 250 MB, best on Wi-Fi). It runs on this device: chats and images never leave it, and there is no daily limit. Every OCADE account in this browser can use it.</p>
           <p id="offline-unsupported" class="banner" hidden></p>
           <button id="offline-install" class="btn primary" type="button">Download offline model</button>
           <div id="offline-progress" class="progress" hidden><div class="bar"><div></div></div><span></span>
@@ -121,6 +123,7 @@ export const appHtml = (key, v) => `<!doctype html>
               <button type="button" role="radio" data-mode="offline">Offline</button>
             </div>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
+            <button id="tools" class="icon-btn" type="button" aria-label="More tools" aria-expanded="false" aria-controls="composer" title="More tools" data-icon="plus"></button>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
@@ -153,11 +156,6 @@ export const appHtml = (key, v) => `<!doctype html>
   <label id="ask-label" for="ask-input" hidden></label><input id="ask-input" maxlength="120" hidden>
   <div class="row end"><button value="cancel" class="btn" formnovalidate>Cancel</button><button id="ask-ok" value="ok" class="btn primary"></button></div>
 </form></dialog>
-<dialog id="setup-dialog" class="dialog"><form method="dialog">
-  <h2>Set up offline chat?</h2>
-  <p class="muted">Download the offline model once. Then OCADE answers without internet, reads images, and has no daily limit. You can do this later in Offline chat or Settings.</p>
-  <div class="row end"><button value="later" class="btn">Not now</button><button value="setup" class="btn primary">Download</button></div>
-</form></dialog>
 <dialog id="connect-dialog" class="dialog connect sheet" data-phase="opening" aria-label="Connect a device"><form method="dialog">
   <div class="connect-orb" aria-hidden="true"><i></i><i></i><i></i></div>
   <section data-when="opening"><h2 id="connect-this">Connect this computer</h2><p id="connect-this-text" class="muted"></p>
@@ -166,6 +164,7 @@ export const appHtml = (key, v) => `<!doctype html>
   <section data-when="waiting"><h2>Waiting for the device</h2><p class="muted">Open the download. This window closes when the device is connected.</p>
     <div class="row end"><button type="button" class="link-btn" data-action="download-again">Show the download again</button></div></section>
   <section data-when="iphone"><h2>This iPhone is connected</h2><p class="muted">You are signed in, so you can chat here and send tasks to your computer. Apple does not let any web app control other iPhone apps.</p>
+    <div class="row end"><button type="button" class="btn primary" data-action="connect-computer">Connect my computer</button></div>
     <p class="muted">To control the iPhone itself you need a Mac with OCADE Companion, Developer Mode and a trusted cable connection. This is an advanced option in Connected devices.</p></section>
   <section data-when="other" id="connect-other"></section>
   <div class="row between"><button type="button" class="link-btn" data-action="other-device">Connect another device</button><button class="btn">Close</button></div>
@@ -180,7 +179,6 @@ export const appHtml = (key, v) => `<!doctype html>
     <li>Answers can be wrong. Check important information before you rely on it.</li>
   </ul>
   <label class="check"><input id="terms-agree" type="checkbox" required> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
-  <label class="check"><input id="terms-notify" type="checkbox" checked> <span>Notify me about finished tasks and OCADE updates.</span></label>
   <div class="row end"><button id="terms-accept" value="ok" class="btn primary" disabled>Accept and continue</button></div>
 </form></dialog>
 <aside id="form-panel" class="form-panel" role="dialog" aria-modal="false" aria-labelledby="form-title" hidden></aside>
