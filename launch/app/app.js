@@ -8,7 +8,7 @@ import { contextMenu, keyLabel } from './ui.js'
 import { render as markdown } from './markdown.js'
 import { accountStore, autoTitle, files, prefs, setPref, wipeWork } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
-import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
+import { progress, swarmLanes } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
@@ -16,7 +16,7 @@ import { mentionMenu } from './mention.js'
 import { docx, printPdf, slug } from './docs.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
-import { onboard, startTour } from './onboard.js'
+import { onboard } from './onboard.js'
 import { renderFormPanel, reopenFormPanel } from './formpanel.js'
 import { connectFlow } from './connect.js'
 import { isInstalled, mountInstallButton } from './install.js'
@@ -70,10 +70,6 @@ function applyPrefs() {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(p.accent.slice(i, i + 2), 16) / 255)
   root.style.setProperty('--on-accent', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? '#0a0a0a' : '#ffffff')
   root.dataset.font = p.fontSize
-  root.dataset.caret = p.caret
-  root.dataset.density = p.density
-  if (p.glass === 'off') delete root.dataset.glass
-  else root.dataset.glass = p.glass
   if (p.reduceMotion === 'system') delete root.dataset.motion
   else root.dataset.motion = p.reduceMotion
   root.toggleAttribute('data-contrast', p.contrast)
@@ -84,18 +80,14 @@ function applyPrefs() {
   const fold = $('.side-head [data-action=toggle-sidebar]')
   fold.ariaLabel = p.sidebar ? 'Close sidebar' : 'Open sidebar'
   fold.title = fold.ariaLabel + ' (Ctrl+Shift+S)'
-  const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-  const toggle = $('#theme-toggle')
-  toggle.replaceChildren(icon(dark ? 'sun' : 'moon', 18))
-  toggle.ariaLabel = dark ? 'Light mode' : 'Dark mode'
 }
 applyPrefs()
 // Another language is in place before the first real screen shows; a slow translation never holds the app up for long.
 const languageReady = prefs().uiLang && prefs().uiLang !== 'en'
   ? Promise.race([Promise.resolve().then(() => applyLanguage()).catch(() => {}), new Promise(done => setTimeout(done, 1500))]) : null
-$('#theme-toggle').onclick = () => {
-  const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
-  setPref('theme', dark ? 'light' : 'dark')
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
+function switchTheme() {
+  setPref('theme', isDark() ? 'light' : 'dark')
   applyPrefs()
 }
 // The opening animation plays once per device, in the installed app only, and never with reduced motion.
@@ -402,7 +394,7 @@ function route() {
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
-  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : MANAGE[r.view] ? 'control' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
+  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : r.view === 'skills' ? 'recipes' : MANAGE[r.view] ? 'control' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
@@ -412,6 +404,7 @@ function route() {
   $('#manage').hidden = nav !== 'control'
   if (chat) {
     state.mode = r.view
+    if (r.view !== 'control' && state.store.settings().defaultMode !== r.view) state.store.setSetting('defaultMode', r.view)
     const conv = r.id ? state.store.get(r.id) : null
     if (r.id && (!conv || conv.mode !== r.view || conv.deletedAt)) return go('#/' + r.view)
     openConversation(conv)
@@ -462,7 +455,7 @@ $('#sidebar').addEventListener('click', e => {
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
 $('#tools').onclick = e => openMenu(e.currentTarget, toolItems())
 /** What belongs to OCADE Control and is set up or looked up now and then: one menu in its top bar, on each of its pages. */
-const MANAGE = { devices: ['Connected devices', 'devices'], skills: ['Skills', 'spark'], activity: ['Activity', 'history'], permissions: ['Permissions', 'shield'], apps: ['Apps and connectors', 'plug'] }
+const MANAGE = { devices: ['Connected devices', 'devices'], activity: ['Activity', 'history'], permissions: ['Permissions', 'shield'], apps: ['Apps and connectors', 'plug'] }
 $('#manage').onclick = e => openMenu(e.currentTarget, Object.entries(MANAGE).filter(([view]) => view !== 'apps' || flagOn('connectors'))
   .map(([view, [text, icon]]) => ({ text, icon, href: '#/' + view })))
 $('[data-action=search]').onclick = () => openPalette()
@@ -470,14 +463,12 @@ $('#new-chat').onclick = () => newChat()
 $('#profile').onclick = e =>
   openMenu(e.currentTarget, [
     { label: state.account.email },
-    { text: 'Profile', icon: 'user', run: () => go('#/settings/profile') },
     { text: 'Settings', icon: 'settings', run: () => go('#/settings') },
-    { text: 'Keyboard shortcuts', icon: 'apps', run: () => go('#/settings/shortcuts') },
+    { text: isDark() ? 'Light mode' : 'Dark mode', icon: isDark() ? 'sun' : 'moon', run: switchTheme },
     { text: 'Help and support', icon: 'link', run: () => go('#/settings/help') },
     state.staff && { text: 'Owner dashboard', icon: 'chart', run: () => go('#/admin') },
     { text: 'OCADE home page', icon: 'link', href: '/' },
     { text: 'Invest in OCADE', icon: 'chart', href: '/#invest' },
-    { text: 'Take the tour', icon: 'spark', run: () => startTour(ctx) },
     '-',
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
   ])
@@ -529,8 +520,7 @@ export function conversationMenu(c) {
     { text: c.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: () => { s.update(c.id, { pinned: !c.pinned }); route() } },
     { text: 'Rename', icon: 'edit', run: () => renameConversation(c) },
     { text: 'Move to project', icon: 'folder', run: () => moveToProject(c) },
-    { text: 'Export', icon: 'download', run: () => exportConversation(c) },
-    c.mode === 'online' && ctx.flagOn?.('share') && { text: 'Share link', icon: 'share', run: () => shareConversation(c) },
+    { text: 'Share', icon: 'share', run: () => openMenu($('#menu').anchor || $('#profile'), shareChat(c)) },
     { text: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', run: () => {
       s.update(c.id, { archived: !c.archived })
       if (state.conv?.id === c.id && c.archived) go('#/' + c.mode)
@@ -571,13 +561,15 @@ function deleteConversation(c) {
 }
 const transcript = c => `# ${c.title}\n\n${MODES[c.mode]} · ${new Date(c.created).toLocaleString()}\n\n` +
   c.messages.map(m => `**${m.role === 'user' ? 'You' : 'OCADE'}** (${new Date(m.at).toLocaleString()})\n\n${m.text || ''}`).join('\n\n---\n\n')
-function exportConversation(c) {
-  const name = c.title.replace(/[^\w -]+/g, '').trim().slice(0, 60) || 'chat'
-  download(name + '.md', new Blob([transcript(c)], { type: 'text/markdown' }))
-}
+/** Every way to take text out of OCADE, in one menu: a link when there can be one, Word, and PDF. */
+const shareItems = (title, text, link) => [
+  link,
+  { text: 'Save as Word', icon: 'file', run: () => download(slug(title) + '.docx', docx(text, title)) },
+  { text: 'Save as PDF', icon: 'download', hint: 'Opens the print dialog: choose Save as PDF', run: () => printPdf(markdown(text), title, document.documentElement.dir || 'ltr') }
+].filter(Boolean)
+const shareChat = c => shareItems(c.title, transcript(c), c.mode === 'online' && flagOn('share') && state.session && { text: 'Copy a link', sub: 'Anyone with the link can read this chat', icon: 'link', run: () => shareConversation(c) })
 /** A public, read-only link to a snapshot of the chat (as ChatGPT and Claude share links). */
 async function shareConversation(c) {
-  if (!flagOn('share') || !state.session) return exportConversation(c)
   if (!(await ask({ title: 'Create a link to this chat?', text: 'Anyone with the link can read the chat as it is now. Attachments are not included. You can delete the link in Settings → Data controls.', ok: 'Create link' }))) return
   try {
     const { id } = await api('share', { title: c.title, messages: c.messages.filter(m => m.text && m.state !== 'error').map(m => ({ role: m.role, text: m.text })) })
@@ -622,7 +614,7 @@ function suggestion(text, i) {
   } }, file ? icon('attach', 16) : '', el('span', { textContent: text }))
 }
 // Pages that are a part of another one, so the menu has no line for them.
-const TITLES = { library: 'Saved answers' }
+const TITLES = { library: 'Saved answers', skills: 'Saved jobs' }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
@@ -642,8 +634,7 @@ function openConversation(conv) {
   actions.replaceChildren()
   if (conv) {
     actions.append(iconButton('more', 'Chat options', e => openMenu(e.currentTarget, conversationMenu(conv)), { ariaHasPopup: 'menu' }))
-    if (conv.mode !== 'offline') actions.prepend(conv.mode === 'online' && flagOn('share')
-      ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
+    if (conv.messages.length) actions.prepend(iconButton('share', 'Share', e => openMenu(e.currentTarget, shareChat(conv)), { ariaHasPopup: 'menu' }))
   }
   if (mode === 'control') renderDeviceSelect()
   renderEmpty()
@@ -790,18 +781,12 @@ function messageActions(conv, m, index) {
   const items = () => [
     ...(m.taskId ? [...taskItems(conv, m), '-'] : []),
     answer && m.text && 'speechSynthesis' in window && { text: speechSynthesis.speaking ? 'Stop reading' : 'Read aloud', icon: 'speaker', run: () => readAloud(m.text, bar.lastChild) },
-    answer && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
+    answer && last && m.text && m.state === 'stopped' && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
     answer && !conv.temporary && { text: m.saved ? 'Remove from saved answers' : 'Save this answer', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved. It is in Files, Saved answers.' : 'Removed from saved answers'); rerender(conv, m) } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
-    m.role === 'assistant' && m.text && '-',
-    m.role === 'assistant' && m.text && { text: 'Download as Markdown', icon: 'download', run: () => download(slug(conv.title) + '.md', new Blob([m.text], { type: 'text/markdown' })) },
-    m.role === 'assistant' && m.text && { text: 'Download as Word', icon: 'download', run: () => download(slug(conv.title) + '.docx', docx(m.text, conv.title)) },
-    m.role === 'assistant' && m.text && { text: 'Save as PDF', icon: 'download', hint: 'Opens the print dialog: choose Save as PDF', run: () => printPdf(markdown(m.text), conv.title, document.documentElement.dir || 'ltr') },
+    answer && m.text && { text: 'Share', icon: 'share', run: () => openMenu(bar.lastChild, shareItems(conv.title, m.text)) },
     m.files?.length && { text: 'Download attachments', icon: 'download', run: () => m.files.forEach(f => files.get(f.id).then(r => r && download(r.name, r.blob))) },
-    answer && '-',
-    answer && { text: m.rating === 1 ? 'Remove good rating' : 'Good response', icon: 'up', run: () => rate(conv, m, 1) },
-    answer && { text: m.rating === -1 ? 'Remove bad rating' : 'Bad response', icon: 'down', run: () => rate(conv, m, -1) },
     '-',
     { text: 'Delete message', icon: 'trash', danger: true, run: () => deleteMessage(conv, m) }
   ]
@@ -843,12 +828,6 @@ function toControl(conv, m) {
     $('#prompt').focus()
     say('Check the task, choose the device, then send.')
   }, 0)
-}
-function rate(conv, m, value) {
-  m.rating = m.rating === value ? 0 : value
-  state.store.save()
-  if (m.rating) say('Thanks for the feedback.')
-  rerender(conv, m)
 }
 function readAloud(text, button) {
   if (speechSynthesis.speaking) {
@@ -1071,7 +1050,7 @@ async function send(text) {
     if (cut.length) say(`Too long for one message: only the beginning of ${cut.map(a => a.file.name).join(', ')} was sent.`)
   }
   conv.messages.push(message)
-  if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
+  if (conv.titleAuto && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
   for (const a of attached) URL.revokeObjectURL(a.url)
   state.attachments = state.attachments.filter(a => !attached.includes(a))
@@ -1231,9 +1210,7 @@ async function startTask(goal, typed, again) {
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
   const scope = again === undefined ? mentions.scope() : again
-  if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
-  const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
@@ -1369,7 +1346,7 @@ function taskCard(conv, m) {
   const facts = [receipt, ...row, note]
   const steps = t?.log?.length ? el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action }))) : ''
   // A task that did not finish offers the way on first; its numbers are not what the person needs.
-  const [open, closed] = m.undone ? [[], [steps]] : !newest ? [[], [steps, ...facts]] : status === 'done' ? [facts, [steps]] : [[...row, note], [steps, receipt]]
+  const [open, closed] = m.undone ? [[], [steps]] : !newest ? [[], [steps, ...facts]] : [[...row, note], [steps, receipt]]
   box.append(...open.filter(Boolean))
   if (closed.some(Boolean)) box.append(el('details', { className: 'activity' }, ui('summary', 'What OCADE did'), ...closed))
   return box
@@ -1424,17 +1401,11 @@ function renderAgentsBar() {
       meter.firstChild.style.width = Math.round((p.done / p.total) * 100) + '%'
       for (const [k, v] of [['aria-valuemin', 0], ['aria-valuemax', p.total], ['aria-valuenow', p.done]]) meter.setAttribute(k, String(v))
     }
-    const dots = el('div', { className: 'agents-dots', ariaHidden: 'true' }, ...swarmSteps(t).map(([role]) => {
-      const dot = el('span', { title: role })
-      dot.style.background = SWARM[role]
-      return dot
-    }))
     const last = t.log?.at(-1)?.note || (t.status === 'queued' ? 'Waiting for the device' : 'Starting')
     return el('div', { className: 'agents-task' },
       el('p', {}, el('strong', { textContent: t.goal.slice(0, 80) })),
       meter,
       el('small', { textContent: p.total ? `${p.done} of ${p.total} parts done · ${last}` : last }),
-      dots,
       el('div', { className: 'row' },
         el('button', { type: 'button', className: 'btn small', textContent: 'Open task', onclick: () => open(t) }),
         // Error prevention (law 35): stopping is confirmed; the agents halt where they are.
@@ -1966,7 +1937,7 @@ const COMMANDS = () => [
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
-  ['Change language', () => go('#/settings/language'), 'settings'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
+  ['Change language', () => go('#/settings/language'), 'settings'], ['Light or dark mode', switchTheme, 'moon'], ['Colours and text size', () => go('#/settings/appearance'), 'settings'], ['Keyboard shortcuts', () => go('#/settings/shortcuts'), 'apps'],
   ['Read every answer aloud', () => go('#/settings/accessibility'), 'speaker'], ['Your API keys', () => go('#/settings/keys'), 'key'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
@@ -1977,7 +1948,7 @@ const ALSO = {
   'Business: audit a spreadsheet': 'office excel word powerpoint document slides sheet presentation invoice letter resume cv', 'Business: merge, split or sign PDFs': 'pdf signature combine',
   'Study: notebook, flashcards and quizzes': 'exam homework learn notes school', 'Content: edit a video': 'film clip subtitles reel captions',
   'Connect a device': 'pair computer laptop phone link add', 'Activity log': 'history', 'Change language': 'hindi translate', 'New offline chat': 'private no internet', 'Stop everything': 'cancel panic',
-  'Saved jobs': 'recipe template', 'Saved answers': 'library', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
+  'Saved jobs': 'recipe template', 'Saved answers': 'library', Memory: 'remember', 'Your API keys': 'token', 'Light or dark mode': 'theme night'
 }
 function paletteResults() {
   const q = $('#palette-input').value.trim().toLowerCase()
@@ -2129,6 +2100,7 @@ async function loadNotices() {
 function renderBell() {
   const unread = state.notices.filter(n => !readNotices().has(n.id)).length
   $('#bell-count').hidden = !unread
+  $('#bell').hidden = !state.notices.length
   $('#bell-count').textContent = unread > 9 ? '9+' : String(unread)
   $('#bell').ariaLabel = unread ? `Notifications, ${unread} unread` : 'Notifications'
 }

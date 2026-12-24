@@ -153,12 +153,10 @@ for (const [size, viewport] of Object.entries(SIZES)) test.describe(size, () => 
     const button = name => page.getByRole('button', { name })
     const escape = async () => { await page.keyboard.press('Escape'); await expect(page.locator('#menu')).toBeHidden() }
     const presses = [
-      ['theme', page.locator('#theme-toggle')],
       ['more tools', page.locator('#tools'), { after: escape }],
       ['web search', page.getByRole('menuitem', { name: 'Search the web' }), { before: () => page.locator('#tools').click() }],
       ['temporary chat', page.getByRole('menuitem', { name: 'Temporary chat' }), { before: () => page.locator('#tools').click() }],
       ['model menu', page.locator('#model'), { after: escape }],
-      ['notifications', page.locator('#bell'), { after: escape }],
       ['send', page.locator('#send'), {
         before: async () => { await page.goto('/app#/online'); await expect(page.locator('#messages .msg')).toHaveCount(0); await page.locator('#prompt').fill('Hello') },
         after: () => expect(page.locator('.msg.assistant table')).toBeVisible()

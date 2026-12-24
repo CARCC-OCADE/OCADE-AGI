@@ -150,7 +150,7 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'files', 'recipes', 'study', 'code', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'tools', 'mic', 'send']) expect(names).toContain(name)
+    for (const name of ['new-chat', 'online', 'control', 'files', 'recipes', 'study', 'code', 'settings', 'profile', 'prompt', 'model', 'tools', 'mic', 'send']) expect(names).toContain(name)
     expect(names.some(n => ['file', 'attach', 'Attach files'].includes(n)), 'attaching a file').toBe(true)
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])
@@ -194,12 +194,16 @@ test.describe('keyboard only', () => {
       await expect(opener).toBeFocused()
     }
   })
-  test('an empty notifications menu closes with Escape too', async ({ page }) => {
+  test('the bell is there only with something to read, and its menu closes with Escape', async ({ page }) => {
     await mockBackend(page)
     await open(page, 'online')
+    await expect(page.locator('#bell')).toBeHidden()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await mockBackend(page, { notices: [{ id: 'n1', title: 'A new version', body: 'It is faster.', level: 'info', created_at: new Date().toISOString() }] })
+    await page.reload()
     await page.locator('#bell').focus()
     await page.keyboard.press('Enter')
-    await expect(page.locator('#menu')).toContainText('No notifications yet')
+    await expect(page.locator('#menu')).toContainText('A new version')
     await page.keyboard.press('Escape')
     await expect(page.locator('#menu')).toBeHidden()
     await expect(page.locator('#bell')).toBeFocused()

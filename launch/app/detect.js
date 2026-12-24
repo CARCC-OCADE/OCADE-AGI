@@ -2,12 +2,8 @@
 // changes the user agent but not the touch screen, the missing mouse or the screen size.
 // This only picks which features are shown; what a user may control comes from their paired devices.
 
-const VIEW_KEY = 'ocade.view'
-
 /** Returns 'phone' or 'pc'. `env` is injectable for tests. */
 export function detectDevice(env = globalThis) {
-  const override = env.localStorage?.getItem(VIEW_KEY)
-  if (override === 'phone' || override === 'pc') return override
   const media = q => Boolean(env.matchMedia?.(q).matches)
   // Phones and tablets: the main pointer is a finger, no mouse or trackpad is present and nothing can hover.
   const touchOnly = media('(pointer: coarse)') && !media('(any-pointer: fine)') && !media('(any-hover: hover)')

@@ -6,7 +6,6 @@
   const saved = key => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   const p = saved('ocade.prefs') || {}
   if (p.theme && p.theme !== 'system') root.dataset.theme = p.theme
-  if (p.density) root.dataset.density = p.density
   if (p.fontSize) root.dataset.font = p.fontSize
   if (p.reduceMotion && p.reduceMotion !== 'system') root.dataset.motion = p.reduceMotion
   if (p.sidebar === false) root.dataset.side = 'off'

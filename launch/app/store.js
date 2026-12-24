@@ -24,7 +24,7 @@ const write = (key, value) => {
 
 // ---------- device preferences (shared by every account in this browser) ----------
 export const PREF_DEFAULTS = {
-  theme: 'system', accent: '#2c67c5', fontSize: 'm', density: 'comfortable', reduceMotion: 'system', caret: 'blue', glass: 'off',
+  theme: 'system', accent: '#2c67c5', fontSize: 'm', reduceMotion: 'system',
   contrast: false, underlineLinks: false, enterSends: true, sidebar: true, notify: false, model: 'ocade'
 }
 export const prefs = () => {
@@ -185,7 +185,7 @@ export function accountStore(accountId) {
     memory: () => ({ enabled: true, online: true, offline: true, items: [], ...read(k('memory'), {}) }),
     setMemory: patch => write(k('memory'), { ...api.memory(), ...patch }),
     settings: () => ({ name: '', instructionsOn: true, about: '', style: '', tone: 'default', personality: 'default', replyLanguage: 'auto', keepOnline: true,
-      confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
+      confirmPhone: true, blocked: [], defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
     setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),

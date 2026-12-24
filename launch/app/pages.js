@@ -6,11 +6,12 @@ import { BUILT_IN, addRecipe, fromLink, removeRecipe, saved, score, shareLink } 
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
 import { LIMITS, install, isInstalled, platform } from './install.js'
-import { devicesFailed, revokeSection, sessionsSection } from './control-pages.js'
+import { browserPermissions, devicesFailed, jobTabs, revokeSection, sessionsSection } from './control-pages.js'
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
 import { answer, busy, load } from './loading.js'
 import { contextMenu } from './ui.js'
+import { startTour } from './onboard.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -106,7 +107,7 @@ function recipesPage(root, shared) {
   const banner = incoming ? h('div', { className: 'banner shared-recipe', role: 'status' }, h('span', { textContent: `Shared with you: ${incoming.title}` }),
     button('Add to my jobs', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
     button('Dismiss', () => c.go('#/recipes'))) : ''
-  root.append(head('Jobs OCADE Control can do again with one press.'), banner,
+  root.append(jobTabs(c, 'recipes', 'Jobs OCADE Control can do again with one press.'), banner,
     h('div', { className: 'toolbar' }, q, pick), list, section('Save your own job', save))
   draw()
 }
@@ -272,36 +273,31 @@ function memoryPanel(root, page) {
     root.replaceChildren(
       page ? head('What OCADE remembers about you. It is stored in this browser for this account only.') : '',
       section('', rows(
-        toggle('mem-on', 'Use memory', 'OCADE adds these notes to your chats so you do not repeat yourself.', m.enabled, v => { s.setMemory({ enabled: v }); draw() }),
-        toggle('mem-online', 'In online chats', 'Notes are sent with your messages to the online model.', m.online, v => s.setMemory({ online: v }), !m.enabled),
-        toggle('mem-offline', 'In offline chats', 'Notes stay on this device.', m.offline, v => s.setMemory({ offline: v }), !m.enabled))),
-      section(`Saved memories (${m.items.length})`, add,
+        toggle('mem-on', 'Remember things about me', 'OCADE adds these notes, and the titles of recent chats, to your online and offline chats, so you do not repeat yourself.', m.enabled && m.online !== false,
+          v => { s.setMemory({ enabled: v, online: v, offline: v, history: v, account: v }); draw(); drawAccount() }))),
+      section(`In this browser (${m.items.length})`, add,
         m.items.length ? rows(...m.items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(item.at) })),
           c.iconButton('edit', 'Edit memory', async () => { const text = await c.ask({ title: 'Edit memory', input: 'Memory', value: item.text, ok: 'Save' }); if (text) { s.setMemory({ items: m.items.map(i => (i.id === item.id ? { ...i, text } : i)) }); draw() } }),
           c.iconButton('trash', 'Delete memory', () => { s.setMemory({ items: m.items.filter(i => i.id !== item.id) }); draw(); c.say('Memory deleted', { label: 'Undo', run: () => { s.setMemory({ items: m.items }); draw() } }) }))))
           : empty('No memories yet', 'Add facts and preferences above.'),
         m.items.length ? h('div', {}, button('Clear all memories', async () => { if (await c.ask({ title: 'Clear all memories?', text: 'This removes every saved memory for this account in this browser. It cannot be undone.', ok: 'Clear all', danger: true })) { s.setMemory({ items: [] }); draw() } }, 'btn small danger')) : ''),
-      section('Chat memory', rows(
-        toggle('mem-history', 'Reference recent chats', 'OCADE sees the titles of your recent chats, so it can pick up where you left off.', m.history !== false, v => s.setMemory({ history: v }), !m.enabled))),
       accountMemory)
   }
   // Account memory lives on the server, so every browser and device signed in to this account shares it.
   const accountMemory = h('div', { className: 'section' })
   const drawAccount = async () => {
     if (!c.state.session) return accountMemory.replaceChildren()
-    const title = h('h2', { textContent: 'Account memory' })
+    const title = h('h2', { textContent: 'On every device' })
     const box = h('div', { className: 'section' })
     accountMemory.replaceChildren(title, box)
     return load(box, { key: 'memory', what: 'Reading your account memory…', size: items => items.length, get: () => answer(c.sb.from('ocade_app_memory').select('id,text,created_at').order('created_at')),
-      draw: (items, again) => { title.textContent = `Account memory (${items.length})`; return accountNotes(items, again) } })
+      draw: (items, again) => { title.textContent = `On every device (${items.length})`; return accountNotes(items, again) } })
   }
   const accountNotes = (items, drawAccount) => {
     const input = h('input', { placeholder: 'Remember on every device, e.g. "I live in Pune"', maxLength: 300, ariaLabel: 'New account memory' })
     input.style.flex = '1'
     input.style.width = 'auto'
-    const m = s.memory()
     return [
-      rows(toggle('mem-account', 'Use account memory', 'Online chats on every device use these notes.', m.account !== false, v => s.setMemory({ account: v }), !m.enabled)),
       h('form', { className: 'row', onsubmit: async e => {
         e.preventDefault()
         const text = input.value.trim()
@@ -357,6 +353,12 @@ function devicesPanel(root, page) {
     }
     const menu = d => [
       !blocked.has(d.id) && { text: 'Send a task', icon: 'control', run: () => { localStorage.setItem('ocade.lastDevice', d.id); c.go('#/control') } },
+      { text: blocked.has(d.id) ? 'Allow OCADE Control' : 'Turn OCADE Control off', icon: blocked.has(d.id) ? 'check' : 'stop', run: () => {
+        const next = new Set(blocked)
+        if (!next.delete(d.id)) next.add(d.id)
+        c.state.store.setSetting('blocked', [...next])
+        draw()
+      } },
       { text: 'Remove', icon: 'trash', danger: true, run: () => remove(d) }]
     const item = d => {
       const on = c.deviceOnline(d)
@@ -429,8 +431,6 @@ function appsPanel(root) {
         // iPhone has neither of these for web apps, so it does not hear about them.
         platform() === 'ios' ? '' : h('p', { className: 'muted fine', textContent: 'Tip: press and hold the OCADE icon for New chat, New task and Stop.' + (platform() === 'android' ? ' In other apps, choose Share, then OCADE.' : '') })),
     pluginsSection(),
-    section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
-      rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
     section('Websites', rows(
       link('library', 'Documentation', 'Install, configure and extend OCADE.', '/docs/', 'Open'),
       link('link', 'Command-line install', 'The OCADE agent for terminals, desktop and messaging apps.', '/docs/', 'Guide'),
@@ -438,14 +438,6 @@ function appsPanel(root) {
 }
 
 // Servers the Companion can start on a computer for OCADE Control (it picks them by itself when useful).
-const LOCAL_MCP = [
-  ['Windows desktop', 'uvx windows-mcp', 'Any Windows app through UI Automation.'],
-  ['Browser', 'npx -y @playwright/mcp@latest', 'Websites through a real browser engine.'],
-  ['Files', 'npx -y @modelcontextprotocol/server-filesystem ~', 'Read, write and search files.'],
-  ['Git', 'uvx mcp-server-git', 'Repositories, commits and branches.'],
-  ['Excel files', 'npx -y @negokaz/excel-mcp-server', 'Read and write workbooks without Excel.'],
-  ['Blender', 'uvx blender-mcp', 'Scenes and objects, with the Blender add-on running.']
-]
 // ---------- Plugins: services online chat can use (MCP servers, signed in with OAuth) ----------
 const PLUGIN_ERRORS = {
   connector_unreachable: 'OCADE could not reach that server, or it refused the key. Check the address and key.',
@@ -600,29 +592,25 @@ export const SECTIONS = [
   { id: 'general', group: 'General', title: 'General', draw: general },
   { id: 'language', group: 'General', title: 'Language', draw: language },
   { id: 'notifications', group: 'General', title: 'Notifications', draw: notifications },
-  { id: 'shortcuts', group: 'General', title: 'Keyboard shortcuts', draw: shortcuts },
   { id: 'appearance', group: 'Appearance', title: 'Appearance', draw: appearance },
   { id: 'accessibility', group: 'Appearance', title: 'Accessibility', draw: accessibility },
-  { id: 'profile', group: 'About you', title: 'Profile', draw: profile },
-  { id: 'personalization', group: 'About you', title: 'Personalization', draw: personalization },
-  { id: 'instructions', group: 'About you', title: 'Custom instructions', draw: instructions },
+  { id: 'personalization', group: 'About you', title: 'You and your style', draw: personalization },
   { id: 'memory', group: 'About you', title: 'Memory', draw: el => memoryPanel(el, false) },
   { id: 'privacy', group: 'Privacy and data', title: 'Privacy', draw: privacy },
   { id: 'data', group: 'Privacy and data', title: 'Data controls', draw: data },
-  { id: 'security', group: 'Privacy and data', title: 'Security', draw: security },
   { id: 'account', group: 'Account and plan', title: 'Account', draw: account },
   { id: 'usage', group: 'Account and plan', title: 'Usage', draw: usage },
   { id: 'subscription', group: 'Account and plan', title: 'Subscription', draw: subscription },
   { id: 'keys', group: 'Account and plan', title: 'API keys', draw: keysPanel },
-  { id: 'offline', group: 'Offline chat', title: 'Offline intelligence', draw: offlineSection },
-  { id: 'storage', group: 'Offline chat', title: 'Model storage', draw: storage },
-  { id: 'control', group: 'OCADE Control', title: 'OCADE Control permissions', draw: controlPermissions },
-  { id: 'help', group: 'Help', title: 'Help and support', draw: help },
+  { id: 'offline', group: 'Offline chat', title: 'Offline chat', draw: offlineSection },
+  { id: 'control', group: 'OCADE Control', title: 'OCADE Control', draw: controlPermissions },
+  { id: 'help', group: 'Help', title: 'Help', draw: help },
+  { id: 'shortcuts', group: 'Help', title: 'Keyboard shortcuts', draw: shortcuts },
   { id: 'about', group: 'Help', title: 'About OCADE', draw: about }
 ]
 const GLYPH = { General: 'settings', Appearance: 'sun', 'About you': 'user', 'Privacy and data': 'shield', 'Account and plan': 'key', 'Offline chat': 'offline', 'OCADE Control': 'control', Help: 'chat' }
-// Old addresses of two pages that OCADE Control's Manage menu opens.
-const MOVED = { devices: '#/devices', apps: '#/apps' }
+// Old addresses still lead to the place that took them in.
+const MOVED = { devices: '#/devices', apps: '#/apps', profile: '#/settings/personalization', instructions: '#/settings/personalization', security: '#/settings/account', storage: '#/settings/offline' }
 function settings(root, id) {
   if (MOVED[id]) return c.go(MOVED[id])
   const current = SECTIONS.find(s => s.id === id)
@@ -655,17 +643,7 @@ const pref = (key, value) => {
 const account_ = () => c.state.store
 
 function general(root) {
-  const s = account_().settings()
-  const view = localStorage.getItem('ocade.view') || 'auto'
-  root.append(rows(
-    choose('g-mode', 'New chats open in', 'The mode New chat uses from outside a chat.', s.defaultMode, [['online', 'Online chat'], ['offline', 'Offline chat']], v => account_().setSetting('defaultMode', v)),
-    toggle('g-enter', 'Enter sends the message', 'Off: Enter adds a line and Ctrl+Enter sends.', prefs().enterSends, v => setPref('enterSends', v)),
-    toggle('g-title', 'Name chats automatically', 'From the first message. You can rename any chat.', s.autoTitle, v => account_().setSetting('autoTitle', v)),
-    choose('g-view', 'Layout', 'Automatic picks phone or computer from your device.', view, [['auto', 'Automatic'], ['phone', 'Phone'], ['pc', 'Computer']], v => {
-      if (v === 'auto') localStorage.removeItem('ocade.view')
-      else localStorage.setItem('ocade.view', v)
-      location.reload()
-    })))
+  root.append(rows(toggle('g-enter', 'Enter sends the message', 'Off: Enter adds a line and Ctrl+Enter sends.', prefs().enterSends, v => setPref('enterSends', v))))
 }
 const ACCENTS = [['#2c67c5', 'Blue'], ['#0d0d0d', 'Black'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red']]
 function appearance(root) {
@@ -675,25 +653,23 @@ function appearance(root) {
     const b = h('button', { type: 'button', className: 'swatch', role: 'radio', ariaLabel: name, title: name, ariaChecked: String(prefs().accent === hex), onclick: () => { pref('accent', hex); drawSwatches() } })
     b.style.background = hex
     return b
-  }), h('input', { type: 'color', value: prefs().accent, ariaLabel: 'Custom accent colour', title: 'Custom colour', onchange: e => { pref('accent', e.target.value); drawSwatches() } }))
+  }))
   drawSwatches()
   root.append(rows(
     choose('a-theme', 'Theme', 'System follows your device setting.', p.theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], v => pref('theme', v)),
-    choose('a-glass', 'Glass', 'Frosted panels over a soft gradient.', p.glass, [['off', 'Off'], ['frost', 'Frost'], ['sky', 'Sky blue'], ['ice', 'Ice blue'], ['pearl', 'Pearl white'], ['ocean', 'Ocean'], ['lilac', 'Lilac'], ['mint', 'Mint'], ['peach', 'Peach'], ['sunrise', 'Sunrise'], ['aurora', 'Aurora'], ['dusk', 'Dusk']], v => pref('glass', v)),
-    h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Accent colour' }), h('small', { textContent: 'Used for primary buttons and selections.' })), swatches),
-    choose('a-caret', 'Cursor colour in dark mode', 'Light mode always uses black.', p.caret, [['blue', 'Blue'], ['white', 'White']], v => pref('caret', v)),
-    choose('a-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v)),
-    choose('a-density', 'Density', 'Compact fits more on screen.', p.density, [['comfortable', 'Comfortable'], ['compact', 'Compact']], v => pref('density', v))),
-    h('div', {}, button('Reset appearance', () => { for (const k of ['theme', 'glass', 'accent', 'caret', 'fontSize', 'density']) setPref(k, PREF_DEFAULTS[k]); c.applyPrefs(); c.refresh() })))
+    h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Accent colour' }), h('small', { textContent: 'Used for the main button of a screen.' })), swatches),
+    choose('a-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v))),
+    h('div', {}, button('Reset appearance', () => { for (const k of ['theme', 'accent', 'fontSize']) setPref(k, PREF_DEFAULTS[k]); c.applyPrefs(); c.refresh() })))
 }
 function personalization(root) {
   const s = account_().settings()
   const name = h('input', { id: 'p-name', value: s.name, maxLength: 60, placeholder: 'Your name', onchange: () => { account_().setSetting('name', name.value.trim()); c.useAccount(c.state.account) } })
   root.append(rows(
     h('div', { className: 'stack' }, h('label', { htmlFor: 'p-name', textContent: 'What should OCADE call you?' }), name),
-    choose('p-voice', 'Tone', 'How OCADE talks to you. Also: /tone in the message box.', s.personality, [['default', 'Default'], ['friendly', 'Friendly'], ['professional', 'Professional'], ['strict', 'Strict'], ['romantic', 'Warm and affectionate'], ['debate', 'Debate partner']], v => account_().setSetting('personality', v)),
+    choose('p-voice', 'Tone', 'How OCADE talks to you. Also: /tone in the message box.', s.personality, [['default', 'Default'], ['friendly', 'Friendly'], ['professional', 'Professional'], ['strict', 'Strict']], v => account_().setSetting('personality', v)),
     choose('p-tone', 'Response length', 'Applies to online and offline chats.', s.tone, [['default', 'Default'], ['concise', 'Concise'], ['detailed', 'Detailed']], v => account_().setSetting('tone', v))),
-    h('p', { className: 'muted', textContent: 'Personalization is part of your custom instructions and is sent with online chats while instructions are on.' }))
+    section('Custom instructions'))
+  instructions(root.lastChild)
 }
 function instructions(root) {
   const s = account_().settings()
@@ -756,7 +732,6 @@ function shortcuts(root) {
     h('p', { className: 'muted', textContent: 'On a Mac, use ⌘ instead of Ctrl.' }))
 }
 function privacy(root) {
-  const s = account_().settings()
   root.append(
     section('Where your data goes', rows(
       line('Offline chats, files and memory', 'Stay in this browser. Offline chat never sends anything over the internet.'),
@@ -766,9 +741,7 @@ function privacy(root) {
       try { await setSync(c, v); c.say(v ? 'Chats now follow you to every device where you turn this on.' : 'The copies in your account were deleted.') } catch (e) { c.say(e.message); c.refresh() }
     }, !c.online()))) : '',
     section('Problem reports', rows(toggle('pv-crash', 'Send crash and error reports', 'Off unless you turn it on. A report has the error text and version. It never has your chats, files, name or account.', prefs().crashReports, v => setPref('crashReports', v)))),
-    section('Controls', rows(
-      toggle('pv-mem', 'Send memory with online chats', 'Off keeps memory for offline chats only.', account_().memory().online, v => account_().setMemory({ online: v })),
-      toggle('pv-ins', 'Send custom instructions', 'Applies to online and offline chats.', s.instructionsOn, v => account_().setSetting('instructionsOn', v)))),
+    browserPermissions(c),
     h('p', {}, h('a', { href: '/what-leaves', target: '_blank', textContent: 'What leaves your device' }), ' · ', h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
 }
 function data(root) {
@@ -788,8 +761,7 @@ function data(root) {
         account = mine
       }
       c.download('ocade-my-data.json', new Blob([JSON.stringify({ exported: new Date().toISOString(), account, thisBrowser: { conversations: s.all(), projects: s.folders(), memory: s.memory(), settings: s.settings() } }, null, 2)], { type: 'application/json' }))
-    }, 'btn small primary')), line('Export chats', 'Chats, projects, memory and settings from this browser as JSON.', exportAll),
-      line('Delete account', 'Deletes your account and everything in it, on every device.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
+    }, 'btn small primary')), line('Export chats', 'Chats, projects, memory and settings from this browser as JSON.', exportAll)),
     chatManager(s),
     sharedLinks(),
     section(`Archived chats (${archived.length})`, archived.length ? rows(...archived.map(x => h('div', {}, h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: c.MODES[x.mode] })),
@@ -857,11 +829,11 @@ function sharedLinks() {
   }, get: () => answer(c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false })).then(links => (Array.isArray(links) ? links : [])) })
   return box
 }
-function security(root) {
+function account(root) {
   const signedIn = Boolean(c.state.session)
-  root.append(rows(
-    line('Signed in as', c.state.account.email + (signedIn ? '' : ' (offline: not verified until you reconnect)')),
-    line('Sign-in method', 'Google, a one-time email code, or a password if you set one.'),
+  const known = c.knownAccounts()
+  root.append(
+    rows(line('Email', c.state.account.email, c.state.session ? '' : h('span', { className: 'pill', textContent: 'Offline' })),
     line('Password', 'Sign in with your email and a password. At least 10 characters; a long phrase is best.', button('Set password', async () => {
       const pw = await c.ask({ title: 'Set a password', input: 'New password', type: 'password', ok: 'Save password' })
       if (!pw) return
@@ -873,15 +845,9 @@ function security(root) {
       if (!(await c.ask({ title: 'Sign out everywhere?', text: 'You will need to sign in again on each device.', ok: 'Sign out everywhere', danger: true }))) return
       await c.signOutEverywhere()
     }, 'btn small danger', { disabled: !signedIn || !c.online() })),
-    line('Paired devices', `${c.state.devices.length} device${c.state.devices.length === 1 ? '' : 's'} can run tasks for you.`, h('a', { className: 'btn small', href: '#/settings/devices', textContent: 'Review' })),
-    c.state.staff ? line('Staff dashboard', 'Administration for staff and the owner.', h('a', { className: 'btn small', href: '/admin', textContent: 'Open' })) : ''))
-}
-function account(root) {
-  const known = c.knownAccounts()
-  root.append(
-    rows(line('Email', c.state.account.email), line('Status', c.state.session ? 'Signed in' : 'Offline: using this browser\'s saved data'),
       line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session })),
       line('Delete account', 'Permanently deletes your account, devices, tasks, memory and connectors everywhere, and this browser\'s data.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
+    c.state.staff ? rows(line('Staff dashboard', 'Administration for staff and the owner.', h('a', { className: 'btn small', href: '/admin', textContent: 'Open' }))) : '',
     section('Accounts in this browser', h('p', { className: 'muted', textContent: 'Each account keeps its own chats, files and memory. Offline, you can open any of them here.' }),
       rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: a.email[0].toUpperCase() }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
         a.id !== c.state.account.id && !c.state.session ? button('Use offline', () => c.useAccount(a)) : '',
@@ -890,11 +856,6 @@ function account(root) {
           await c.forget(a.id)
           c.refresh()
         }, 'btn small danger') : '')))))
-}
-function profile(root) {
-  const s = account_().settings()
-  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: (s.name || c.state.account.email)[0].toUpperCase() }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
-  personalization(root)
 }
 function usage(root) {
   const box = h('div')
@@ -977,17 +938,17 @@ async function keysPanel(root) {
   }
   return load(box, { key: 'keys', what: 'Reading your keys…', kind: 'form', get: () => c.api('byok-status', {}), draw: panel })
 }
-async function offlineSection(root) {
+async function offlineSection(page) {
+  const root = h('div')
+  const room = h('div', { className: 'section' })
+  page.append(root, room)
   const draw = async () => {
     const ready = await c.offline.isReady()
     const reason = ready ? '' : await c.offline.unsupportedReason()
-    const m = c.offline.metrics
     const installing = c.state.installing
     root.replaceChildren(rows(
       line('Status', ready ? 'Installed. Offline chat works without internet.' : installing ? 'Downloading…' : reason || 'Not installed.',
         h('span', { className: 'pill ' + (ready ? 'ok' : installing ? 'run' : ''), textContent: ready ? 'Ready' : installing ? 'Downloading' : 'Not set up' })),
-      line('Model', 'OCADE on-device model (text and images).'),
-      line('Runtime', ready ? m.engine ? `Running on ${m.engine === 'gpu' ? 'the graphics processor (WebGPU)' : 'the processor (WebAssembly)'}${m.tokensPerSec ? `, ${m.tokensPerSec.toFixed(1)} tokens per second` : ''}.` : 'Loads the first time you send an offline message.' : '—'),
       installing ? h('div', { className: 'stack' }, h('span', { textContent: 'Downloading' }), h('div', { className: 'meter' }, h('div')), button('Pause download', () => installing.abort())) : '',
       h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: ready ? 'Remove the model' : 'Install' }), h('small', { textContent: ready ? 'Frees its storage. Your offline chats are kept.' : 'Requires internet once. Interrupted downloads resume.' })),
         ready ? button('Remove', async () => { if (await c.removeOffline()) draw() }, 'btn small danger') : button('Download', () => c.setupOffline(), 'btn small primary', { disabled: Boolean(installing || reason) || !c.online() || !c.state.session })),
@@ -1001,15 +962,13 @@ async function offlineSection(root) {
   document.addEventListener('ocade:offline-progress', onProgress)
   addEventListener('hashchange', () => document.removeEventListener('ocade:offline-progress', onProgress), { once: true })
   await draw()
-}
-async function storage(root) {
   const est = (await navigator.storage?.estimate?.()) ?? {}
   const persisted = (await navigator.storage?.persisted?.()) ?? false
   const model = (await c.offline.installedFiles()) || []
   const userFiles = await files.list(c.state.account.id).catch(() => [])
   const meter = h('div', { className: 'meter' }, h('div'))
   meter.firstChild.style.width = est.quota ? Math.min(100, (est.usage / est.quota) * 100) + '%' : '0'
-  root.append(rows(
+  room.append(h('h2', { textContent: 'Storage' }), rows(
     h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: 'Browser storage used by ocade.in' }), h('strong', { textContent: est.quota ? `${size(est.usage)} of ${size(est.quota)}` : 'Unknown' })), meter),
     line('Offline model', model.length ? model.map(f => `${f.name} (${size(f.size)})`).join(', ') : 'Not installed'),
     line('Your files', `${userFiles.length} file${userFiles.length === 1 ? '' : 's'}, ${size(userFiles.reduce((n, f) => n + f.size, 0))}`, h('a', { className: 'btn small', href: '#/files', textContent: 'Manage' })),
@@ -1018,26 +977,19 @@ async function storage(root) {
 }
 function controlPermissions(root) {
   const s = account_().settings()
-  const blocked = new Set(s.blocked)
   root.append(
     rows(
       toggle('cp-phone', 'Ask before sending a task to a phone', 'Phones are tapped and typed on directly.', s.confirmPhone, v => account_().setSetting('confirmPhone', v)),
       choose('cp-calls', 'Limit for each task', 'A task stops when it has used this many AI model calls. Saved skills use none.', String(prefs().maxCalls || ''), [['', 'No limit'], ['10', '10 calls'], ['25', '25 calls'], ['50', '50 calls'], ['100', '100 calls']], v => setPref('maxCalls', v ? Number(v) : 0)),
       toggle('cp-background', 'Work only in the background', 'OCADE never uses your mouse or keyboard and never brings a window to the front. A step that cannot be done that way is left out, and OCADE says so.', Boolean(prefs().background), v => setPref('background', v)),
-      toggle('cp-race', 'Try two ways at once', 'For hard computer tasks: two methods work on separate copies, and the first checked result is kept. Uses about twice the model calls.', Boolean(prefs().race), v => setPref('race', v)),
       line('Always asked first', 'Paying, deleting, sending, changing passwords and administrator rights. No setting turns this off.'),
       line('Apps', 'Allow once, Always allow or Deny, for each app.', h('a', { className: 'btn small', href: '#/permissions', textContent: 'Review' })),
-      line('Stopping', 'Stop everything in the app, Ctrl+Alt+Q or Pause on the computer, or Stop in the OCADE bubble on the phone. Every agent stops in under a second.')),
-    section('Devices OCADE Control may use', deviceList(c.state.devices.length && rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
-      const next = new Set(account_().settings().blocked)
-      v ? next.delete(d.id) : next.add(d.id)
-      account_().setSetting('blocked', [...next])
-    }))), empty('No devices connected', 'Connect a computer or phone to control it.', button('Connect a device', c.pair, 'btn small primary')), () => { c.refresh(); return [] })))
+      line('Stopping', 'Stop everything in the app, Ctrl+Alt+Q or Pause on the computer, or Stop in the OCADE bubble on the phone. Every agent stops in under a second.')))
 }
 function help(root) {
   root.append(rows(
     line('Documentation', 'Guides for every OCADE feature.', h('a', { className: 'btn small', href: '/docs/', target: '_blank', textContent: 'Open' })),
-    line('Keyboard shortcuts', '', h('a', { className: 'btn small', href: '#/settings/shortcuts', textContent: 'View' })),
+    line('Take the tour', 'Shows where things are, on the real screen.', button('Start', () => { c.go('#/online'); setTimeout(() => startTour(c), 300) })),
     line('Report a problem', 'Describe what happened and what you expected.', h('a', { className: 'btn small', href: 'https://github.com/CARCC-OCADE/OCADE-AGI/issues', target: '_blank', rel: 'noopener', textContent: 'Open an issue' })),
     line('Security issues', 'Report privately, never in a public issue.', h('a', { className: 'btn small', href: 'mailto:security@carcc.com', textContent: 'Email' }))))
 }

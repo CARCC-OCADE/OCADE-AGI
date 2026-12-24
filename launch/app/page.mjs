@@ -78,10 +78,9 @@ export const appHtml = (key, v, boot) => `<!doctype html>
     <header class="topbar">
       <button class="icon-btn open-side" data-action="toggle-sidebar" aria-label="Open sidebar" title="Open sidebar (Ctrl+Shift+S)" data-icon="menu"></button>
       <h1 id="view-title" class="view-title">OCADE</h1>
-      <button id="manage" class="model-pick" type="button" aria-haspopup="menu" title="Devices, skills, activity, permissions and apps" hidden>Manage</button>
+      <button id="manage" class="model-pick" type="button" aria-haspopup="menu" title="Devices, activity, permissions and apps" hidden>Manage</button>
       <div id="top-actions" class="top-actions"></div>
-      <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell"><span id="bell-count" class="count" hidden></span></button>
-      <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>
+      <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell" hidden><span id="bell-count" class="count" hidden></span></button>
     </header>
     <div id="maintenance" class="strip warn" role="status" hidden>OCADE is being updated. Online features are paused for a few minutes; offline chat keeps working.</div>
     <div id="update-strip" class="strip update" role="status" hidden></div>

@@ -21,13 +21,13 @@ test('online chat renders answers and keeps per-message controls', async ({ page
   await expect(page.locator('#view-title')).toHaveText('Show me some formatting please')
   await expect(page.locator('#messages .codeblock pre')).toHaveText('console.log(1)')
   await expect(page.locator('#history .convo')).toHaveCount(1)
-  // Rating toggles, regenerate replaces the answer, delete has an undo.
+  // Under an answer: copy and another try in sight, the rest in one menu. Regenerate replaces the answer.
   const answer = page.locator('#messages .msg.assistant').last()
   await answer.hover()
+  await expect(answer.locator('.actions button')).toHaveCount(3)
   await answer.getByRole('button', { name: 'More actions' }).click()
-  await page.getByRole('menuitem', { name: 'Good response' }).click()
-  await answer.getByRole('button', { name: 'More actions' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Remove good rating' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Save this answer' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Continue|response|rating/ })).toHaveCount(0) // nothing was cut off, and nobody received ratings
   await page.keyboard.press('Escape')
   await answer.getByRole('button', { name: 'Regenerate' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
@@ -319,8 +319,6 @@ test('appearance settings apply at once and persist', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#0d9488')
   const caret = () => page.evaluate(() => getComputedStyle(document.querySelector('input, textarea')).caretColor)
   expect(await caret()).toBe('rgb(44, 103, 197)')
-  await page.getByLabel('Cursor colour in dark mode').selectOption('white')
-  expect(await caret()).toBe('rgb(255, 255, 255)')
   await page.getByLabel('Theme').selectOption('light')
   expect(await caret()).toBe('rgb(13, 13, 13)')
 })
@@ -564,7 +562,7 @@ test('attachments are checked by their bytes: PDFs go to the model, Word is read
   expect(last.text).toContain('setup.pdf: a program or script. OCADE kept the file but did not open or run it.')
 })
 
-test('a first sign-in accepts the terms and can ask at once; the tour opens from the profile menu', async ({ page }) => {
+test('a first sign-in accepts the terms and can ask at once; the tour opens from Help', async ({ page }) => {
   const backend = await mockBackend(page, { fresh: true })
   await page.goto('/app#/online')
   const terms = page.locator('#terms-dialog')
@@ -579,8 +577,8 @@ test('a first sign-in accepts the terms and can ask at once; the tour opens from
   await expect(page.locator('#prompt')).toBeEnabled()
   await expect(card).toHaveCount(0)
   if (!wide({ viewport: page.viewportSize() })) await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await page.locator('#profile').click()
-  await page.getByRole('menuitem', { name: 'Take the tour' }).click()
+  await page.goto('/app#/settings/help')
+  await page.locator('#page').getByRole('button', { name: 'Start' }).click()
   await expect(card).toBeVisible()
   await expect(card).toContainText('1 of')
   await card.getByRole('button', { name: 'Next' }).click()
@@ -707,21 +705,15 @@ test('a running task can be steered without stopping it', async ({ page }) => {
   await expect.poll(() => backend.calls.steer).toEqual({ p_task: 'task-1', p_text: 'Make the car red' })
 })
 
-test('glass gradient themes switch live and persist', async ({ page }) => {
+test('choices that are gone do not linger: a browser that still has them looks like any other', async ({ page }) => {
   await mockBackend(page)
+  await page.addInitScript(() => localStorage.setItem('ocade.prefs', JSON.stringify({ glass: 'sky', density: 'compact', caret: 'white', theme: 'light' })))
+  await page.addInitScript(() => localStorage.setItem('ocade.view', 'phone'))
   await open(page, '#/settings/appearance')
-  await page.getByLabel('Glass').selectOption('sky')
-  await expect(page.locator('html')).toHaveAttribute('data-glass', 'sky')
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain('gradient')
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backdropFilter)).toContain('blur')
-  await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-glass', 'sky')
-  for (const theme of ['ice', 'pearl', 'ocean', 'lilac', 'mint', 'peach', 'sunrise']) {
-    await page.getByLabel('Glass').selectOption(theme)
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain('gradient')
-  }
-  await page.getByLabel('Glass').selectOption('off')
   await expect(page.locator('html')).not.toHaveAttribute('data-glass', /./)
+  await expect(page.locator('html')).not.toHaveAttribute('data-density', /./)
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toBe('none')
+  await expect(page.locator('#page').getByText(/Glass|Density|Cursor colour|Custom colour/)).toHaveCount(0)
 })
 
 test('a long paste becomes a text file attachment; a short one stays in the box', async ({ page }) => {
@@ -747,10 +739,10 @@ test('a long paste becomes a text file attachment; a short one stays in the box'
 test('the chosen tone travels with online chats', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/settings/personalization')
-  await page.getByLabel('Tone').selectOption('debate')
+  await page.getByLabel('Tone').selectOption('strict')
   await page.goto('/app#/online')
   await sendChat(page, 'Cats are better than dogs')
-  expect(backend.calls.chat[0].messages[0].text).toContain('sharp debater')
+  expect(backend.calls.chat[0].messages[0].text).toMatch(/strict/i)
 })
 
 test('slash commands: the list filters, Tab completes, /plan and /tone run, /compact summarises', async ({ page }) => {
@@ -887,20 +879,17 @@ test('@ picks the apps a Control task may use, and the permission mode travels w
   await expect(page.locator('.scope-chip')).toHaveCount(0)
 })
 
-test('an answer downloads as Markdown or Word, and a chat continues as a Control task', async ({ page }) => {
+test('an answer is shared as Word, and a chat continues as a Control task', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/online')
   await sendChat(page, 'Plan a budget sheet')
   const answer = page.locator('#messages .msg.assistant').last()
   await answer.hover()
   await answer.getByRole('button', { name: 'More actions' }).click()
-  const md = page.waitForEvent('download')
-  await page.getByRole('menuitem', { name: 'Download as Markdown' }).click()
-  expect((await md).suggestedFilename()).toBe('Plan-a-budget-sheet.md')
-  await answer.hover()
-  await answer.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Share' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Save as Word', 'Save as PDF'])
   const word = page.waitForEvent('download')
-  await page.getByRole('menuitem', { name: 'Download as Word' }).click()
+  await page.getByRole('menuitem', { name: 'Save as Word' }).click()
   const file = await word
   expect(file.suggestedFilename()).toBe('Plan-a-budget-sheet.docx')
   const bytes = await new Promise(r => file.createReadStream().then(s => { const parts = []; s.on('data', d => parts.push(d)); s.on('end', () => r(Buffer.concat(parts))) }))

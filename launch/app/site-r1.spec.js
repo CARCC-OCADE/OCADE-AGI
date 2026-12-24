@@ -402,8 +402,8 @@ test.describe('site r1', () => {
     await page.setViewportSize({ width: 375, height: 700 })
     await mockBackend(page, { fresh: true })
     await page.goto('/app'); await page.check('#terms-agree'); await page.click('#terms-accept')
-    // The tour no longer starts by itself: it is opened from the profile menu.
-    await page.click('.open-side'); await page.click('#profile'); await page.getByRole('menuitem', { name: 'Take the tour' }).click()
+    // The tour no longer starts by itself: it is opened from Help.
+    await page.goto('/app#/settings/help'); await page.locator('#page').getByRole('button', { name: 'Start' }).click()
     await expect(page.locator('#tour .tour-card')).toBeVisible()
     await expect(page.locator('#tour')).not.toContainText('Ctrl', { timeout: 1500 })
   })

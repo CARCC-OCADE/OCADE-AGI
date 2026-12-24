@@ -161,7 +161,7 @@ test('the menu holds the places people use; what belongs to OCADE Control is one
   await expect(page.locator('#manage')).toBeHidden() // in a chat it has nothing to do
   await side.getByRole('link', { name: 'OCADE Control' }).click()
   await person.tap(page.getByRole('button', { name: 'Manage' }))
-  await expect(page.getByRole('menuitem')).toHaveText(['Connected devices', 'Skills', 'Activity', 'Permissions', 'Apps and connectors'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Connected devices', 'Activity', 'Permissions', 'Apps and connectors'])
   await person.tap(page.getByRole('menuitem', { name: 'Permissions' }))
   await expect(page.locator('#view-title')).toHaveText('Permissions')
   // The menu shows where this page belongs, and the same button leads to its neighbours, by keyboard too.
@@ -246,4 +246,33 @@ test('search finds a tool by the name people know', async ({ page }) => {
     await expect(page.locator('#palette-results [aria-selected=true]')).toContainText(name)
     await page.keyboard.press('Escape')
   }
+})
+
+// The owner's rule for a place that moved: its old address still leads to what it held (reports/old-and-new-places.md).
+for (const [old, now, holds] of [
+  ['#/offline', /#\/offline$/, page => page.locator('#offline-setup')],
+  ['#/library', /#\/library$/, page => page.getByLabel('Search saved answers')],
+  ['#/recipes', /#\/recipes$/, page => page.getByLabel('Find a job')],
+  ['#/skills', /#\/skills$/, page => page.getByRole('button', { name: 'Start recording' })],
+  ['#/skills/automations', /#\/skills\/automations$/, page => page.getByRole('tab', { name: 'When this, do that', selected: true })],
+  ['#/skills/files', /#\/skills\/files$/, page => page.getByRole('heading', { name: 'Private index' })],
+  ['#/activity', /#\/activity$/, page => page.getByText('Task finished')],
+  ['#/permissions', /#\/permissions$/, page => page.getByLabel('App or site')],
+  ['#/devices', /#\/devices$/, page => page.locator('[data-devices=pc]').getByText('Studio PC')],
+  ['#/apps', /#\/apps$/, page => page.getByText('OCADE Companion for Windows')],
+  ['#/memory', /#\/memory$/, page => page.getByRole('textbox', { name: 'New memory' })],
+  ['#/settings/profile', /#\/settings\/personalization$/, page => page.getByLabel('What should OCADE call you?')],
+  ['#/settings/instructions', /#\/settings\/personalization$/, page => page.getByLabel('How should OCADE respond?')],
+  ['#/settings/security', /#\/settings\/account$/, page => page.getByRole('button', { name: 'Set password' })],
+  ['#/settings/storage', /#\/settings\/offline$/, page => page.getByText('Browser storage used by ocade.in')],
+  ['#/settings/devices', /#\/devices$/, page => page.locator('[data-devices=pc]').getByText('Studio PC')],
+  ['#/settings/apps', /#\/apps$/, page => page.getByText('OCADE Companion for Windows')],
+  ['#/settings/shortcuts', /#\/settings\/shortcuts$/, page => page.getByText('Search chats and commands')],
+  ['#/study', /#\/study$/, page => page.locator('.study-sources, .study')],
+  ['#/code', /#\/code$/, page => page.locator('.madee')]
+]) test(`old address ${old} still leads to what it held`, async ({ page }) => {
+  await mockBackend(page)
+  await open(page, old)
+  await expect(page).toHaveURL(now)
+  await expect(page.locator('#app').locator(holds(page)).first()).toBeVisible({ timeout: 15000 })
 })

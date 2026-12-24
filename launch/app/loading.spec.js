@@ -50,7 +50,7 @@ const PLACES = [
   ['a shared skill', '#/skills/abcdefghijklmnop12345678', '/skill-get', '.steps'],
   ['time machine', '#/activity/time', '/ocade_app_tasks', '.split-item span'],
   ['signed-in browsers in Devices', '#/devices', '/ocade_app_my_sessions', '[aria-label="Sign out Safari on iPhone"]'],
-  ['account memory', '#/settings/memory', '/ocade_app_memory', '#mem-account'],
+  ['account memory', '#/settings/memory', '/ocade_app_memory', '[aria-label="New account memory"]'],
   ['shared links', '#/settings/data', '/ocade_app_shares', '.section'],
   ['usage', '#/settings/usage', '/ocade_app_my_usage', '.meter'],
   ['API keys', '#/settings/keys', '/byok-status', '#byok-key']

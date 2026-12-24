@@ -108,7 +108,8 @@ function appRules(box) {
   }
   return load(box, { key: 'rules', what: 'Reading your app rules…', size: data => data.length, get: () => answer(c.sb.from('ocade_app_rules').select('app,rule').order('app')), draw })
 }
-export async function permissionsPage(root, ctx) {
+/** What this browser lets OCADE use: a part of Settings, Privacy. */
+export function browserPermissions(ctx) {
   c = ctx
   const here = h('div', { className: 'rows', id: 'permissions-here' })
   const redraw = async () => {
@@ -117,15 +118,18 @@ export async function permissionsPage(root, ctx) {
     here.replaceChildren(...all)
     if (held) document.getElementById(held)?.focus({ preventScroll: true })
   }
+  redraw()
+  return section(isInstalled() ? 'This app may use' : 'This browser may use', h('p', { className: 'muted', textContent: 'OCADE asks only when a feature needs it. Saying no to one never stops the others.' }), here)
+}
+export async function permissionsPage(root, ctx) {
+  c = ctx
   const apps = h('div', { className: 'section' })
-  root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'What OCADE may use, and why. It asks only when a feature needs it. Saying no to one never stops the others.' })),
-    section(isInstalled() ? 'This app' : 'This browser', here))
-  await redraw()
-  if (!c.state.session || !navigator.onLine) return
-  if (!(await devicesHere(root))) return
-  root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))),
-    section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
+  root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'Which apps OCADE Control may use, and what each device lets it do.' })))
+  const browser = section('Microphone, camera and more in this browser', rows(line('This browser', 'Notifications, microphone, camera, location, files and clipboard.', h('a', { className: 'btn small', href: '#/settings/privacy', textContent: 'Review' }))))
+  if (needsNet(root)) return root.append(browser)
+  root.append(section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
   appRules(apps)
+  if (await devicesHere(root)) root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))), browser)
 }
 
 // ---------- Activity ----------
@@ -223,12 +227,14 @@ async function timeMachine(root) {
 }
 
 // ---------- Skills ----------
+const JOBS = [['recipes', 'Saved jobs'], ['skills', 'Skills'], ['skills/automations', 'When this, do that'], ['skills/files', 'Ask my PC']]
+/** Everything OCADE can repeat is one place with four parts. */
+export const jobTabs = ({ el }, now, text) => el('div', { className: 'page-head' }, el('div', { className: 'seg', role: 'tablist', ariaLabel: 'Saved jobs' },
+  ...JOBS.map(([view, title]) => el('a', { role: 'tab', href: '#/' + view, textContent: title, ariaSelected: String(view === now) }))), el('p', { className: 'muted', textContent: text }))
 export async function skillsPage(root, ctx, id) {
   c = ctx
-  const VIEWS = [['', 'Skills'], ['automations', 'When this, do that'], ['files', 'Ask my PC']]
-  if (id && !VIEWS.some(([v]) => v === id)) return sharedSkill(root, id)
-  root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'Jobs your computer repeats by itself, with no AI model and no internet.' }),
-    h('div', { className: 'seg', role: 'tablist', ariaLabel: 'Skill views' }, ...VIEWS.map(([v, text]) => h('a', { role: 'tab', href: '#/skills' + (v && '/' + v), textContent: text, ariaSelected: String((id || '') === v) })))))
+  if (id && !['automations', 'files'].includes(id)) return sharedSkill(root, id)
+  root.append(jobTabs(ctx, 'skills' + (id ? '/' + id : ''), 'Jobs your computer repeats by itself, with no AI model and no internet.'))
   if (needsNet(root) || !(await devicesHere(root))) return
   if (!computers(c).length) return root.append(noComputer())
   const box = h('div')

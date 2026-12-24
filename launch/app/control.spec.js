@@ -126,21 +126,25 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
     test('permissions: every one has a reason, a state and a choice; denying one leaves the rest', async ({ page, context, browserName }) => {
       const backend = await mockBackend(page)
       if (browserName !== 'firefox') await context.grantPermissions(['microphone']) // Firefox gets it from playwright.config.js
-      await open(page, '#/permissions')
+      await open(page, '#/settings/privacy')
       const row = name => page.locator('#permissions-here .permission', { has: page.getByText(name, { exact: true }) })
       for (const name of ['Notifications', 'Microphone', 'Camera', 'Location', 'Files', 'Clipboard']) await expect(row(name)).toBeVisible()
       await expect(row('Microphone').locator('.pill')).toHaveText('Allowed')
-      const mic = page.getByRole('checkbox', { name: 'Microphone' })
+      const mic = page.getByRole('checkbox', { name: 'Microphone', exact: true })
       await expect(mic).toBeChecked()
       await mic.press('Space')
       await expect(row('Microphone').locator('.pill')).toHaveText('Denied')
       await expect(toast(page)).toContainText('Everything else keeps working')
       await expect(mic).not.toBeChecked()
       await expect(mic).toBeFocused() // the keyboard keeps its place when the row is drawn again
-      await expect(page.getByRole('checkbox', { name: 'Files' })).toBeChecked()
+      await expect(page.getByRole('checkbox', { name: 'Files', exact: true })).toBeChecked()
       await row('Microphone').getByText('Microphone', { exact: true }).click() // the whole row works, not only the small switch
       await expect(row('Microphone').locator('.pill')).toHaveText('Allowed')
       await expect(mic).toBeChecked()
+      await fits(page, touch)
+      // The page of OCADE Control: apps and devices, with one line that leads to this browser's own.
+      await page.goto('/app#/permissions')
+      await expect(page.locator('#page').getByRole('link', { name: 'Review' })).toHaveAttribute('href', '#/settings/privacy')
       const pc = page.locator('section.section', { has: page.getByRole('heading', { name: 'Studio PC' }) })
       await expect(pc).toContainText('Screen'); await expect(pc).toContainText('Start with this device')
       await pc.getByRole('button', { name: 'Open settings: Accessibility on Studio PC' }).click()
@@ -227,6 +231,9 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(page.locator('.live-line').first()).toBeVisible()
       Object.assign(backend.tasks[0], { status: 'done', result: 'Report saved.', usage: { calls: 3, input: 4000, output: 200, steps: 7, seconds: 4.2, saved_estimate: 240, undo: 2, cannot_undo: ['A message or upload that was sent cannot be taken back.'] } })
       const card = page.locator('.speed')
+      await expect(page.locator('.task-state')).toHaveText('Done')
+      await expect(card).toBeHidden() // the result first, its numbers one press away
+      await page.getByText('What OCADE did').click()
       await expect(card).toContainText('Time4.2 s'); await expect(card).toContainText('Steps7'); await expect(card).toContainText('Model calls3')
       await expect(card).toContainText('Time saved (estimate)4 min')
       await expect(page.locator('.task')).toContainText('cannot be taken back')
@@ -735,9 +742,11 @@ base.describe('phones', () => {
     await open(page, '#/usb')
     await expect(page).toHaveURL(/#\/online$/)
     await expect(page.locator('#chat-view')).toBeVisible()
-    await page.goto('/app#/permissions')
-    await expect(page.locator('#permissions-here .permission')).toHaveCount(6)
-    await expect(page.locator('#page')).not.toContainText(/USB|cable/i)
+    for (const [hash, there] of [['#/permissions', page.locator('#rule-app')], ['#/settings/privacy', page.locator('#permissions-here .permission').nth(5)]]) {
+      await page.goto('/app' + hash)
+      await expect(there).toBeVisible()
+      await expect(page.locator('#page')).not.toContainText(/USB|cable/i)
+    }
     expect(errors).toEqual([])
   })
 })

@@ -156,7 +156,7 @@ async function popOut(panel) {
     } catch {}
   }
   pip.document.documentElement.className = document.documentElement.className
-  for (const a of ['data-theme', 'data-glass', 'dir', 'lang']) if (document.documentElement.hasAttribute(a)) pip.document.documentElement.setAttribute(a, document.documentElement.getAttribute(a))
+  for (const a of ['data-theme', 'dir', 'lang']) if (document.documentElement.hasAttribute(a)) pip.document.documentElement.setAttribute(a, document.documentElement.getAttribute(a))
   panel.classList.add('popped')
   pip.document.body.append(panel)
   pip.addEventListener('pagehide', () => {
