@@ -34,11 +34,20 @@ how well a model plans.
 - Pay, send, delete, install and password buttons are asked about in 21 more languages; in a language without words OCADE
   asks once in each task. The words need a native speaker's review.
 - Chats: two open tabs no longer erase each other's chats, and sent text no longer comes back.
+- 25 bugs found by the site tester are fixed, and a double press on Retry or on Send of an edited question gives one answer.
+  Among them: a failed Regenerate keeps the old answer, a lost connection no longer clears what is being typed, a task cannot
+  be sent twice, and a server error is no longer called a wrong password. Whole suite, Chrome on Linux, phone and desktop size:
+  421 passed, 161 skipped, 0 failed. `launch/app/site-r1.spec.js` was not in that run: it also holds the tests of the bugs that
+  are still open.
+- A document or project open in two tabs keeps both versions, and a reload keeps the last words. A task limited to some apps
+  keeps that limit when it is tried again or the page is reloaded. "Sign out and remove data" removes documents, pictures,
+  notes, code and form details too. Codes and passwords are never remembered in more languages. Pages in the canvas have no
+  way to the network. Whole suite, Chrome on Linux, phone and desktop size: 443 passed, 169 skipped, 0 failed, then the
+  canvas change with its own tests.
 - Android: `emulator.test.mjs` is green on Android 8 to 16 (run `51672318592`, branch `device-test/android2`, 14 of 16 emulators).
   Android 17 is red: one emulator had no space left, the other lost Android's own services. The app read pages that were still
   coming and tapped them; it now waits until the screen rests, which makes tap and read again slower: median 0.7 to 1.4 s.
   All causes: `reports/android-r1.md` on that branch.
-- Two tabs with the same document or code no longer erase each other; the last words before a reload are kept (tester 02, 26).
 - One-time codes and passwords are hidden in 21 more languages, on computer and phone. The words need a native speaker's review.
 
 ## Built and tested

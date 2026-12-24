@@ -8,6 +8,10 @@ import { icon } from './icons.js'
 
 const MEMORY = 'ocade.formMemory'
 const remembered = () => JSON.parse(localStorage.getItem(MEMORY) || '{}')
+// Never kept: passwords, codes and card details, in the languages of the app. When in doubt a field counts as secret.
+const SECRET = /pass(word|code|phrase|wort)?\b|\bpin\b|\botp\b|\bcv[vc]2?\b|\bcard|\bcode\b|secret|token|\bkey\b|contrase|senha|mot de passe|code|karte|carte|tarjeta|cart[ãa]o|парол|код|पासवर्ड|पासकोड|कूटशब्द|पिन|ओटीपी|कोड|कार्ड|সংকেত|পাসওয়ার্ড|পিন|কোড|কার্ড|கடவுச்சொல்|குறியீடு|பின்|அட்டை|పాస్‌?వర్డ్|పిన్|కోడ్|కార్డ్|ಪಾಸ್‌?ವರ್ಡ್|ಪಿನ್|ಕೋಡ್|ಕಾರ್ಡ್|പാസ്‌?വേഡ്|പിൻ|കോഡ്|കാർഡ്|પાસવર્ડ|પિન|કોડ|કાર્ડ|ਪਾਸਵਰਡ|ਪਿੰਨ|ਕੋਡ|ਕਾਰਡ|کوڈ|پاس ?ورڈ|كلمة|رمز|بطاقة|پن|密码|密碼|验证码|驗證碼|卡号|暗証|パスワード|コード|カード|비밀번호|코드|카드/iu
+const POSTAL = /post(al)? ?code|zip|country code|पिन ?कोड|area code/i // an address is not a secret
+const secret = f => f.type === 'password' || (SECRET.test(`${f.label || ''} ${f.name || ''}`) && !POSTAL.test(f.label || f.name || ''))
 const keyOf = f => String(f.label || f.name).trim().toLowerCase()
 let shownFor = ''
 
@@ -31,7 +35,7 @@ export function renderFormPanel(ctx, tasks) {
   const fields = (task.form.fields || []).map((f, i) => {
     const id = 'ff-' + i
     const type = ['text', 'email', 'tel', 'number', 'date', 'select', 'textarea', 'checkbox'].includes(f.type) ? f.type : 'text'
-    const value = f.value || memory[keyOf(f)] || ''
+    const value = f.value || (secret(f) ? '' : memory[keyOf(f)]) || ''
     let input
     if (type === 'select') input = el('select', { id, required: Boolean(f.required) }, el('option', { value: '', textContent: 'Choose…' }),
       ...(f.options || []).map(o => el('option', { value: o, textContent: o, selected: o === value })))
@@ -62,7 +66,7 @@ export function renderFormPanel(ctx, tasks) {
     for (const [f, input] of inputs) answers[f.name] = input.type === 'checkbox' ? input.checked : input.value.trim()
     if (keep.checked) {
       const m = remembered()
-      for (const [f, input] of inputs) if (input.type !== 'checkbox' && input.value.trim() && !/password|card|cvv|otp|pin/i.test(f.label + f.name)) m[keyOf(f)] = input.value.trim()
+      for (const [f, input] of inputs) if (input.type !== 'checkbox' && input.value.trim() && !secret(f)) m[keyOf(f)] = input.value.trim()
       localStorage.setItem(MEMORY, JSON.stringify(m))
     }
     const { data, error } = await sb.rpc('ocade_app_answer_form', { p_task: task.id, p_answers: { ...answers, _form: task.form.id } })
