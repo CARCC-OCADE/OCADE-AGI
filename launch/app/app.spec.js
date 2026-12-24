@@ -922,7 +922,7 @@ test('Study: sources answer with citations, flashcards turn over, notes are kept
   await expect(page.getByRole('list', { name: 'Notes' })).toContainText('Chloroplasts')
 })
 
-test('Content: a video opens locally, the AI editor cuts it, clips split and subtitles re-time', async ({ page }) => {
+test('Content: a video opens locally, the AI editor cuts it, clips split and subtitles re-time', async ({ page, browserName }) => {
   const backend = await mockBackend(page)
   await open(page, '#/create')
   await page.getByLabel('Open a video').setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)))
@@ -944,8 +944,14 @@ test('Content: a video opens locally, the AI editor cuts it, clips split and sub
   await clips.nth(1).click()
   await page.getByRole('button', { name: 'Delete clip' }).click()
   await expect(clips).toHaveCount(1)
+  // WebKit's Linux build cannot play and record at once; Safari on a Mac can. There the app has to say so.
+  const exportButton = page.getByRole('button', { name: 'Export video' })
+  if (browserName === 'webkit' && process.platform === 'linux') {
+    await exportButton.click()
+    return expect(page.locator('#notice')).toContainText(/nothing was exported|cannot record/, { timeout: 30000 })
+  }
   const exported = page.waitForEvent('download', { timeout: 20000 })
-  await page.getByRole('button', { name: 'Export video' }).click()
+  await exportButton.click()
   expect((await exported).suggestedFilename()).toMatch(/^clip-edit\.(webm|mp4)$/)
 })
 

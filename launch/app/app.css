@@ -460,6 +460,7 @@ input, select, textarea { border-radius: 10px; }
 .menu { border-radius: var(--r-lg); padding: 6px; min-width: 232px; background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow); transform-origin: top left; animation: menu-in 160ms var(--ease); }
 .menu button, .menu a { border-radius: 8px; padding: 8px 10px; text-decoration: none; color: var(--ink); transition: background 120ms var(--ease); }
 .menu button:hover, .menu button:focus-visible, .menu a:hover { background: var(--active); }
+.menu button:disabled { color: var(--muted); opacity: .6; background: none; cursor: default; }
 .menu .icon { color: var(--muted); }
 .menu-two { display: grid; gap: 1px; text-align: left; }
 .menu-two small { color: var(--muted); font-size: .76rem; line-height: 1.35; white-space: normal; max-width: 240px; }

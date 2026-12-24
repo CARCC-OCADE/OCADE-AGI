@@ -720,8 +720,13 @@ test('brush presets, saved presets, pattern fill, defined patterns and the Level
   // Define a pattern from a selection, then fill with it.
   await fillRect(page, '#ff00ff', [0, 0, 400, 300])
   await fillRect(page, '#00ffff', [0, 0, 5, 10])
-  await tool(page, 'Rectangular Marquee')
-  await drag(page, [0, 0], [10, 10])
+  // Exactly 10 by 10: on a phone's small picture a dragged corner that near the edge snaps to it.
+  await studio(page, S => {
+    const { width: w, height: h } = S.doc
+    const path = new Path2D()
+    path.rect(0, 0, 10, 10)
+    S.doc.selection = { mask: Uint8Array.from({ length: w * h }, (_, i) => (i % w < 10 && i < w * 10 ? 255 : 0)), path, bounds: { x: 0, y: 0, w: 10, h: 10 } }
+  })
   await menu(page, 'Edit', 'Define Pattern…')
   await page.locator('#ask-input').fill('Duo')
   await page.locator('#ask-ok').click()
