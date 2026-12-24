@@ -318,12 +318,13 @@ $('#email-form').onsubmit = async e => {
   }
   $('#send-code').disabled = true
   $('#send-code').textContent = 'Sending…'
-  await fetch(`${BASE}/functions/v1/ocade-app/register`, {
+  const closed = await fetch(`${BASE}/functions/v1/ocade-app/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ email })
-  }).catch(() => null)
+  }).then(async r => r.status === 403 && (await r.json()).error === 'signups_closed').catch(() => false)
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   $('#send-code').disabled = false
   $('#send-code').textContent = 'Email me a code'
+  if (error && closed) return say('New accounts are closed right now. If you already have an account, use its email address.')
   if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : signInProblem(error, 'We could not send a code. Check the address and try again.'))
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))

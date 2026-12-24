@@ -444,6 +444,13 @@ test.describe('round 3', () => {
     await page.fill('#code', '123 456'); await page.getByRole('button', { name: 'Verify and sign in' }).click()
     expect((await sent).postDataJSON().token).toBe('123456')
   })
+  test('r3-13 when new accounts are closed, sign-in says so', async ({ page }) => {
+    await mockBackend(page, { signedOut: true })
+    await page.route(FN + 'register', refuse(403, { error: 'signups_closed' }))
+    await page.route('**/auth/v1/otp*', refuse(422, { code: 'otp_disabled', message: 'Signups not allowed for otp' }))
+    await page.goto('/app'); await page.fill('#email', 'person@example.com'); await page.click('#send-code')
+    await expect(page.locator('#notice')).toContainText('New accounts are closed')
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
