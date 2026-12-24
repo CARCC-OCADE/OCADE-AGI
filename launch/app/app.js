@@ -154,7 +154,7 @@ function openMenu(anchor, items) {
         : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'menuitem', className: item.danger ? 'danger' : '', href: item.href || undefined,
           disabled: Boolean(item.disabled), title: item.hint || '', tabIndex: -1,
           onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '',
-          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
+          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text, item.keys ? el('small', { className: 'menu-keys', textContent: item.keys }) : ''))
   )
   menu.hidden = false
   const box = anchor.getBoundingClientRect()

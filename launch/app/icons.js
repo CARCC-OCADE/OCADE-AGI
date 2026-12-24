@@ -81,6 +81,9 @@ const P = {
 }
 const NS = 'http://www.w3.org/2000/svg'
 
+/** More icons for one part of the app, in the same style: { name: path }. */
+export const addIcons = more => Object.assign(P, more)
+
 /** An <svg> icon; decorative unless the caller gives its button a label. */
 export function icon(name, size = 18) {
   const svg = document.createElementNS(NS, 'svg')

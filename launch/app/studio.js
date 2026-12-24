@@ -6,6 +6,8 @@
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
 import { keycap } from './detect.js'
+import { icon, addIcons } from './icons.js'
+import { STUDIO_ICONS, TOOL_ICON } from './studio-icons.js'
 import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pixels.js'
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { writePsd, readPsd } from './studio-psd.js'
@@ -18,7 +20,14 @@ import * as keep from './studio-save.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
 
 export { script }
+addIcons(STUDIO_ICONS)
 const MODE_KEY = 'ocade.studio.mode'
+const PANEL_KEY = 'ocade.studio.panels' // which panels are open; Layers only until the person opens more
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '')
+/** A shortcut as this computer's keyboard names it. */
+const keysOf = k => (MAC ? k.replaceAll('Ctrl+', '⌘').replaceAll('Shift+', '⇧').replaceAll('Alt+', '⌥') : k)
+/** The tool column: one place per shortcut, in Photoshop's order, with a line between the groups. */
+const SLOTS = ['v', 'm', 'l', 'w', 'c', 'i', '-', 'j', 's', 'b', 'e', 'g', 'r', 'o', '-', 'p', 't', 'u', '-', 'h', 'z']
 const OLD_KEY = 'ocade.studio' // the previous studio's vector design, carried over once
 const SWATCHES = ['#000000', '#ffffff', '#7f7f7f', '#c3c3c3', '#ef4444', '#f97316', '#f59e0b', '#facc15', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4',
   '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#78350f', '#1e3a8a', '#064e3b', '#fde68a']
@@ -113,10 +122,11 @@ export async function studioPage(root, ctx, query = '') {
   const toolbar = el('div', { className: 'studio-toolbar', role: 'toolbar', ariaLabel: 'Tools', ariaOrientation: 'vertical' })
   const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
   const layerProps = el('div', { className: 'studio-layer-props' })
+  const layerButtons = el('div', { className: 'studio-layer-buttons', role: 'toolbar', ariaLabel: 'Layer actions' })
   const historyList = el('ol', { className: 'studio-history', ariaLabel: 'History' })
   const channelList = el('ol', { className: 'studio-history', ariaLabel: 'Channels' })
   const colours = el('div', { className: 'studio-colours' })
-  const prompt = el('textarea', { rows: 2, placeholder: 'Describe a picture to create, or a change to make: “a red sports car at sunset, glossy, low angle”', ariaLabel: 'Describe the image' })
+  const prompt = el('textarea', { rows: 1, placeholder: 'Describe a picture to create, or a change to make: “a red sports car at sunset, glossy, low angle”', ariaLabel: 'Describe the image' })
   const dialog = el('dialog', { className: 'studio-dialog' })
   const files = el('input', { type: 'file', hidden: true })
   const g = view.getContext('2d')
@@ -279,6 +289,8 @@ export async function studioPage(root, ctx, query = '') {
   hRuler.onpointerdown = guideDrag('y')
   vRuler.onpointerdown = guideDrag('x')
   stage.addEventListener('scroll', () => S.render(), { passive: true })
+  // A picture that fits keeps fitting when a sheet opens or the window changes, but never in the middle of a stroke.
+  new ResizeObserver(() => { if (S.fitted && !down) S.fit() }).observe(stage)
   const viewWrap = el('div', { className: 'studio-view' }, el('span', { className: 'studio-ruler-corner' }), hRuler, vRuler, stage)
   viewWrap.dataset.rulers = 'false'
   const size = () => {
@@ -287,15 +299,17 @@ export async function studioPage(root, ctx, query = '') {
     sheet.classList.toggle('pixelated', S.zoom >= 2)
   }
   S.fit = () => {
-    const w = Math.max(200, stage.clientWidth - 32)
-    const h = Math.max(200, stage.clientHeight - 32)
+    const w = Math.max(40, stage.clientWidth - 32)
+    const h = Math.max(40, stage.clientHeight - 32)
     S.zoom = Math.max(0.02, Math.min(4, w / S.doc.width, h / S.doc.height))
+    S.fitted = true
     size()
     sheet.style.visibility = ''
     S.render()
   }
   S.zoomBy = (f, e) => {
     const before = S.zoom
+    S.fitted = false
     S.zoom = Math.max(0.02, Math.min(32, S.zoom * f))
     const r = stage.getBoundingClientRect()
     const cx = (e?.clientX ?? r.left + r.width / 2) - r.left
@@ -488,17 +502,39 @@ export async function studioPage(root, ctx, query = '') {
   }
 
   // ---------- panels ----------
+  const small = (name, label, run, more = {}) => el('button', { type: 'button', className: 'studio-tool small', ariaLabel: label, title: label + (more.keys ? ` (${keysOf(more.keys)})` : ''), ariaPressed: more.on, onclick: run }, icon(name, 18))
+  const chosen = {} // the tool each place in the column shows
+  function flyout(button, group) {
+    openMenu(button, group.map(t => ({ text: t.name, icon: TOOL_ICON[t.id], keys: t.key.toUpperCase(), run: () => pick(t.id) })))
+  }
   function drawTools() {
-    toolbar.replaceChildren(...TOOLS.map(t => el('button', { type: 'button', className: 'studio-tool', textContent: t.icon, ariaLabel: t.name, title: `${t.name} (${t.key.toUpperCase()})`,
-      ariaPressed: String(t.id === S.tool), onclick: () => pick(t.id) })),
-    el('div', { className: 'studio-swatch-pair' },
+    const now = toolById(S.tool)
+    chosen[now.key] = now
+    const hadFocus = toolbar.contains(document.activeElement)
+    toolbar.replaceChildren(el('div', { className: 'studio-swatch-pair' },
       el('input', { type: 'color', value: S.fg, ariaLabel: 'Foreground colour', title: 'Foreground colour', oninput: e => S.setColors(e.target.value, S.bg) }),
       el('input', { type: 'color', value: S.bg, ariaLabel: 'Background colour', title: 'Background colour', oninput: e => S.setColors(S.fg, e.target.value) })),
-    el('button', { type: 'button', className: 'studio-tool small', textContent: '⇄', ariaLabel: 'Swap colours', title: 'Swap colours (X)', onclick: () => S.setColors(S.bg, S.fg) }),
-    el('button', { type: 'button', className: 'studio-tool small', textContent: '◩', ariaLabel: 'Default colours', title: 'Default colours (D)', onclick: () => S.setColors('#000000', '#ffffff') }),
-    el('button', { type: 'button', className: 'studio-tool small', textContent: '⬓', ariaLabel: 'Quick Mask', title: 'Quick Mask (Q)', ariaPressed: String(!!S.quick), onclick: () => toggleQuick() }),
-    el('button', { type: 'button', className: 'studio-tool small', textContent: '◫', ariaLabel: 'Paint on layer mask', title: 'Paint on the layer mask (\\)', ariaPressed: String(S.maskEdit),
-      onclick: () => { S.maskEdit = !S.maskEdit; if (S.maskEdit && !ops.active(S)?.mask) say2('This layer has no mask: Layer → Add Mask first.'); drawTools() } }))
+    ...SLOTS.map(key => {
+      if (key === '-') return el('hr')
+      const group = TOOLS.filter(t => t.key === key)
+      const t = (chosen[key] ??= group[0])
+      const more = group.length > 1
+      let hold = 0
+      const b = el('button', { type: 'button', className: 'studio-tool' + (more ? ' more' : ''), ariaLabel: t.name, title: `${t.name} (${key.toUpperCase()})` + (more ? `. Press again for ${group.filter(x => x !== t).map(x => x.name).join(', ')}` : ''),
+        ariaPressed: String(t.id === S.tool), onclick: () => (more && t.id === S.tool ? flyout(b, group) : pick(t.id)) }, icon(TOOL_ICON[t.id], 18))
+      b.dataset.tools = group.map(x => x.name).join('|')
+      if (more) {
+        b.oncontextmenu = e => { e.preventDefault(); flyout(b, group) }
+        b.onpointerdown = () => { hold = setTimeout(() => { flyout(b, group); b.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation() }, { once: true, capture: true }) }, 450) }
+        b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(hold)
+      }
+      return b
+    }), el('hr'),
+    small('swap', 'Swap colours', () => S.setColors(S.bg, S.fg), { keys: 'X' }),
+    small('defaults', 'Default colours', () => S.setColors('#000000', '#ffffff'), { keys: 'D' }),
+    small('quick', 'Quick Mask', () => toggleQuick(), { keys: 'Q', on: String(!!S.quick) }),
+    small('mask', 'Paint on layer mask', () => { S.maskEdit = !S.maskEdit; if (S.maskEdit && !ops.active(S)?.mask) say2('This layer has no mask: Layer → Add Mask first.'); drawTools() }, { keys: '\\', on: String(S.maskEdit) }))
+    if (hadFocus) toolbar.querySelector('[aria-pressed=true]')?.focus()
   }
   /** A free transform still open is kept, not lost, when the person goes on to something else. */
   const settle = () => toolById('transform').apply(S)
@@ -508,13 +544,14 @@ export async function studioPage(root, ctx, query = '') {
     S.tool = id
     drawTools()
     drawOptions()
+    if (['transform', 'crop', 'polyLasso'].includes(id)) openSheet('options') // a phone needs their Apply button
     over.style.cursor = toolById(id).cursor === 'none' ? 'crosshair' : toolById(id).cursor
     S.render()
   }
   function drawOptions() {
     const t = toolById(S.tool)
     const o = S.opts(t.id)
-    optionsBar.replaceChildren(el('strong', { textContent: t.name }), ...t.options.map(spec => {
+    optionsBar.replaceChildren(el('strong', {}, icon(TOOL_ICON[t.id], 18), t.name), ...t.options.map(spec => {
       const set = v => {
         o[spec.key] = v
         if (t.id === 'text') textFollow({ [spec.key]: spec.key === 'size' ? +v : v })
@@ -544,7 +581,7 @@ export async function studioPage(root, ctx, query = '') {
     } }))
   }
   const thumb = l => {
-    if (l.kind) return el('span', { className: 'studio-kind', textContent: l.kind === 'group' ? '🗀' : '◐', ariaHidden: 'true' })
+    if (l.kind) return el('span', { className: 'studio-kind', ariaHidden: 'true' }, icon(l.kind === 'group' ? 'folder' : 'adjust', 18))
     const c = canvas(40, 40)
     const k = Math.min(40 / S.doc.width, 40 / S.doc.height)
     c.getContext('2d').drawImage(l.canvas, 0, 0, S.doc.width * k, S.doc.height * k)
@@ -554,27 +591,28 @@ export async function studioPage(root, ctx, query = '') {
     const doc = S.doc
     const depth = l => { let n = 0; for (let g = l.group; g != null && n < 8; g = doc.layers.find(x => x.id === g)?.group) n++; return n }
     layersList.replaceChildren(...doc.layers.map((l, i) => el('li', { className: i === doc.active ? 'active' : '', style: `padding-inline-start:${depth(l) * 14}px` },
-      el('button', { type: 'button', className: 'studio-eye', textContent: l.visible ? '👁' : '·', ariaLabel: `${l.visible ? 'Hide' : 'Show'} ${l.name}`, ariaPressed: String(l.visible),
-        onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }),
+      el('button', { type: 'button', className: 'studio-eye' + (l.visible ? '' : ' off'), title: l.visible ? 'Hide' : 'Show', ariaLabel: `${l.visible ? 'Hide' : 'Show'} ${l.name}`, ariaPressed: String(l.visible),
+        onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }, icon(l.visible ? 'eye' : 'eye-off', 16)),
       thumb(l),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: (l.text ? 'T ' : '') + l.name + (l.mask ? ' ◫' : '') + (Object.values(l.style || {}).some(s => s?.on) ? ' fx' : ''),
         ariaCurrent: i === doc.active ? 'true' : undefined,         // The first click redraws the list, and Firefox sends no dblclick to a redrawn button: the click count tells.
         onclick: e => { if (e.detail === 2) return l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i); doc.active = i; S.refresh() } }),
-      el('button', { type: 'button', className: 'studio-eye', textContent: l.locked ? '🔒' : '🔓', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
-        onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }))).reverse())
+      el('button', { type: 'button', className: 'studio-eye' + (l.locked ? '' : ' off'), title: l.locked ? 'Unlock' : 'Lock', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
+        onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }, icon(l.locked ? 'lock' : 'unlock', 16)))).reverse())
     const l = ops.active(S)
     if (!l) return layerProps.replaceChildren()
     const opacity = el('input', { type: 'range', min: 0, max: 100, value: Math.round(l.opacity * 100), ariaLabel: 'Layer opacity' })
-    opacity.oninput = () => { l.opacity = opacity.value / 100; S.render() }
+    const percent = el('output', { textContent: opacity.value + '%' })
+    opacity.oninput = () => { l.opacity = opacity.value / 100; percent.textContent = opacity.value + '%'; S.render() }
     opacity.onchange = () => S.commit('Opacity')
     layerProps.replaceChildren(
-      el('label', { className: 'studio-opt' }, 'Blend ', el('select', { ariaLabel: 'Blend mode', onchange: e => { l.blend = e.target.value; S.commit('Blend Mode') } },
+      el('label', { className: 'studio-row' }, el('span', { textContent: 'Blend' }), el('select', { ariaLabel: 'Blend mode', onchange: e => { l.blend = e.target.value; S.commit('Blend Mode') } },
         ...BLENDS.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === l.blend })))),
-      el('label', { className: 'studio-opt' }, 'Opacity ', opacity),
-      el('div', { className: 'studio-layer-buttons' }, ...[['＋', 'New layer', () => layerCmd.new()], ['⧉', 'Duplicate layer', () => layerCmd.duplicate()],
-        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'fx, layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
-        ['↓', 'Move layer down', () => layerCmd.arrange(-1)], ['⤓', 'Merge down', () => layerCmd.mergeDown()], ['🗑', 'Delete layer', () => layerCmd.remove()]]
-        .map(([t, label, run]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaLabel: label, title: label, onclick: run }))))
+      el('label', { className: 'studio-row' }, el('span', { textContent: 'Opacity' }), opacity, percent))
+    layerButtons.replaceChildren(...[['plus', 'New layer', () => layerCmd.new(), 'Shift+Ctrl+N'], ['copy', 'Duplicate layer', () => layerCmd.duplicate()],
+      ['mask', 'Add mask', () => layerCmd.mask('reveal')], ['adjust', 'New adjustment layer', () => layerCmd.adjustLayer()], ['spark', 'fx, layer style', () => layerCmd.style()], ['raise', 'Move layer up', () => layerCmd.arrange(1), 'Ctrl+]'],
+      ['lower', 'Move layer down', () => layerCmd.arrange(-1), 'Ctrl+['], ['merge', 'Merge down', () => layerCmd.mergeDown(), 'Ctrl+E'], ['trash', 'Delete layer', () => layerCmd.remove()]]
+      .map(([name, label, run, keys]) => small(name, label, run, { keys })))
   }
   function drawHistory() {
     historyList.replaceChildren(...S.history.entries.map((e, i) => el('li', {}, el('button', { type: 'button', textContent: e.label, ariaCurrent: i === S.history.at ? 'true' : undefined,
@@ -1137,8 +1175,8 @@ export async function studioPage(root, ctx, query = '') {
       return t
     }
     channelList.replaceChildren(...[['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue'], ['a', 'Alpha']].map(([c, name]) => el('li', {},
-      c === 'a' ? el('span', { className: 'studio-eye' }) : el('button', { type: 'button', className: 'studio-eye', textContent: (c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)) ? '👁' : '·',
-        ariaLabel: c === 'rgb' ? 'Show all colour channels' : `${S.chanOff.has(c) ? 'Show' : 'Hide'} ${name} channel`, ariaPressed: String(c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)), onclick: () => eye(c) }),
+      c === 'a' ? el('span', { className: 'studio-eye' }) : el('button', { type: 'button', className: 'studio-eye',
+        ariaLabel: c === 'rgb' ? 'Show all colour channels' : `${S.chanOff.has(c) ? 'Show' : 'Hide'} ${name} channel`, ariaPressed: String(c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)), onclick: () => eye(c) }, icon((c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)) ? 'eye' : 'eye-off', 16)),
       thumb(c),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: name, title: c === 'rgb' ? 'Paint and adjust all channels' : `Paint and adjust only the ${name.toLowerCase()} channel`, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
       c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Select: load ${name} as selection`, onclick: () => {
@@ -1345,7 +1383,7 @@ export async function studioPage(root, ctx, query = '') {
       ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) })),
       ...MENU_FILTERS.flatMap(([group, list]) => [{ label: group }, ...list.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))])],
     View: () => [{ text: 'Zoom in', sub: 'Ctrl+=', run: () => S.zoomBy(1.25) }, { text: 'Zoom out', sub: 'Ctrl+-', run: () => S.zoomBy(0.8) },
-      { text: 'Fit on screen', sub: 'Ctrl+0', run: S.fit }, { text: 'Actual pixels (100%)', sub: 'Ctrl+1', run: () => { S.zoom = 1; size(); S.render() } },
+      { text: 'Fit on screen', sub: 'Ctrl+0', run: S.fit }, { text: 'Actual pixels (100%)', sub: 'Ctrl+1', run: () => { S.zoom = 1; S.fitted = false; size(); S.render() } },
       { text: (S.grid ? '✓ ' : '') + 'Grid', sub: "Ctrl+'", run: () => { S.grid = !S.grid; S.render() } },
       { text: (S.rulers ? '✓ ' : '') + 'Rulers', sub: 'Ctrl+R', run: toggleRulers },
       { text: (S.showGuides ? '✓ ' : '') + 'Guides', sub: 'Ctrl+;', run: () => { S.showGuides = !S.showGuides; S.render() } },
@@ -1371,7 +1409,7 @@ export async function studioPage(root, ctx, query = '') {
     'ctrl+i': () => adjust('adjust', 'invert', 'Invert'), 'ctrl+shift+u': () => adjust('adjust', 'blackWhite', 'Black & White'), 'ctrl+shift+l': () => adjust('adjust', 'autoTone', 'Auto Tone'),
     'ctrl+l': () => adjust('adjust', ...ADJUSTMENTS[1].filter((_, i) => i !== 2)), 'ctrl+m': () => adjust('adjust', 'curves', 'Curves…', 'curve'),
     'ctrl+u': () => adjust('adjust', ...ADJUSTMENTS[5].filter((_, i) => i !== 2)), 'ctrl+b': () => adjust('adjust', ...ADJUSTMENTS[6].filter((_, i) => i !== 2)),
-    'ctrl+f': () => S.lastFilter && adjust('filter', ...S.lastFilter), 'ctrl+0': S.fit, 'ctrl+1': () => { S.zoom = 1; size(); S.render() },
+    'ctrl+f': () => S.lastFilter && adjust('filter', ...S.lastFilter), 'ctrl+0': S.fit, 'ctrl+1': () => { S.zoom = 1; S.fitted = false; size(); S.render() },
     'ctrl+=': () => S.zoomBy(1.25), 'ctrl++': () => S.zoomBy(1.25), 'ctrl+-': () => S.zoomBy(0.8), "ctrl+'": () => { S.grid = !S.grid; S.render() }, 'ctrl+alt+t': edits.freeTransform, 'ctrl+t': edits.freeTransform,
     'ctrl+g': layerCmd.group, 'ctrl+shift+g': layerCmd.ungroup, 'ctrl+r': () => toggleRulers(), 'ctrl+;': () => { S.showGuides = !S.showGuides; S.render() },
     'ctrl+shift+;': () => { S.snap = !S.snap; say2(S.snap ? 'Snapping on.' : 'Snapping off.') }, q: () => toggleQuick(),
@@ -1505,28 +1543,45 @@ export async function studioPage(root, ctx, query = '') {
   // ---------- layout ----------
   let mode = localStorage.getItem(MODE_KEY) || (matchMedia('(max-width: 700px)').matches ? 'simple' : 'pro')
   const menubar = el('div', { className: 'studio-menubar', role: 'menubar', ariaLabel: 'Image Studio menu' }, ...Object.keys(MENUS).map(name =>
-    el('button', { type: 'button', role: 'menuitem', ariaHasPopup: 'menu', textContent: name, onclick: e => { settle(); openMenu(e.currentTarget, MENUS[name]()) } })))
+    el('button', { type: 'button', role: 'menuitem', ariaHasPopup: 'menu', textContent: name, onclick: e => { settle(); openMenu(e.currentTarget, MENUS[name]().map(i => (i.sub ? { ...i, sub: '', keys: keysOf(i.sub) } : i))) } })))
   const modeSwitch = el('div', { className: 'studio-mode', role: 'radiogroup', ariaLabel: 'Studio mode' },
     ...[['simple', 'Simple'], ['pro', 'Pro']].map(([m, label]) => el('button', { type: 'button', role: 'radio', textContent: label, ariaChecked: String(m === mode), onclick: () => setMode(m) })))
+  const openPanels = new Set(Array.isArray(saved(PANEL_KEY)) ? saved(PANEL_KEY) : ['Layers'])
+  const panel = (name, ...content) => {
+    const d = el('details', { className: 'studio-panel', open: openPanels.has(name) }, el('summary', {}, el('h3', { textContent: name }), icon('chevron', 16)), ...content)
+    d.ontoggle = () => { openPanels[d.open ? 'add' : 'delete'](name); localStorage.setItem(PANEL_KEY, JSON.stringify([...openPanels])) }
+    return d
+  }
   const panels = {
-    Colours: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Colours' }), colours),
-    Layers: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Layers' }), layerProps, layersList),
-    Channels: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Channels' }), channelList),
-    History: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'History' }), historyList)
+    Layers: panel('Layers', layerProps, layersList, layerButtons),
+    Colours: panel('Colours', colours),
+    Channels: panel('Channels', channelList),
+    History: panel('History', historyList)
+  }
+  const quickAct = (name, label, run, keys) => el('button', { type: 'button', className: 'icon-btn small', ariaLabel: label, title: label + (keys ? ` (${keysOf(keys)})` : ''), onclick: run }, icon(name, 18))
+  const actions = el('div', { className: 'studio-actions' },
+    quickAct('undo', 'Undo', edits.undo, 'Ctrl+Z'), quickAct('redo', 'Redo', edits.redo, 'Shift+Ctrl+Z'),
+    el('button', { type: 'button', className: 'btn small', onclick: async () => { const [f] = await choose('image/*,.ocadeimg,.json,.psd'); if (f) openFile(f) } }, icon('upload', 16), 'Upload photo'),
+    el('button', { type: 'button', className: 'btn small', onclick: () => exportAs('image/png') }, icon('download', 16), 'Download'))
+  // On a phone the picture fills the screen; the tool's options, the layers and the AI open one at a time as a sheet.
+  const sheets = el('div', { className: 'studio-sheets', role: 'group', ariaLabel: 'Panels' }, ...[['options', 'Tool options', 'options'], ['panels', 'Layers', 'layers'], ['ask', 'Describe', 'spark']].map(([id, label, pic]) =>
+    el('button', { type: 'button', ariaExpanded: 'false', onclick: () => openSheet(shell.dataset.sheet === id ? '' : id) }, icon(pic, 18), label)))
+  function openSheet(id) {
+    shell.dataset.sheet = id
+    for (const [i, b] of [...sheets.children].entries()) b.ariaExpanded = String(['options', 'panels', 'ask'][i] === id)
   }
   const shell = el('div', { className: 'studio' },
-    el('div', { className: 'studio-top' }, modeSwitch, menubar, info),
+    el('div', { className: 'studio-top' }, modeSwitch, menubar, actions),
     optionsBar,
-    el('div', { className: 'studio-body' }, toolbar, viewWrap, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.Channels, panels.History)),
+    el('div', { className: 'studio-body' }, toolbar, viewWrap, el('aside', { className: 'studio-side', ariaLabel: 'Panels' }, ...Object.values(panels))),
     quick,
     el('div', { className: 'studio-ask' }, prompt, el('div', { className: 'row' },
       el('button', { type: 'button', className: 'btn primary', textContent: 'Create', title: 'Make a new picture from the description, step by step with the tools', onclick: () => ai('create') }),
       el('button', { type: 'button', className: 'btn', textContent: 'Edit picture', title: 'Change the current picture as described', onclick: () => ai('edit') }),
-      el('button', { type: 'button', className: 'btn', textContent: 'Photo layer', title: 'Generate a photo-realistic picture as a new layer', onclick: () => ai('photo') }),
-      el('button', { type: 'button', className: 'btn', textContent: 'Upload photo', onclick: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } }),
-      el('button', { type: 'button', className: 'btn', textContent: 'Undo', onclick: edits.undo }),
-      el('button', { type: 'button', className: 'btn', textContent: 'Download', onclick: () => exportAs('image/png') }), stopButton), el('div', { className: 'studio-foot' }, status, saved2)),
+      el('button', { type: 'button', className: 'btn', textContent: 'Photo layer', title: 'Generate a photo-realistic picture as a new layer', onclick: () => ai('photo') }), stopButton)),
+    el('div', { className: 'studio-foot' }, status, info, saved2), sheets,
     dialog, files)
+  shell.dataset.sheet = ''
   function setMode(m) {
     mode = m
     shell.dataset.mode = m

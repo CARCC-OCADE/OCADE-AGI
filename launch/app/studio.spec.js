@@ -6,9 +6,14 @@ import { fileURLToPath } from 'node:url'
 
 const RED_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC', 'base64')
 
+/** On a phone the options, the layers and the AI are sheets above the tools, one at a time. */
+async function sheet(page, name) {
+  const b = page.getByRole('group', { name: 'Panels' }).getByRole('button', { name, exact: true })
+  if (await b.isVisible() && await b.getAttribute('aria-expanded') !== 'true') await b.click()
+}
 async function openStudio(page, mode = 'pro', size = [400, 300]) {
   const backend = await mockBackend(page)
-  await page.addInitScript(m => localStorage.setItem('ocade.studio.mode', m), mode)
+  await page.addInitScript(m => { localStorage.setItem('ocade.studio.mode', m); localStorage.setItem('ocade.studio.panels', '["Layers","Colours","Channels","History"]') }, mode)
   await page.goto('/app#/studio')
   await expect(page.locator('.studio-canvas')).toBeVisible()
   await page.locator('#page').evaluate(p => { p.style.scrollBehavior = 'auto' }) // a page still gliding would move under the mouse
@@ -24,6 +29,7 @@ async function openStudio(page, mode = 'pro', size = [400, 300]) {
       S.fit()
     }, size)
   }
+  await sheet(page, 'Layers')
   return backend
 }
 const studio = (page, fn, arg) => page.evaluate(([src, a]) => new Function('S', 'a', 'return (' + src + ')(S, a)')(document.querySelector('#page').studio, a), [fn.toString(), arg])
@@ -59,7 +65,16 @@ async function click(page, x, y, opts = {}) {
   await page.mouse.click(cx, cy)
   if (opts.alt) await page.keyboard.up('Alt')
 }
-const tool = (page, name) => page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name, exact: true }).click()
+/** Picks a tool as a person does: from the column, or from the menu of the place it shares with others. */
+const tool = async (page, name) => {
+  const bar = page.getByRole('toolbar', { name: 'Tools' })
+  const own = bar.getByRole('button', { name, exact: true })
+  if (await own.count()) return await own.getAttribute('aria-pressed') === 'true' ? undefined : own.click()
+  const place = bar.locator('[data-tools]').filter({ has: page.locator('svg') }).and(page.locator(`[data-tools*="${name}"]`)).first()
+  if (await place.getAttribute('aria-pressed') !== 'true') await place.click()
+  await place.click()
+  await page.locator('#menu').getByRole('menuitem', { name, exact: false }).first().click()
+}
 const menu = async (page, top, item) => {
   await page.getByRole('menubar', { name: 'Image Studio menu' }).getByRole('menuitem', { name: top, exact: true }).click()
   await page.locator('#menu').getByRole('menuitem', { name: item }).first().click()
@@ -213,6 +228,7 @@ test('type, shapes, crop, eyedropper, zoom and hand tools', async ({ page }) => 
   await expect(page.getByRole('list', { name: 'Layers' })).toContainText('Hello')
   expect(await studio(page, S => S.doc.layers.at(-1).text.text)).toBe('Hello')
   // The type options follow onto the selected text layer.
+  await sheet(page, 'Tool options')
   await page.getByRole('toolbar', { name: 'Tool options' }).getByLabel('Size', { exact: true }).fill('120')
   await page.getByRole('toolbar', { name: 'Tool options' }).getByLabel('Size', { exact: true }).press('Enter')
   await page.getByRole('toolbar', { name: 'Tool options' }).getByLabel('Size', { exact: true }).blur()
@@ -243,6 +259,7 @@ test('type, shapes, crop, eyedropper, zoom and hand tools', async ({ page }) => 
   await drag(page, [100, 50], [300, 150])
   await page.locator('.studio-stage').focus()
   await page.keyboard.press('Enter')
+  await sheet(page, 'Layers')
   await expect.poll(() => studio(page, S => [S.doc.width, S.doc.height])).toEqual([200, 100])
   expect(await studio(page, S => S.doc.layers.every(l => l.canvas.width === 200 && l.canvas.height === 100))).toBe(true)
 })
@@ -422,21 +439,26 @@ test('image menu: size, canvas size, rotate and flip; files: open, place, save a
   // The picture is kept on this device: a reload brings it back.
   await page.waitForTimeout(900)
   await page.reload()
+  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await sheet(page, 'Layers')
   await expect.poll(() => studio(page, S => [S.doc.width, S.doc.height]).catch(() => null)).toEqual([4, 4])
 })
 
 test('AI creates a picture by using the tools step by step, edits it by words, and adds photo layers', async ({ page }) => {
   const backend = await openStudio(page, 'pro', null)
+  await sheet(page, 'Describe')
   await page.getByLabel('Describe the image').fill('Golden hour over the hills')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: /^Done: 9 of 10 steps/ })).toBeVisible()
   expect(await studio(page, S => [S.doc.width, S.doc.height, S.doc.layers.map(l => l.name)])).toEqual([600, 400, ['Background', 'Sun', 'Hills', 'Title', 'Photo: a red sports car']])
   expect(await studio(page, S => S.doc.layers[1].style.glow.on)).toBe(true)
   expect(close(await pixel(page, 300, 330), [6, 78, 59], 30)).toBe(false) // covered by the photo layer
+  await sheet(page, 'Layers')
   await page.getByRole('button', { name: 'Hide Photo: a red sports car' }).click()
   expect(close(await pixel(page, 300, 320), [6, 78, 59], 30)).toBe(true) // the brush-painted hills
   // Edit by words: the picture is attached, the AI picks the Sun layer and shifts its hue.
   const before = await pixel(page, 300, 160)
+  await sheet(page, 'Describe')
   await page.getByLabel('Describe the image').fill('make the sun green')
   await page.getByRole('button', { name: 'Edit picture' }).click()
   await expect(page.getByRole('status').filter({ hasText: /^Done: 2 of 2/ })).toBeVisible()
@@ -446,14 +468,18 @@ test('AI creates a picture by using the tools step by step, edits it by words, a
   const after = await pixel(page, 300, 160)
   expect(after[1]).toBeGreaterThan(before[1] + 40)
   // A photo layer straight from the prompt, and a clear message when photo generation is down.
+  await sheet(page, 'Describe')
   await page.getByLabel('Describe the image').fill('a mountain lake')
   await page.getByRole('button', { name: 'Photo layer' }).click()
+  await sheet(page, 'Layers')
   await expect(page.getByRole('list', { name: 'Layers' })).toContainText('Photo: a mountain lake')
   backend.calls.imageDown = true
+  await sheet(page, 'Describe')
   await page.getByLabel('Describe the image').fill('another photo')
   await page.getByRole('button', { name: 'Photo layer' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Photo generation is not available' })).toBeVisible()
   // One history entry per AI run, so one undo removes the whole edit.
+  await sheet(page, 'Layers')
   const labels = await page.getByRole('list', { name: 'History' }).getByRole('button').allInnerTexts()
   expect(labels).toContain('AI picture')
   expect(labels).toContain('AI edit')
@@ -485,7 +511,9 @@ test('Simple mode: a prompt and one-click fixes for the whole picture; Pro shows
   expect((await png).suggestedFilename()).toBe('ocade-image.png')
   await page.getByRole('radio', { name: 'Pro' }).click()
   await expect(page.getByRole('menubar', { name: 'Image Studio menu' })).toBeVisible()
-  await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')).toHaveCount(40) // 35 tools + swap, default colours, quick mask, mask painting
+const bar = page.getByRole('toolbar', { name: 'Tools' })
+  expect((await bar.locator('[data-tools]').evaluateAll(all => all.flatMap(b => b.dataset.tools.split('|')))).length).toBe(36) // every tool has a place
+  for (const name of ['Swap colours', 'Default colours', 'Quick Mask', 'Paint on layer mask']) await expect(bar.getByRole('button', { name })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('ocade.studio.mode'))).toBe('pro')
 })
 
@@ -612,6 +640,7 @@ test('free transform with handles: scale, move, rotate, skew; Escape cancels and
   expect((await pixel(page, 200 + 68, 150))[1]).toBeGreaterThan(100) // a rotated square reaches further along the axis
   await page.locator('.studio-stage').focus()
   await page.keyboard.press('Enter')
+  await sheet(page, 'Layers')
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Free Transform')
   // Skew: Ctrl-drag the top edge sideways.
   await menu(page, 'Edit', 'Free Transform (handles)')
@@ -705,6 +734,7 @@ test('channels panel shows one channel, limits adjustments to it, and loads it a
 test('brush presets, saved presets, pattern fill, defined patterns and the Levels histogram', async ({ page }) => {
   await openStudio(page)
   await tool(page, 'Brush')
+  await sheet(page, 'Tool options')
   await page.getByLabel('Brush preset').selectOption('Soft round')
   expect(await studio(page, S => S.opts('brush'))).toEqual(expect.objectContaining({ size: 60, hardness: 0, opacity: 100 }))
   await page.getByRole('button', { name: 'Save preset' }).click()
@@ -1105,6 +1135,8 @@ test('nothing is lost past the edge: moving a layer out and back, and moving wha
   await expect(page.getByText('Saved on this device')).toBeVisible()
   await page.reload()
   await expect(page.locator('.studio-canvas')).toBeVisible()
+  await sheet(page, 'Layers')
+  await expect(page.locator('.studio-canvas')).toBeVisible()
   await expect.poll(() => studio(page, S => S.doc.layers.length).catch(() => 0)).toBe(2)
   await studio(page, S => { S.snap = false })
   await tool(page, 'Move')
@@ -1180,6 +1212,7 @@ test('free transform: Apply and Cancel buttons, only the selected part, and choo
   await page.getByRole('button', { name: 'New layer' }).click()
   await fillRect(page, '#00aa00', [50, 50, 100, 100], 1)
   await menu(page, 'Edit', 'Free Transform (handles)')
+  await sheet(page, 'Tool options')
   const bar = page.getByRole('toolbar', { name: 'Tool options' })
   await expect(bar).not.toContainText('object')
   await drag(page, [100, 100], [200, 100])
@@ -1195,6 +1228,7 @@ test('free transform: Apply and Cancel buttons, only the selected part, and choo
   await menu(page, 'Edit', 'Free Transform (handles)')
   await drag(page, [175, 100], [175, 220])
   await tool(page, 'Brush')
+  await sheet(page, 'Layers')
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Free Transform')
   expect(await pixel(page, 175, 100)).toEqual([255, 255, 255, 255])
   expect(await pixel(page, 175, 220)).toEqual([0, 0xaa, 0, 255])
@@ -1273,6 +1307,8 @@ test('a reload right after a stroke keeps it, an interrupted stroke is a step, a
   if (browserName !== 'chromium') await expect(page.getByText('Saved on this device')).toBeVisible()
   await page.reload()
   await expect(page.locator('.studio-canvas')).toBeVisible()
+  await sheet(page, 'Layers')
+  await expect(page.locator('.studio-canvas')).toBeVisible()
   await expect.poll(() => pixel(page, 150, 100)).toEqual([255, 0, 0, 255])
   // The system takes the pointer away in the middle of a stroke.
   await tool(page, 'Brush')
@@ -1288,6 +1324,8 @@ test('a reload right after a stroke keeps it, an interrupted stroke is a step, a
   await open(page, { name: 'tiny.png', mimeType: 'image/png', buffer: RED_PNG })
   await expect.poll(() => studio(page, S => S.doc.width)).toBe(4)
   await page.reload()
+  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await sheet(page, 'Layers')
   await expect.poll(() => studio(page, S => S.doc.width).catch(() => 0)).toBe(4)
   await menu(page, 'File', 'Recent pictures…')
   const dlg = page.locator('.studio-dialog')
@@ -1295,4 +1333,37 @@ test('a reload right after a stroke keeps it, an interrupted stroke is a step, a
   await dlg.getByRole('button', { name: 'Open picture' }).click()
   await expect.poll(() => studio(page, S => S.doc.width)).toBe(400)
   expect(await pixel(page, 150, 100)).toEqual([255, 0, 0, 255])
+})
+
+test('one tool column with every tool in reach, Layers open and the rest folded, and one sheet at a time on a phone', async ({ page, hasTouch }) => {
+  await mockBackend(page)
+  await page.addInitScript(() => localStorage.setItem('ocade.studio.mode', 'pro'))
+  await page.goto('/app#/studio')
+  const bar = page.getByRole('toolbar', { name: 'Tools' })
+  await expect(bar).toBeVisible()
+  // Each button says its name and its key.
+  for (const t of await bar.locator('[data-tools]').evaluateAll(all => all.map(b => [b.ariaLabel, b.title]))) expect(t[1]).toMatch(new RegExp('^' + t[0] + ' \\([A-Z]\\)'))
+  // Pressing the chosen tool again offers the others of its place, and the place then shows the one picked.
+  await bar.getByRole('button', { name: 'Brush', exact: true }).click()
+  await page.locator('#menu').getByRole('menuitem', { name: 'Pencil' }).click()
+  await expect(bar.getByRole('button', { name: 'Pencil', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bar.getByRole('button', { name: 'Brush', exact: true })).toHaveCount(0)
+  const layers = page.getByRole('list', { name: 'Layers' }), options = page.getByRole('toolbar', { name: 'Tool options' }), ask = page.getByLabel('Describe the image')
+  const seen = async (...want) => { for (const [i, l] of [options, layers, ask].entries()) await expect(l)[want.includes(i) ? 'toBeVisible' : 'toBeHidden']() }
+  if (hasTouch) {
+    const sheets = page.getByRole('group', { name: 'Panels' })
+    await seen()
+    await sheets.getByRole('button', { name: 'Tool options' }).click(); await seen(0)
+    await sheets.getByRole('button', { name: 'Layers' }).click(); await seen(1)
+    await sheets.getByRole('button', { name: 'Describe' }).click(); await seen(2)
+    await sheets.getByRole('button', { name: 'Describe' }).click(); await seen()
+    // The picture still fits what is left when a sheet is open.
+    await sheets.getByRole('button', { name: 'Layers' }).click()
+    await expect.poll(() => page.evaluate(() => { const [s, p] = ['.studio-stage', '.studio-sheet'].map(q => document.querySelector(q).getBoundingClientRect()); return p.top >= s.top && p.bottom <= s.bottom })).toBe(true)
+  } else await seen(0, 1, 2)
+  await expect(page.getByRole('list', { name: 'History' })).toBeHidden()
+  await page.getByRole('heading', { name: 'History' }).click()
+  await expect(page.getByRole('list', { name: 'History' })).toBeVisible()
+  // The whole studio fits the window: nothing to scroll to reach a control.
+  expect(await page.locator('#page').evaluate(p => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(1)
 })

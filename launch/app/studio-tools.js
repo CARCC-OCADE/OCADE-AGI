@@ -269,7 +269,7 @@ const transformTool = {
 }
 
 export const TOOLS = [
-  { id: 'move', name: 'Move', key: 'v', group: 'v', icon: '✥', cursor: 'move',
+  { id: 'move', name: 'Move', key: 'v', group: 'v', cursor: 'move',
     options: [check('auto', 'Auto-select layer', false)],
     down(S, p) {
       const o = S.opts('move')
@@ -332,10 +332,10 @@ export const TOOLS = [
       S.commit('Move')
     },
     overlay(S, g) { if (this.float && this.off) g.drawImage(this.float, ...this.off) } },
-  { id: 'transform', name: 'Free Transform', key: 'v', group: 'v', icon: '⤢', cursor: 'default', ...transformTool },
-  { id: 'marquee', name: 'Rectangular Marquee', key: 'm', group: 'm', icon: '⬚', cursor: 'crosshair', ...marquee(false) },
-  { id: 'ellipseMarquee', name: 'Elliptical Marquee', key: 'm', group: 'm', icon: '◌', cursor: 'crosshair', ...marquee(true) },
-  { id: 'lasso', name: 'Lasso', key: 'l', group: 'l', icon: '➰', cursor: 'crosshair', options: [SELECT_MODE],
+  { id: 'transform', name: 'Free Transform', key: 'v', group: 'v', cursor: 'default', ...transformTool },
+  { id: 'marquee', name: 'Rectangular Marquee', key: 'm', group: 'm', cursor: 'crosshair', ...marquee(false) },
+  { id: 'ellipseMarquee', name: 'Elliptical Marquee', key: 'm', group: 'm', cursor: 'crosshair', ...marquee(true) },
+  { id: 'lasso', name: 'Lasso', key: 'l', group: 'l', cursor: 'crosshair', options: [SELECT_MODE],
     down(S, p) { this.pts = [p] },
     move(S, p) { if (this.pts) { this.pts.push(p); S.render() } },
     up(S, p, e) {
@@ -349,7 +349,7 @@ export const TOOLS = [
       S.commit('Lasso')
     },
     overlay(S, g) { if (this.pts) dashed(g, S, () => this.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))) } },
-  { id: 'polyLasso', name: 'Polygonal Lasso', key: 'l', group: 'l', icon: '⟡', cursor: 'crosshair', options: [SELECT_MODE],
+  { id: 'polyLasso', name: 'Polygonal Lasso', key: 'l', group: 'l', cursor: 'crosshair', options: [SELECT_MODE],
     down(S, p, e) {
       this.pts ??= []
       const first = this.pts[0]
@@ -370,7 +370,7 @@ export const TOOLS = [
     },
     onKey(S, e) { if (e.key === 'Enter') { this.finish(S); return true } if (e.key === 'Escape' && this.pts) { this.pts = null; S.render(); return true } },
     overlay(S, g) { if (this.pts) dashed(g, S, () => [...this.pts, this.at].filter(Boolean).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))) } },
-  { id: 'wand', name: 'Magic Wand', key: 'w', group: 'w', icon: '✦', cursor: 'crosshair',
+  { id: 'wand', name: 'Magic Wand', key: 'w', group: 'w', cursor: 'crosshair',
     options: [SELECT_MODE, range('tolerance', 'Tolerance', 0, 255, 32), check('contiguous', 'Contiguous', true), check('all', 'Sample all layers', false)],
     down(S, p, e) {
       const o = S.opts('wand')
@@ -378,7 +378,7 @@ export const TOOLS = [
       combine(S.doc, similar(src, p[0], p[1], o.tolerance, o.contiguous), modeOf(o, e))
       S.commit('Magic Wand')
     } },
-  { id: 'crop', name: 'Crop', key: 'c', group: 'c', icon: '⌗', cursor: 'crosshair',
+  { id: 'crop', name: 'Crop', key: 'c', group: 'c', cursor: 'crosshair',
     options: [choice('ratio', 'Ratio', [['free', 'Free'], ['1', '1:1'], ['0.8', '4:5'], ['1.7778', '16:9'], ['0.5625', '9:16'], ['1.5', '3:2']], 'free')],
     down(S, p) { this.a = p; this.b = p },
     move(S, p) {
@@ -415,18 +415,18 @@ export const TOOLS = [
       g.restore()
       dashed(g, S, () => g.rect(r.x, r.y, r.w, r.h))
     } },
-  { id: 'eyedropper', name: 'Eyedropper', key: 'i', group: 'i', icon: '⚲', cursor: 'crosshair',
+  { id: 'eyedropper', name: 'Eyedropper', key: 'i', group: 'i', cursor: 'crosshair',
     down(S, p, e) {
       const c = ctx2d(flat(S.doc)).getImageData(Math.floor(p[0]), Math.floor(p[1]), 1, 1).data
       const color = '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('')
       e.altKey ? S.setColors(S.fg, color) : S.setColors(color, S.bg)
     } },
-  { id: 'heal', name: 'Spot Healing Brush', key: 'j', group: 'j', icon: '✚', cursor: 'none', ...retoucher('heal', [range('size', 'Size', 4, 300, 30), range('strength', 'Strength', 1, 100, 100)]) },
-  { id: 'clone', name: 'Clone Stamp', key: 's', group: 's', icon: '⎘', cursor: 'crosshair', ...retoucher('clone', [range('size', 'Size', 2, 500, 40), range('strength', 'Opacity', 1, 100, 100)]) },
-  { id: 'brush', name: 'Brush', key: 'b', group: 'b', icon: '🖌', cursor: 'none', options: BRUSH, ...painter('brush') },
-  { id: 'pencil', name: 'Pencil', key: 'b', group: 'b', icon: '✎', cursor: 'none', options: [range('size', 'Size', 1, 200, 2), range('opacity', 'Opacity', 1, 100, 100)], ...painter('pencil') },
-  { id: 'eraser', name: 'Eraser', key: 'e', group: 'e', icon: '⌫', cursor: 'none', options: BRUSH, ...painter('eraser') },
-  { id: 'gradient', name: 'Gradient', key: 'g', group: 'g', icon: '◧', cursor: 'crosshair',
+  { id: 'heal', name: 'Spot Healing Brush', key: 'j', group: 'j', cursor: 'none', ...retoucher('heal', [range('size', 'Size', 4, 300, 30), range('strength', 'Strength', 1, 100, 100)]) },
+  { id: 'clone', name: 'Clone Stamp', key: 's', group: 's', cursor: 'crosshair', ...retoucher('clone', [range('size', 'Size', 2, 500, 40), range('strength', 'Opacity', 1, 100, 100)]) },
+  { id: 'brush', name: 'Brush', key: 'b', group: 'b', cursor: 'none', options: BRUSH, ...painter('brush') },
+  { id: 'pencil', name: 'Pencil', key: 'b', group: 'b', cursor: 'none', options: [range('size', 'Size', 1, 200, 2), range('opacity', 'Opacity', 1, 100, 100)], ...painter('pencil') },
+  { id: 'eraser', name: 'Eraser', key: 'e', group: 'e', cursor: 'none', options: BRUSH, ...painter('eraser') },
+  { id: 'gradient', name: 'Gradient', key: 'g', group: 'g', cursor: 'crosshair',
     options: [choice('type', 'Type', [['linear', 'Linear'], ['radial', 'Radial']], 'linear'), check('transparent', 'Foreground to transparent', false), range('opacity', 'Opacity', 1, 100, 100)],
     down(S, p) { this.a = p; this.b = p },
     move(S, p) { if (this.a) { this.b = p; S.render() } },
@@ -438,7 +438,7 @@ export const TOOLS = [
       if (ok) S.commit('Gradient')
     },
     overlay(S, g) { if (this.a) dashed(g, S, () => { g.moveTo(...this.a); g.lineTo(...this.b) }) } },
-  { id: 'bucket', name: 'Paint Bucket', key: 'g', group: 'g', icon: '🪣', cursor: 'crosshair',
+  { id: 'bucket', name: 'Paint Bucket', key: 'g', group: 'g', cursor: 'crosshair',
     options: [range('tolerance', 'Tolerance', 0, 255, 32), check('contiguous', 'Contiguous', true), check('all', 'Sample all layers', false)],
     down(S, p) {
       const l = ops.paintable(S)
@@ -458,17 +458,17 @@ export const TOOLS = [
       edit(l).drawImage(c, 0, 0)
       S.commit('Paint Bucket')
     } },
-  { id: 'blur', name: 'Blur', key: 'r', group: 'r', icon: '💧', cursor: 'none', ...retoucher('blur', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
-  { id: 'sharpen', name: 'Sharpen', key: 'r', group: 'r', icon: '△', cursor: 'none', ...retoucher('sharpen', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
-  { id: 'smudge', name: 'Smudge', key: 'r', group: 'r', icon: '☝', cursor: 'none', ...retoucher('smudge', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
-  { id: 'liquify', name: 'Liquify', key: 'w', group: 'w', icon: '〰', cursor: 'none',
+  { id: 'blur', name: 'Blur', key: 'r', group: 'r', cursor: 'none', ...retoucher('blur', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
+  { id: 'sharpen', name: 'Sharpen', key: 'r', group: 'r', cursor: 'none', ...retoucher('sharpen', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
+  { id: 'smudge', name: 'Smudge', key: 'r', group: 'r', cursor: 'none', ...retoucher('smudge', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
+  { id: 'liquify', name: 'Liquify', key: 'w', group: 'w', cursor: 'none',
     ...retoucher('push', [choice('mode', 'Mode', [['push', 'Forward Warp'], ['bloat', 'Bloat'], ['pucker', 'Pucker']], 'push'), range('size', 'Size', 4, 600, 80), range('strength', 'Pressure', 1, 100, 60)]) },
-  { id: 'dodge', name: 'Dodge', key: 'o', group: 'o', icon: '◐', cursor: 'none', ...retoucher('dodge', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
-  { id: 'burn', name: 'Burn', key: 'o', group: 'o', icon: '◑', cursor: 'none', ...retoucher('burn', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
-  { id: 'sponge', name: 'Sponge', key: 'o', group: 'o', icon: '◍', cursor: 'none', ...retoucher('sponge', [choice('mode', 'Mode', [['sponge', 'Saturate'], ['desponge', 'Desaturate']], 'desponge'), range('size', 'Size', 2, 400, 60), range('strength', 'Flow', 1, 100, 50)]) },
-  { id: 'colorReplace', name: 'Color Replacement', key: 'b', group: 'b', icon: '🖌', cursor: 'none', ...retoucher('colorReplace', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 80)]) },
-  { id: 'bgEraser', name: 'Background Eraser', key: 'e', group: 'e', icon: '⌧', cursor: 'none', ...retoucher('bgErase', [range('size', 'Size', 2, 400, 60), range('tolerance', 'Tolerance', 0, 255, 40), range('strength', 'Strength', 1, 100, 100)]) },
-  { id: 'magicEraser', name: 'Magic Eraser', key: 'e', group: 'e', icon: '✧', cursor: 'crosshair',
+  { id: 'dodge', name: 'Dodge', key: 'o', group: 'o', cursor: 'none', ...retoucher('dodge', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
+  { id: 'burn', name: 'Burn', key: 'o', group: 'o', cursor: 'none', ...retoucher('burn', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
+  { id: 'sponge', name: 'Sponge', key: 'o', group: 'o', cursor: 'none', ...retoucher('sponge', [choice('mode', 'Mode', [['sponge', 'Saturate'], ['desponge', 'Desaturate']], 'desponge'), range('size', 'Size', 2, 400, 60), range('strength', 'Flow', 1, 100, 50)]) },
+  { id: 'colorReplace', name: 'Color Replacement', key: 'b', group: 'b', cursor: 'none', ...retoucher('colorReplace', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 80)]) },
+  { id: 'bgEraser', name: 'Background Eraser', key: 'e', group: 'e', cursor: 'none', ...retoucher('bgErase', [range('size', 'Size', 2, 400, 60), range('tolerance', 'Tolerance', 0, 255, 40), range('strength', 'Strength', 1, 100, 100)]) },
+  { id: 'magicEraser', name: 'Magic Eraser', key: 'e', group: 'e', cursor: 'crosshair',
     options: [range('tolerance', 'Tolerance', 0, 255, 32), check('contiguous', 'Contiguous', true)],
     down(S, p) {
       const l = ops.paintable(S)
@@ -480,7 +480,7 @@ export const TOOLS = [
       l.v++
       S.commit('Magic Eraser')
     } },
-  { id: 'redEye', name: 'Red Eye', key: 'j', group: 'j', icon: '◉', cursor: 'crosshair',
+  { id: 'redEye', name: 'Red Eye', key: 'j', group: 'j', cursor: 'crosshair',
     options: [range('size', 'Pupil size', 4, 200, 30), range('strength', 'Darken amount', 1, 100, 50)],
     down(S, p) {
       const l = ops.paintable(S)
@@ -498,7 +498,7 @@ export const TOOLS = [
       l.v++
       S.commit('Red Eye')
     } },
-  { id: 'ruler', name: 'Ruler', key: 'i', group: 'i', icon: '📏', cursor: 'crosshair', options: [],
+  { id: 'ruler', name: 'Ruler', key: 'i', group: 'i', cursor: 'crosshair', options: [],
     down(S, p) { this.a = p; this.b = p },
     move(S, p) { if (this.a) { this.b = p; S.render(); S.status(this.read()) } },
     up(S) { if (this.a) { S.measure = { a: this.a, b: this.b }; S.status(this.read()); this.a = null } },
@@ -512,7 +512,7 @@ export const TOOLS = [
       g.save(); g.lineWidth = 1.5 / S.zoom; g.strokeStyle = '#0a84ff'
       g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke(); g.restore()
     } },
-  { id: 'pen', name: 'Pen', key: 'p', group: 'p', icon: '✒', cursor: 'crosshair', options: [],
+  { id: 'pen', name: 'Pen', key: 'p', group: 'p', cursor: 'crosshair', options: [],
     // Click adds a corner point, drag pulls out a curve handle, clicking the first point closes the path.
     down(S, p) {
       if (!S.pen || S.pen.closed) S.pen = { points: [], closed: false }
@@ -535,7 +535,7 @@ export const TOOLS = [
       }
       g.restore()
     } },
-  { id: 'text', name: 'Type', key: 't', group: 't', icon: 'T', cursor: 'text',
+  { id: 'text', name: 'Type', key: 't', group: 't', cursor: 'text',
     options: [choice('font', 'Font', [['system-ui', 'System'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Arial', 'Arial'], ['Impact', 'Impact'], ['Courier New', 'Courier'], ['cursive', 'Script']], 'system-ui'),
       range('size', 'Size', 6, 600, 72), choice('weight', 'Weight', [['400', 'Regular'], ['700', 'Bold'], ['900', 'Black']], '700'),
       choice('align', 'Align', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], 'left')],
@@ -547,15 +547,15 @@ export const TOOLS = [
       })
       S.typeAt(p, hit)
     } },
-  { id: 'rectShape', name: 'Rectangle', key: 'u', group: 'u', icon: '▭', cursor: 'crosshair', ...shapeTool('rect') },
-  { id: 'ellipseShape', name: 'Ellipse', key: 'u', group: 'u', icon: '◯', cursor: 'crosshair', ...shapeTool('ellipse') },
-  { id: 'lineShape', name: 'Line', key: 'u', group: 'u', icon: '╱', cursor: 'crosshair', ...shapeTool('line') },
-  { id: 'starShape', name: 'Star', key: 'u', group: 'u', icon: '☆', cursor: 'crosshair', ...shapeTool('star') },
-  { id: 'hand', name: 'Hand', key: 'h', group: 'h', icon: '✋', cursor: 'grab',
+  { id: 'rectShape', name: 'Rectangle', key: 'u', group: 'u', cursor: 'crosshair', ...shapeTool('rect') },
+  { id: 'ellipseShape', name: 'Ellipse', key: 'u', group: 'u', cursor: 'crosshair', ...shapeTool('ellipse') },
+  { id: 'lineShape', name: 'Line', key: 'u', group: 'u', cursor: 'crosshair', ...shapeTool('line') },
+  { id: 'starShape', name: 'Star', key: 'u', group: 'u', cursor: 'crosshair', ...shapeTool('star') },
+  { id: 'hand', name: 'Hand', key: 'h', group: 'h', cursor: 'grab',
     down(S, p, e) { this.at = [e.clientX, e.clientY] },
     move(S, p, e) { if (this.at) { S.pan(this.at[0] - e.clientX, this.at[1] - e.clientY); this.at = [e.clientX, e.clientY] } },
     up() { this.at = null } },
-  { id: 'zoom', name: 'Zoom', key: 'z', group: 'z', icon: '🔍', cursor: 'zoom-in',
+  { id: 'zoom', name: 'Zoom', key: 'z', group: 'z', cursor: 'zoom-in',
     down(S, p, e) { S.zoomBy(e.altKey ? 1 / 1.5 : 1.5, e) } }
 ]
 for (const t of TOOLS) t.options ??= []

@@ -1062,6 +1062,9 @@ export default {
   "Untick all": "सब हटाएँ",
   "Stop all": "सब रोकें",
   // Image Studio
+  "Describe": "लिखकर बताएँ",
+  "Layer actions": "परत की क्रियाएँ",
+  "New adjustment layer": "नई समायोजन परत",
   "Saving…": "सहेजा जा रहा है…",
   "Recent pictures…": "हाल के चित्र…",
   "Recent pictures": "हाल के चित्र",
