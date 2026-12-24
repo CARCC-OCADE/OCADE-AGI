@@ -79,3 +79,47 @@ test('02 code changed in two tabs at the same moment: both versions are kept, an
   expect(all.map(p => p.split(':')[0]).sort()).toEqual(['My first app', 'My first app (copy)'])
   expect((await Promise.all([page, other].map(t => t.locator('#notice').innerText()))).join('')).toContain('Both versions are kept')
 })
+test('26 a reload right after typing keeps the last words of a document', async ({ page }) => {
+  await open(page, '#/business')
+  await page.getByText('Blank document').click()
+  await page.locator('.doc-body').click()
+  await page.keyboard.type('Keep this line')
+  await expect(page.locator('.office-saved')).toHaveText('Saving…')
+  await page.reload()
+  await expect(page.locator('.doc-body')).toContainText('Keep this line')
+  await page.goto('/app#/business')
+  await expect(page.locator('.office-recent .office-file')).toHaveCount(1) // brought back into the same file, not a copy
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('rescue')))).toEqual([])
+})
+test('26 a reload in the middle of a cell keeps the cell and the ones before it', async ({ page }) => {
+  await open(page, '#/business')
+  await page.getByText('Blank workbook').click()
+  await expect(page.locator('.sh-keys')).toBeFocused()
+  await page.keyboard.type('First'); await page.keyboard.press('Enter'); await page.keyboard.type('Second')
+  await expect(page.locator('.sh-editor')).toHaveValue('Second')
+  await page.reload()
+  await expect(page.locator('.sh-main')).toBeVisible()
+  const cells = () => page.evaluate(() => new Promise(done => {
+    const req = indexedDB.open('ocade-office', 1)
+    req.onsuccess = () => { const all = req.result.transaction('files').objectStore('files').getAll(); all.onsuccess = () => { req.result.close(); done(Object.values(all.result[0].data.sheets[0].cells).map(c => c.v)) } }
+  }))
+  expect(await cells()).toEqual(['First', 'Second'])
+})
+test('26 a file too large to be kept aside: the browser asks before the page is left', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test see this question')
+  await open(page, '#/business')
+  await page.getByText('Blank document').click()
+  await page.locator('.doc-body').click()
+  await page.keyboard.type('Start')
+  // Nothing more fits into this browser's small storage, as with a document full of pictures.
+  await page.evaluate(() => { let s = 'x'.repeat(1e6); for (let i = 0; s.length > 1; i++) try { localStorage.setItem('fill' + i, s) } catch { s = s.slice(0, s.length / 2 | 0) } })
+  await page.locator('.doc-body').click()
+  await page.keyboard.type(' and more')
+  const asked = page.waitForEvent('dialog', { timeout: 15000 })
+  const left = page.reload({ timeout: 8000 }).catch(() => {}) // the person stays: this reload never ends
+  const dialog = await asked
+  expect(dialog.type()).toBe('beforeunload')
+  await dialog.dismiss()
+  await saved(page)
+  await left
+})

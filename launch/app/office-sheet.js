@@ -1153,6 +1153,7 @@ export function sheetEditor(root, ctx, file, persist) {
   return {
     destroy() {},
     busy: () => Boolean(editing),
+    settle: () => commit(null),
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }
   }

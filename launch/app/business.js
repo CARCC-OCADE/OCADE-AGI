@@ -4,14 +4,15 @@
 // accountant leaves it, and only as text.
 import { inspect, base64 } from './intake.js'
 import { docx, zip } from './docs.js'
-import { homeView, store, KINDS } from './office-home.js'
+import { homeView, store, rescue, KINDS } from './office-home.js'
 import { sheetEditor } from './office-sheet.js'
 import { docEditor } from './office-doc.js'
 import { slidesEditor } from './office-slides.js'
 
 const EDITORS = { sheet: sheetEditor, doc: docEditor, deck: slidesEditor }
 let active = null // the open editor, flushed before the page changes
-addEventListener('pagehide', () => active?.destroy())
+for (const type of ['beforeunload', 'pagehide']) addEventListener(type, e => active?.leave(e))
+const KEPT = 'This file was also changed in another tab. Both versions are kept: yours is now a copy.'
 
 export { parseTable } from './office-book.js'
 import { parseTable } from './office-book.js'
@@ -73,6 +74,7 @@ export async function businessPage(root, ctx, query = '') {
   const { el, say, api, markdown } = ctx
   active?.destroy()
   active = null
+  if (await rescue.restore()) say(KEPT)
   const openId = new URLSearchParams(query).get('open')
   if (openId) {
     const f = await store.get(openId)
@@ -212,6 +214,7 @@ function openEditor(root, ctx, file) {
   const saved = el('span', { className: 'muted office-saved', ariaLive: 'polite', textContent: 'Saved on this device' })
   const by = crypto.randomUUID() // this editor, among all tabs that have the file open
   let timer, collect
+  let writing = 0
   /** Saves now what has changed since the last save. The editors call `persist.soon` for each change; `sync` brings what is
    * on screen into the file first. */
   const persist = async () => {
@@ -219,14 +222,16 @@ function openEditor(root, ctx, file) {
     clearTimeout(timer)
     timer = undefined
     collect?.()
+    writing++
     try {
       if (await store.save(file, by)) {
         name.value = file.name
         history.replaceState(null, '', '#/business?open=' + file.id)
-        say('This file was also changed in another tab. Both versions are kept: yours is now a copy.')
+        say(KEPT)
       }
       if (!timer) saved.textContent = 'Saved on this device'
     } catch (e) { saved.textContent = 'Not saved: ' + e.message }
+    if (!--writing && !timer) rescue.drop(by)
   }
   persist.soon = sync => {
     clearTimeout(timer)
@@ -257,5 +262,15 @@ function openEditor(root, ctx, file) {
     name.value = file.name
     mount()
   }
-  active = { destroy() { editor.destroy(); persist(); tabs.close() } }
+  active = {
+    destroy() { editor.settle?.(); editor.destroy(); persist(); tabs.close() },
+    /** The page is closing. A file too large to be kept aside makes the browser ask first, while the save goes on. */
+    leave(e) {
+      editor.settle?.()
+      if (!timer && !writing) return
+      collect?.()
+      try { rescue.keep(file, by) } catch { if (e.type === 'beforeunload') e.preventDefault() }
+      persist()
+    }
+  }
 }

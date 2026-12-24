@@ -7,19 +7,24 @@ import { readXlsx, readDocx, readPptx } from './office-ooxml.js'
 import { sanitize } from './office-doc.js'
 
 const DB = 'ocade-office'
-const open = () => new Promise((resolve, reject) => {
+// One connection for the page: a save made while the page closes has no time to open another.
+let connection
+const open = () => (connection ??= new Promise((resolve, reject) => {
   const req = indexedDB.open(DB, 1)
   req.onupgradeneeded = () => req.result.createObjectStore('files', { keyPath: 'id' })
-  req.onsuccess = () => resolve(req.result)
-  req.onerror = () => reject(req.error)
-})
+  req.onsuccess = () => {
+    req.result.onclose = req.result.onversionchange = () => { req.result.close(); connection = undefined }
+    resolve(req.result)
+  }
+  req.onerror = () => { connection = undefined; reject(req.error) }
+}))
 const tx = async (mode, fn) => {
   const db = await open()
   return new Promise((resolve, reject) => {
     const t = db.transaction('files', mode)
     const out = fn(t.objectStore('files'))
-    t.oncomplete = () => { db.close(); resolve(out?.result ?? out) }
-    t.onerror = () => reject(t.error)
+    t.oncomplete = () => resolve(out?.result ?? out)
+    t.onerror = t.onabort = () => reject(t.error)
   })
 }
 export const store = {
@@ -48,6 +53,22 @@ export const store = {
     return copied
   },
   remove: id => tx('readwrite', s => s.delete(id))
+}
+// A page that closes cannot wait for the database. What it had not saved yet waits here for the next visit.
+const RESCUE = 'ocade.office.rescue.'
+export const rescue = {
+  keep: (file, by) => localStorage.setItem(RESCUE + by, JSON.stringify({ file, by })),
+  drop: by => localStorage.removeItem(RESCUE + by),
+  /** Saves what closed pages left. Resolves to true when one of them had to become a copy. */
+  async restore() {
+    let copied = false
+    for (const key of Object.keys(localStorage).filter(k => k.startsWith(RESCUE))) {
+      const { file, by } = JSON.parse(localStorage.getItem(key))
+      copied = await store.save(file, by) || copied
+      localStorage.removeItem(key)
+    }
+    return copied
+  }
 }
 // Open editors in other tabs hear which file was saved.
 const tabs = new BroadcastChannel('ocade.office')

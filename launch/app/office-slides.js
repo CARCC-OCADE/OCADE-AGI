@@ -737,5 +737,5 @@ export function slidesEditor(root, ctx, file, persist) {
   root.append(el('div', { className: 'sl' }, ribbon, el('div', { className: 'sl-main' }, thumbs, el('div', { className: 'sl-center' }, stageWrap, notes)), status))
   drawRibbon()
   draw()
-  return { destroy: () => { commitText(); removeEventListener('keydown', onKey) }, busy: () => Boolean(editingText), present }
+  return { destroy: () => { commitText(); removeEventListener('keydown', onKey) }, busy: () => Boolean(editingText), settle: () => { if (editingText) { commitText(); drawStage() } }, present }
 }
