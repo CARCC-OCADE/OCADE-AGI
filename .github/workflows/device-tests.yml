@@ -127,8 +127,8 @@ jobs:
       fail-fast: false
       matrix:
         # Android 8 (the oldest the app installs on) to the newest, and the smallest and largest screens.
-        # [quick] in a commit message runs two of them.
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"api":"30","profile":"pixel"},{"api":"36","profile":"pixel"}]' || '[{"api":"26","profile":"pixel"},{"api":"28","profile":"pixel"},{"api":"29","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"31","profile":"pixel"},{"api":"33","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"35","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.0","profile":"pixel"},{"api":"37.2","profile":"pixel"},{"api":"38.0-beta2","profile":"pixel","target":"google_apis_ps16k"},{"api":"36","profile":"small_phone"},{"api":"36","profile":"pixel_9_pro_xl"},{"api":"36","profile":"pixel_tablet"},{"api":"36","profile":"pixel","target":"google_apis_playstore"}]') }}
+        # [quick] in a commit message runs two of them, [five] runs five.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"api":"30","profile":"pixel"},{"api":"36","profile":"pixel"}]' || contains(github.event.head_commit.message, '[five]') && '[{"api":"26","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.2","profile":"pixel"}]' || '[{"api":"26","profile":"pixel"},{"api":"28","profile":"pixel"},{"api":"29","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"31","profile":"pixel"},{"api":"33","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"35","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.0","profile":"pixel"},{"api":"37.2","profile":"pixel"},{"api":"38.0-beta2","profile":"pixel","target":"google_apis_ps16k"},{"api":"36","profile":"small_phone"},{"api":"36","profile":"pixel_9_pro_xl"},{"api":"36","profile":"pixel_tablet"},{"api":"36","profile":"pixel","target":"google_apis_playstore"}]') }}
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
