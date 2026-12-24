@@ -1,4 +1,4 @@
-import { INVEST_EMAIL, GMAIL_COMPOSE, MAILTO, DECK_COMPOSE } from '../config.mjs'
+import { INVEST_EMAIL, INVEST_MAILTO } from '../config.mjs'
 import { mark, siteFooter } from './footer.mjs'
 const challenges = [
   ['Job displacement and insufficient new employment.', 'Create employment through new industries.'],
@@ -37,13 +37,6 @@ const worlds = [
     'Test: matches years of work by large expert teams, with results that reproduce.'
   ]
 ]
-const capital = [
-  ['Talent', 'Researchers, engineers and safety specialists in Bengaluru.'],
-  ['Compute', 'Training, evaluation and inference capacity.'],
-  ['Research', 'Experiments, benchmarks and independent review.'],
-  ['Safety', 'Secure environments, audits and release controls.'],
-  ['Operations', 'Infrastructure, legal and first customer pilots.']
-]
 const milestones = [
   ['Foundation', 'Core team, research environment and evaluation suite.'],
   ['Build and test', 'Developer pilots on real debugging and maintenance work.'],
@@ -55,10 +48,6 @@ const principles = [
   ['Test', 'Give independent reviewers the authority to stop work if safety tests fail.'],
   ['Release', 'Require human approval for consequential actions and independent review before release.']
 ]
-const amp = s => s.replaceAll('&', '&amp;')
-const gmail = amp(GMAIL_COMPOSE)
-const mail = amp(MAILTO)
-const ext = 'target="_blank" rel="noopener"'
 const num = i => String(i + 1).padStart(2, '0')
 const arrow =
   '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 16 16 4M5 4h11v11"/></svg>'
@@ -139,11 +128,11 @@ const scenes = [
     <p class="note">The first public release depends on safety and capability review. Later milestones are research goals.</p>`
   ],
   [
-    'funds',
-    'Capital priorities',
-    `<h2>What the round funds.</h2>
-    <ol class="tiles">${capital.map(([title, line], i) => `<li class="glass"><span>${num(i)}</span><strong>${title}</strong>${line}</li>`).join('')}</ol>
-    <div class="safety">${principles.map(([title, line]) => `<article><h3>${title}</h3><p>${line}</p></article>`).join('')}</div>`
+    'safety',
+    'Safety',
+    `<div class="guard"><h2>Safety decides the pace.</h2>
+    <p>Three rules for every stage of the research.</p>
+    <ol class="gates">${principles.map(([title, line], i) => `<li><span>${num(i)}</span><h3>${title}</h3><p>${line}</p></li>`).join('')}</ol></div>`
   ],
   [
     'team',
@@ -163,11 +152,11 @@ const scenes = [
   ],
   [
     'invest',
-    'Investor enquiries',
+    'Invest',
     `<div class="glass letter"><h2>Invest in OCADE</h2>
-    <p>We're raising our pre-seed round to build the OCADE research team and first release. Contact us for the investor deck and terms.</p>
-    <div class="actions"><a class="pill bright" id="email" href="${gmail}" ${ext}>Email us ${arrow}</a><a class="text-link" href="${amp(DECK_COMPOSE)}" ${ext}>Request investor deck ${arrow}</a></div>
-    <p class="alt"><a href="${mail}">Use another email app</a><span aria-hidden="true">·</span><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
+    <p>If you would like to support this research as an investor, write to us.</p>
+    <div class="actions"><a class="pill bright" id="email" href="${INVEST_MAILTO.replaceAll('&', '&amp;')}">Email us</a></div>
+    <p class="alt"><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
     <output role="status" aria-live="polite"></output></div>`
   ],
   [
@@ -196,7 +185,7 @@ CRITICAL_CSS<noscript><style>.room{background-image:url(/investor-assets/studio.
 <body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">${mark(26)}OCADE <span>/</span> CARCC</a>
 <nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#today">Product</a><a href="#team">Team</a><a href="/docs/">Docs</a></nav>
-<div class="actions-top"><a class="pill" href="${gmail}" ${ext}>Invest ${arrow}</a></div></header>
+<div class="actions-top"><a class="pill" href="#invest">Invest</a></div></header>
 <main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i > 1 && i !== scenes.length - 1 ? `<p class="label chapter">${num(i - 1)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>

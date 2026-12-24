@@ -257,8 +257,8 @@ export function start(sections) {
       case 'today':
         enter('.product', () => ({ rotationY: -26, z: -140 }))
         break
-      case 'funds':
-        enter('.tiles li', i => ({ rotationX: 45, z: -100 - i * 15 }))
+      case 'safety':
+        enter('.gates li', i => ({ xPercent: -12 - i * 6, opacity: 0 }))
         break
       case 'team':
         enter('.person', () => ({ rotationX: -35, y: 55 }))

@@ -125,14 +125,21 @@ const shapes = {
     }
     return [(t - 0.5) * 15, Math.cos(a) * 1.4 + spread(0.1), Math.sin(a) * 1.4 - 1.5 + spread(0.1)]
   },
-  // Five rising columns.
-  funds(i) {
-    const bar = i % 5,
-      top = 1.5 + bar * 0.75,
+  // A core inside three crossed rings, one for each safety principle.
+  safety(i) {
+    if (i % 4 === 0) {
+      const up = spread(2),
+        flat = Math.sqrt(1 - up * up),
+        a = rand() * TAU
+      return [Math.cos(a) * flat * 0.8, up * 0.8, Math.sin(a) * flat * 0.8]
+    }
+    const ring = i % 4,
       a = rand() * TAU,
-      cap = rand() < 0.2,
-      r = cap ? Math.sqrt(rand()) * 0.55 : 0.55
-    return [(bar - 2) * 2.4 + Math.cos(a) * r, cap ? top - 2.7 : rand() * top - 2.7, Math.sin(a) * r - 2]
+      r = 1.35 + ring * 0.42 + spread(0.07),
+      tilt = ring * 1.05
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r * Math.cos(tilt)
+    return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt), Math.sin(a) * r * Math.sin(tilt)]
   },
   // A globe of people and links.
   team(i, n) {
@@ -163,7 +170,7 @@ const poses = {
   roadmap: [0, 0.1, 1, 0.5, 0.1],
   today: [0, 0, 1, 0.8, 0],
   milestones: [0, -2.65, 0.92, 0.75, 0],
-  funds: [0, 0, 1, 0.42, 0.25],
+  safety: [2.9, 0, 1.05, 0.95, 1.2],
   team: [3, 0, 1, 0.75, 1.2],
   studio: [0, 0, 1, 0.6, 0.1],
   invest: [3.3, 0.1, 1, 0.9, 0.55],
@@ -177,7 +184,6 @@ const motions = {
   roadmap: [1, 0, 0, 0],
   today: [0, 0, 1, 0],
   milestones: [0, 1, 0, 0],
-  funds: [0, 0, 0.2, 0],
   signal: [0, 0, 0, 1],
   studio: [0, 0, 0, 1],
   continue: [0, 0, 0, 1]

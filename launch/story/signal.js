@@ -45,7 +45,7 @@ const LINES = SOURCE.split('\n').map(text => {
   for (const m of text.matchAll(/\b(?:type|struct|fn|let|mut|for|in|if|return|as)\b|\d+(?:\.\d+)?/g)) pink.fill(1, m.index, m.index + m[0].length)
   return [text, pink]
 })
-const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'AGI', today: 'BUILD', milestones: 'NEXT', funds: 'FUND', team: 'TEAM', studio: 'INDIA', invest: 'INVEST', continue: 'OCADE' }
+const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'AGI', today: 'BUILD', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA', invest: 'INVEST', continue: 'OCADE' }
 // 5 × 7 letters, one number per row.
 const FONT = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],

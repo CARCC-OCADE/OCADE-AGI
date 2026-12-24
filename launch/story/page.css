@@ -15,12 +15,6 @@
   font-style: italic;
   font-display: swap;
 }
-@font-face {
-  font-family: Hand;
-  src: url(hand.woff2);
-  font-weight: 500;
-  font-display: swap;
-}
 * {
   box-sizing: border-box;
 }
@@ -151,7 +145,6 @@ nav {
 }
 .label,
 .cards span,
-.tiles span,
 .timeline strong {
   font: 500 12px/1.5 var(--mono);
   text-transform: uppercase;
@@ -359,29 +352,24 @@ body:has(dialog[open]) .cue {
   border-radius: 22px;
 }
 .cards,
-.tiles,
 .timeline,
-.safety,
 .worlds,
 .split {
   display: grid;
   gap: clamp(12px, 1.5vw, 28px);
   margin-top: clamp(24px, 5vh, 70px);
 }
-.cards,
-.tiles {
+.cards {
   grid-template-columns: repeat(4, 1fr);
 }
 .cards li,
-.tiles li,
 .front {
   padding: clamp(18px, 2vw, 38px);
   font-size: clamp(16px, 1.48vw, 24px);
   line-height: 1.35;
   letter-spacing: -0.02em;
 }
-.cards span,
-.tiles span {
+.cards span {
   display: block;
   color: #b2f6ed;
   margin-bottom: 3.5vh;
@@ -390,8 +378,7 @@ body:has(dialog[open]) .cue {
   transform-style: preserve-3d;
   backdrop-filter: none;
 }
-#response li > span,
-.tiles span {
+#response li > span {
   color: var(--pink);
 }
 .front {
@@ -450,13 +437,11 @@ body:has(dialog[open]) .cue {
   color: #dff1ee;
 }
 .ring strong,
-.safety h3,
 dt {
   font-weight: 550;
   font-size: 1.18em;
 }
-.worlds,
-.safety {
+.worlds {
   grid-template-columns: repeat(3, 1fr);
   gap: 4vw;
 }
@@ -465,7 +450,6 @@ dt {
   margin-bottom: 16px;
 }
 .worlds p,
-.safety p,
 dd {
   font-size: 0.9em;
   color: #d8ebe8;
@@ -505,16 +489,6 @@ dialog {
 dt {
   margin-top: 1em;
 }
-.tiles {
-  margin: 4vh 0;
-}
-.tiles li {
-  font-size: 1em;
-  padding: 1.15em;
-}
-.tiles span {
-  margin-bottom: 0.7em;
-}
 .timeline {
   grid-template-columns: repeat(5, 1fr);
   margin-top: 1.3em;
@@ -525,9 +499,6 @@ dt {
   display: block;
   color: #bef8f0;
   margin: 1.2em 0 0.35em;
-}
-.safety h3 {
-  color: #c4f8f2;
 }
 .room {
   width: max(100vw, 177.69svh);
@@ -663,8 +634,7 @@ dialog button {
   }
 }
 @media (max-width: 960px) {
-  .cards,
-  .tiles {
+  .cards {
     grid-template-columns: repeat(2, 1fr);
   }
   .cards span {
@@ -743,19 +713,16 @@ dialog button {
     overflow-wrap: anywhere;
   }
   .cards li,
-  .tiles li,
   .front {
     padding: 15px 12px;
     font-size: clamp(14px, 3.55vw, 18px);
     overflow-wrap: anywhere;
     border-radius: 14px;
   }
-  .cards,
-  .tiles {
+  .cards {
     gap: 8px;
   }
-  .worlds,
-  .safety {
+  .worlds {
     grid-template-columns: 1fr;
     gap: 26px;
   }
@@ -838,7 +805,7 @@ dialog button {
     gap: 8px;
   }
   .actions .pill {
-    padding: 12px;
+    padding: 12px 22px;
     gap: 7px;
     font-size: 14px;
   }
@@ -850,51 +817,8 @@ dialog button {
   }
 }
 
-/* Handwritten note under the hero: the words write themselves in, then a pen stroke underlines them. */
-.scribble {
-  position: relative;
-  display: inline-block;
-  margin-top: 18px;
-  font: 500 clamp(22px, 2.2vw, 32px) / 1.1 Hand, cursive;
-  color: #d4feef;
-  transform: rotate(-2deg);
-}
-.scribble span {
-  display: inline-block;
-  clip-path: inset(-20% 100% -20% 0);
-  animation: write 2.2s 0.9s cubic-bezier(0.55, 0.1, 0.35, 1) forwards;
-}
-.scribble svg {
-  position: absolute;
-  left: 0;
-  bottom: -10px;
-  width: 100%;
-  height: 14px;
-  overflow: visible;
-  fill: none;
-  stroke: #92fcd5;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-.scribble path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.scribble path {
-  animation: draw 0.9s 2.9s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
 h2 {
   position: relative;
-}
-@keyframes write {
-  to {
-    clip-path: inset(-20% -5% -20% 0);
-  }
-}
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 /* A soft light follows the pointer over the hero artwork. */
 .art::after {
@@ -912,14 +836,6 @@ h2 {
   will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) {
-  .scribble span {
-    animation: none;
-    clip-path: none;
-  }
-  .scribble path {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
 }
 /* Glass header: frosts once content passes under it, like a macOS toolbar. */
 header {
@@ -951,7 +867,6 @@ nav a:hover {
 }
 /* Glass cards tilt toward the pointer. The separate rotate property leaves GSAP's transform alone. */
 .cards,
-.tiles,
 .worlds {
   perspective: 900px;
 }
@@ -1019,32 +934,14 @@ html {
 .intro .sub {
   max-width: 34ch;
 }
-.hero-actions {
-  margin-top: clamp(20px, 3vh, 36px);
-}
 /* Card grids size to their text. */
-.cards li,
-.tiles li,
-.roles li {
+.cards li {
   position: relative;
   height: auto;
   min-width: 0;
 }
 .front {
   overflow: hidden;
-}
-.tiles {
-  grid-template-columns: repeat(5, 1fr);
-}
-.tiles strong {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.35em;
-  color: #fff;
-}
-.tiles li {
-  font-size: 0.92em;
-  color: #e4f0ef;
 }
 .timeline {
   grid-template-columns: repeat(4, 1fr);
@@ -1248,9 +1145,6 @@ html {
   }
 }
 @media (max-width: 960px) {
-  .tiles {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .timeline {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1263,13 +1157,10 @@ html {
     --head: 64px;
   }
   .cards,
-  .tiles,
-  .roles,
   .timeline {
     grid-template-columns: 1fr;
   }
   .cards li,
-  .tiles li,
   .front {
     overflow-wrap: normal;
   }
@@ -1353,8 +1244,7 @@ header nav a {
 #install-dialog button {
   margin-top: 0;
 }
-.hero-link a,
-.text-link {
+.hero-link a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1363,14 +1253,8 @@ header nav a {
   border-bottom: 1px solid transparent;
 }
 .hero-link a:hover,
-.text-link:hover,
-.hero-link a:focus-visible,
-.text-link:focus-visible {
+.hero-link a:focus-visible {
   border-bottom-color: currentColor;
-}
-.actions .text-link {
-  min-height: 48px;
-  padding: 0 6px;
 }
 
 /* The 3D world shows through once its first frame is drawn (world.js); until then the page keeps flat fills. */
@@ -1488,14 +1372,14 @@ body:has(dialog[open]) .tour {
 }
 /* Cards hover in space, each on its own beat. `translate` keeps clear of the scroll and tilt transforms. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 801px) {
-  .world :is(.cards li, .tiles li, .person, .product, .letter) {
+  .world :is(.cards li, .person, .product, .letter) {
     animation: hover-in-space 7s ease-in-out infinite alternate;
   }
-  .world :is(.cards, .tiles) li:nth-child(3n + 2) {
+  .world .cards li:nth-child(3n + 2) {
     animation-duration: 8.5s;
     animation-delay: -3s;
   }
-  .world :is(.cards, .tiles) li:nth-child(3n) {
+  .world .cards li:nth-child(3n) {
     animation-duration: 6s;
     animation-delay: -5s;
   }
@@ -1543,4 +1427,33 @@ body:has(dialog[open]) .tour {
     color: #141c19;
     background: #f9f7fe;
   }
+}
+
+/* Safety: three rules down the left, the guarded core of particles on the right. */
+.guard {
+  max-width: 34rem;
+}
+.gates {
+  display: grid;
+  gap: clamp(18px, 3vh, 34px);
+  margin-top: clamp(24px, 4.5vh, 52px);
+}
+.gates li {
+  position: relative;
+  padding-left: 58px;
+}
+.gates span {
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: 0.14em;
+  color: #7cfccd;
+}
+.gates h3 {
+  font: 400 clamp(26px, 2.2vw, 40px) / 1.1 Display, Inter, sans-serif;
+}
+.gates p {
+  margin-top: 0.4em;
+  font-size: 0.94em;
 }
