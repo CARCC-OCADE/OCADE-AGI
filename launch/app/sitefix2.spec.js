@@ -159,3 +159,12 @@ for (const [error, says] of [['rate_limited', 'Wait a minute'], ['daily_limit', 
     if (error !== 'chat_limit') await expect(page.locator('.msg.assistant.error')).not.toContainText('100%')
   })
 }
+test('25 a full browser: typing raises no error, and the person is told', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.name + ': ' + e.message))
+  await open(page, '#/online')
+  await page.evaluate(() => { let s = 'x'.repeat(1e6); for (let i = 0; s.length > 1; i++) try { localStorage.setItem('fill' + i, s) } catch { s = s.slice(0, s.length / 2 | 0) } })
+  await page.fill('#prompt', 'A question typed when the browser is full')
+  await expect(page.locator('#notice')).toContainText('out of storage space')
+  expect(errors).toEqual([])
+})

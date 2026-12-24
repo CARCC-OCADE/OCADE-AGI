@@ -12,9 +12,10 @@ const read = (key, fallback) => {
   }
 }
 /** Writes, and on a full quota says so instead of losing the write silently. */
-const write = (key, value) => {
+const write = (key, value) => writeText(key, JSON.stringify(value))
+const writeText = (key, text) => {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    localStorage.setItem(key, text)
     return true
   } catch {
     dispatchEvent(new CustomEvent('ocade:quota'))
@@ -188,7 +189,7 @@ export function accountStore(accountId) {
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
-    setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
+    setDraft: (key, text) => (text ? writeText(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
     /** Removes everything this account keeps in this browser. */
     wipe() {
       for (const key of Object.keys(localStorage)) if (key.startsWith(`ocade.v2.${accountId}.`)) localStorage.removeItem(key)
