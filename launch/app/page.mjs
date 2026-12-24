@@ -3,7 +3,7 @@
 export const appHtml = (key, v) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OCADE</title><meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/app.css?v=${v}"><script type="module" src="/app.js?v=${v}"></script></head>
@@ -123,6 +123,7 @@ export const appHtml = (key, v) => `<!doctype html>
               <button type="button" role="radio" data-mode="offline">Offline</button>
             </div>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
+            <button id="tools" class="icon-btn" type="button" aria-label="More tools" aria-expanded="false" aria-controls="composer" title="More tools" data-icon="plus"></button>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>

@@ -1,6 +1,7 @@
 // Study (Beta): a notebook for students. Add sources (files, pasted notes, PDFs), then ask questions answered
 // only from them with [S1]-style citations, research the web, keep notes, and make a study guide, flashcards or
 // a quiz. Notebooks live in this browser; sources are sent to the model only with a question.
+import { actions, promptBox } from './ui.js'
 import { inspect, base64 } from './intake.js'
 
 const KEY = 'ocade.study'
@@ -26,19 +27,22 @@ export async function studyPage(root, ctx) {
   const answer = el('div', { className: 'study-answer', ariaLive: 'polite' })
   const notes = el('ul', { className: 'study-notes', ariaLabel: 'Notes' })
   const deck = el('div', { className: 'study-deck' })
-  const question = el('textarea', { rows: 2, placeholder: 'Ask about your sources…', ariaLabel: 'Ask your sources' })
+  const deckTitle = el('h3', { textContent: 'Flashcards' })
+  const notesTitle = el('h3', { textContent: 'Notes' })
+  const bar = el('div')
   const picker = el('select', { ariaLabel: 'Notebook' })
 
-  const drawSources = () => sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
+  const drawSources = () => { drawTools(); sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
     el('label', {}, el('input', { type: 'checkbox', checked: s.on !== false, onchange: e => { s.on = e.target.checked; save() } }), el('span', { textContent: `S${i + 1} · ${s.name}` })),
     el('button', { type: 'button', className: 'link-btn', textContent: 'Remove', onclick: () => { book().sources.splice(i, 1); save(); drawSources() } }))),
-  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet. Add files or paste notes.' })]))
-  const drawNotes = () => notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
-    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } }))))
+  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet.' })])) }
+  const drawNotes = () => { notesTitle.hidden = notes.hidden = !book().notes.length; notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
+    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } })))) }
   let flip = 0
   const drawDeck = () => {
     const list = book().cards
-    if (!list.length) return deck.replaceChildren(el('p', { className: 'muted', textContent: 'Make flashcards from your sources to practise.' }))
+    deckTitle.hidden = deck.hidden = !list.length
+    if (!list.length) return
     flip = Math.min(flip, list.length - 1)
     const card = list[flip]
     const face = el('button', { type: 'button', className: 'study-card', textContent: card.q, ariaLabel: 'Flashcard: press to turn', onclick: () => { face.textContent = face.textContent === card.q ? card.a : card.q; face.classList.toggle('back') } })
@@ -57,16 +61,15 @@ export async function studyPage(root, ctx) {
     save(); drawAll()
   }
 
-  const files = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => {
-    for (const file of files.files) {
+  const addFiles = async list => {
+    for (const file of list) {
       const seen = await inspect(file)
       if (seen.kind === 'text') book().sources.push({ name: file.name, text: seen.text.slice(0, MAX_TEXT) })
       else if (seen.kind === 'pdf' && file.size < 8_000_000) book().sources.push({ name: file.name, pdf: await base64(seen.file || file) })
       else say(`${file.name} cannot be used as a source here.`)
     }
-    files.value = ''
     save(); drawSources()
-  } })
+  }
   const paste = async () => {
     const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source' })
     if (text) { book().sources.push({ name: text.slice(0, 40) + (text.length > 40 ? '…' : ''), text: text.slice(0, MAX_TEXT) }); save(); drawSources() }
@@ -91,8 +94,12 @@ export async function studyPage(root, ctx) {
       return null
     }
   }
-  const asked = () => { const q = question.value.trim(); if (q) { question.value = ''; ground('Question: ' + q) } }
-  question.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); asked() } }
+  const box = promptBox(ctx, { label: 'Ask your sources', placeholder: 'Ask about your sources', action: 'Ask', attach: addFiles, send: async q => (await ground('Question: ' + q)) !== null })
+  const research = async () => {
+    const q = box.area.value.trim()
+    if (!q) { box.area.focus(); return say('Type what to research first.') }
+    if ((await ground('Research this and explain it for a student, citing sources: ' + q, { search: true })) !== null) box.area.value = ''
+  }
   const makeCards = async () => {
     const out = await ground('Write 12 flashcards that cover the most important ideas. Format each exactly as:\nQ: question\nA: short answer')
     const list = out ? cards(out) : []
@@ -103,21 +110,28 @@ export async function studyPage(root, ctx) {
     say(`${list.length} flashcards ready.`)
   }
 
+  // What needs a source is offered once there is one.
+  const drawTools = () => {
+    const some = book().sources.length > 0
+    box.area.placeholder = some ? 'Ask about your sources' : 'Add your notes or PDFs, then ask'
+    bar.replaceChildren(actions(ctx, [
+      some && { text: 'Quiz me', run: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
+      some && { text: 'Flashcards', run: makeCards },
+      some && { text: 'Summarise', icon: 'list', run: () => ground('Summarise the sources in 8 bullet points with citations.') },
+      some && { text: 'Study guide', icon: 'file', run: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
+      { text: 'Paste text', icon: 'plus', run: paste },
+      { text: 'Research the web', icon: 'search', run: research }
+    ]))
+  }
+
   root.append(el('div', { className: 'study' },
     el('aside', { className: 'study-left' },
       el('div', { className: 'row' }, picker),
-      el('h3', { textContent: 'Sources' }), sourceList,
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Add files', onclick: () => files.click() }), files,
-        el('button', { type: 'button', className: 'btn small', textContent: 'Paste text', onclick: paste }))),
+      el('h3', { textContent: 'Sources' }), sourceList),
     el('section', { className: 'study-mid' },
-      el('div', { className: 'row wrap' },
-        el('button', { type: 'button', className: 'btn small', textContent: 'Study guide', onclick: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Summarise', onclick: () => ground('Summarise the sources in 8 bullet points with citations.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Quiz me', onclick: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Flashcards', onclick: makeCards }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Research the web', onclick: () => { const q = question.value.trim(); if (!q) return say('Type what to research first.'); question.value = ''; ground('Research this and explain it for a student, citing sources: ' + q, { search: true }) } })),
-      el('div', { className: 'study-ask' }, question, el('button', { type: 'button', className: 'btn primary', textContent: 'Ask', onclick: asked })),
+      bar,
+      box,
       answer),
-    el('aside', { className: 'study-right' }, el('h3', { textContent: 'Flashcards' }), deck, el('h3', { textContent: 'Notes' }), notes)))
+    el('aside', { className: 'study-right' }, deckTitle, deck, notesTitle, notes)))
   drawAll()
 }

@@ -269,3 +269,5 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   })
   return { tasks, devices, calls, memory, connectors, rules, sessions, chats }
 }
+/** On a phone the rarer tools of the message box wait behind its plus. */
+export const moreTools = async page => { if (await page.locator('#tools[aria-expanded=false]').isVisible()) await page.locator('#tools').click() }
