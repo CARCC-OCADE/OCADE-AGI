@@ -128,7 +128,7 @@ export async function permissionsPage(root, ctx) {
   const browser = section('Microphone, camera and more in this browser', rows(line('This browser', 'Notifications, microphone, camera, location, files and clipboard.', h('a', { className: 'btn small', href: '#/settings/privacy', textContent: 'Review' }))))
   if (needsNet(root)) return root.append(browser)
   root.append(section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
-  appRules(apps)
+  await appRules(apps) // what stands below it comes after it, so nothing on the page is pushed down
   if (await devicesHere(root)) root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))), browser)
 }
 

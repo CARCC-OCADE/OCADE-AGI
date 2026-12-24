@@ -44,7 +44,8 @@ async function everyView(page) {
     const tabs = await links(page.locator('.settings-body [role=tab]'))
     sections.push(...(tabs.length ? tabs : [place]))
   }
-  expect(sections.length).toBeGreaterThan(20)
+  // Every part by name: one that disappears from the menu fails here instead of going unchecked.
+  expect(sections.map(s => s.split('/').pop())).toEqual(['general', 'language', 'notifications', 'appearance', 'accessibility', 'personalization', 'memory', 'privacy', 'data', 'account', 'usage', 'subscription', 'keys', 'offline', 'control', 'help', 'shortcuts', 'about'])
   return [...PAGES, ...sections]
 }
 /** What axe finds, as [view, rule, element]. */
