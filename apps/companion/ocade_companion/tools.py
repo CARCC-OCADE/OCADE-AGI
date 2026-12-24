@@ -184,15 +184,13 @@ def scroll(direction: str = "down", amount: int = 5) -> str:
 
 def focus_window(title: str) -> str:
     """Brings the first window whose title contains this text to the front."""
-    windows = [w for w in _gui().getWindowsWithTitle(title) if w.title] if SYSTEM == "Windows" else []
-    if not windows:
+    window = screen.find_window(title) if SYSTEM == "Windows" else 0
+    if not window:
         raise LookupError(f"no window titled like {title!r}")
-    window = windows[0]
-    if window.isMinimized:
-        window.restore()
-    window.activate()
-    stop.sleep(0.15)
-    return f"focused {window.title!r}" + _where()
+    presence.acted()
+    if not screen.bring_front(window):
+        raise RuntimeError("Windows kept another window in front. Work in the background with invoke and a window instead.")
+    return f"focused {title!r}" + _where()
 
 
 def type_text(text: str) -> str:

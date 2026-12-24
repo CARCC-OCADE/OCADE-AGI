@@ -183,6 +183,29 @@ def focus() -> str:
     return (f"window {title!r}" if title else "no window") + (f"; focus {field!r}" if field else "")
 
 
+def bring_front(hwnd: int) -> bool:
+    """Brings a window to the front, as the task asked. Windows refuses a program that is not in front itself, so for that
+    moment OCADE shares the front window's input."""
+    import ctypes
+
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    if user32.IsIconic(ctypes.c_void_p(hwnd)):
+        user32.ShowWindow(ctypes.c_void_p(hwnd), 9)  # restore
+    ours, theirs = kernel32.GetCurrentThreadId(), user32.GetWindowThreadProcessId(ctypes.c_void_p(foreground()), None)
+    joined = theirs not in (0, ours) and user32.AttachThreadInput(ours, theirs, True)
+    try:
+        user32.BringWindowToTop(ctypes.c_void_p(hwnd))
+        user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
+    finally:
+        if joined:
+            user32.AttachThreadInput(ours, theirs, False)
+    for _ in range(50):
+        if foreground() == hwnd:
+            return True
+        stop.sleep(0.01)
+    return False
+
+
 def controls(window: str = "") -> list[tuple[str, str]]:
     """(role, name) of every control in a window, for finding one that moved or was renamed."""
     if not available():
@@ -250,6 +273,7 @@ def _walk(window):
 PATTERNS = {"click": ("GetInvokePattern", "Invoke"), "toggle": ("GetTogglePattern", "Toggle"),
             "expand": ("GetExpandCollapsePattern", "Expand"), "select": ("GetSelectionItemPattern", "Select")}
 ACTIONS = ("set", *PATTERNS)
+WM_COMMAND, LB_SETCURSEL, LB_FINDSTRINGEXACT, LBN_SELCHANGE = 0x0111, 0x0186, 0x01A2, 1
 UIA_TIMEOUT = -2146233083  # 0x80131505
 # Window messages for controls without a UI Automation pattern (older Win32 apps): still no mouse or focus.
 WM_SETTEXT, BM_CLICK, EM_SETSEL, EM_REPLACESEL = 0x000C, 0x00F5, 0x00B1, 0x00C2
@@ -312,6 +336,28 @@ def _push(control, action: str, label: str) -> bool:
     return True
 
 
+def _choose(control, action: str) -> bool:
+    """Picks an entry of an ordinary Windows list by messages, for the same reason. False: not such a list."""
+    box = control.GetParentControl() if action == "select" and hasattr(control, "GetParentControl") else None
+    if box is None or "LISTBOX" not in str(getattr(box, "ClassName", "")).upper() or not box.NativeWindowHandle:
+        return False
+    import ctypes
+
+    user32, handle, answer = ctypes.windll.user32, box.NativeWindowHandle, ctypes.c_ssize_t(-1)
+    user32.GetParent.restype = ctypes.c_void_p
+
+    def tell(to, message: int, w: int, extra) -> int:
+        answer.value = -1
+        user32.SendMessageTimeoutW(ctypes.c_void_p(to), message, ctypes.c_size_t(w), extra, 2, 3000, ctypes.byref(answer))
+        return answer.value
+
+    at = tell(handle, LB_FINDSTRINGEXACT, -1 & 0xFFFFFFFF, ctypes.c_wchar_p(control.Name))
+    if at < 0 or tell(handle, LB_SETCURSEL, at, None) != at:
+        return False
+    tell(user32.GetParent(ctypes.c_void_p(handle)), WM_COMMAND, LBN_SELCHANGE << 16 | user32.GetDlgCtrlID(ctypes.c_void_p(handle)) & 0xFFFF, ctypes.c_void_p(handle))  # the app hears of it
+    return True
+
+
 def _pattern(control, getter: str):
     """None also where the package gives this kind of control no such method (a button has no value to set)."""
     get = getattr(control, getter, None)
@@ -331,7 +377,7 @@ def _press(control, action: str, value: str, label: str) -> str:
         elif not _send(control, WM_SETTEXT, value):
             raise LookupError(f"{label} takes no text; use click with its index and type_text instead")
         return f"set {label} to {value[:40]!r}"
-    if _push(control, action, label):
+    if _push(control, action, label) or _choose(control, action):
         return f"{action} {label}"
     getter, method = PATTERNS[action]
     pattern = _pattern(control, getter)
