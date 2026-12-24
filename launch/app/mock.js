@@ -267,5 +267,5 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     }
     return json({})
   })
-  return { tasks, devices, calls, memory, connectors, rules, sessions, chats }
+  return { tasks, devices, calls, memory, connectors, rules, sessions, chats, actions: ACTIONS }
 }
