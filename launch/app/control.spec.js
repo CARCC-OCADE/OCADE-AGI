@@ -127,7 +127,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       if (browserName !== 'firefox') await context.grantPermissions(['microphone']) // Firefox gets it from playwright.config.js
       await open(page, '#/permissions')
       const row = name => page.locator('#permissions-here .permission', { has: page.getByText(name, { exact: true }) })
-      for (const name of ['Notifications', 'Microphone', 'Camera', 'Location', 'Files', 'Clipboard', 'USB']) await expect(row(name)).toBeVisible()
+      for (const name of ['Notifications', 'Microphone', 'Camera', 'Location', 'Files', 'Clipboard']) await expect(row(name)).toBeVisible()
       await expect(row('Microphone').locator('.pill')).toHaveText('Allowed')
       await row('Microphone').getByRole('button', { name: 'Deny Microphone' }).click()
       await expect(row('Microphone').locator('.pill')).toHaveText('Denied')
@@ -139,7 +139,6 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await pc.getByRole('button', { name: 'Open settings: Accessibility on Studio PC' }).click()
       await expect(toast(page)).toContainText('Opened the settings page on the computer')
       expect(backend.calls.actions).toEqual([['settings', { name: 'accessibility' }, 'pc-1']])
-      await expect(page.locator('#page')).toContainText('Wireless debugging: OCADE does not use it')
       await fits(page, touch)
       // App rules: add, change, forget.
       await page.getByLabel('App or site').fill('Outlook')
@@ -566,7 +565,7 @@ base.describe('phones', () => {
     await page.fill('#prompt', 'Remember the boat')
     await page.keyboard.press('Enter')
     await expect.poll(() => backend.chats[0]?.data.messages.length, { timeout: 15000 }).toBe(2)
-    const other = await (await browser.newContext({ baseURL: 'http://127.0.0.1:4173' })).newPage()
+    const other = await (await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.PORT || 4173}` })).newPage()
     const second = await mockBackend(other)
     second.chats.push(...backend.chats)
     await other.addInitScript(id => localStorage.setItem('ocade.sync', id), USER.id)
@@ -602,10 +601,16 @@ base.describe('phones', () => {
     await expect.poll(() => backend.chats.length, { timeout: 15000 }).toBe(0)
     await expect(page.locator('#history')).not.toContainText('Secret plan')
   })
-  base('a USB phone needs a browser that can use USB, and says which', async ({ page }) => {
+  base('the address of the removed USB page opens the app, and nothing offers USB', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
     await mockBackend(page)
-    await page.addInitScript(() => { delete Navigator.prototype.usb })
     await open(page, '#/usb')
-    await expect(page.locator('#page')).toContainText('Open this page in Chrome or Edge')
+    await expect(page).toHaveURL(/#\/online$/)
+    await expect(page.locator('#chat-view')).toBeVisible()
+    await page.goto('/app#/permissions')
+    await expect(page.locator('#permissions-here .permission')).toHaveCount(6)
+    await expect(page.locator('#page')).not.toContainText(/USB|cable/i)
+    expect(errors).toEqual([])
   })
 })

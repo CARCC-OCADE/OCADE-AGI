@@ -13,7 +13,6 @@ from pathlib import Path
 
 API = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app"
 SITE = "https://ocade.in"
-PHONE_KIND = {"iphone.json": "ios", "android.json": "android"}  # phones driven from this computer
 
 
 class ApiError(Exception):
@@ -65,7 +64,7 @@ class Device:
 
     def __init__(self, path: Path | None = None):
         self.path = path or config_dir() / "device.json"
-        self.kind = PHONE_KIND.get(self.path.name)
+        self.kind = "ios" if self.path.name == "iphone.json" else None  # an iPhone driven from this computer
 
     @property
     def token(self) -> str:
@@ -84,7 +83,7 @@ class Device:
 
     @staticmethod
     def describe(kind: str | None = None) -> dict:
-        name = (platform.node() or "Computer") + {"ios": " iPhone", "android": " Android"}.get(kind or "", "")
+        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
         return {"name": name, "platform": kind or platform.system()}
 
     def disconnect(self) -> None:
