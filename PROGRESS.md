@@ -61,7 +61,7 @@ All on commit `6151cab7`, one run: `actions/runs/51506770491`.
 | Web app and landing page, Chrome | Linux | 393 passed, 165 skipped |
 | The same, Chrome | Windows | 393 passed, 165 skipped |
 | The same, Firefox | Linux | 341 passed, 217 skipped |
-| The same, Safari's engine | Mac | 344 passed, 213 skipped, 1 video export needed a second try (fixed after). On Linux: 345 passed |
+| The same, Safari's engine | Mac | 345 passed, 213 skipped, on a Mac and on Linux (runs `51514490375`, `51512475377`) |
 | Companion | Windows / Mac / Linux | 328 / 313 / 314 passed |
 | Android app, then the cable page against the same phone | Android 11, 14, 16 | 14 of 14 and 9 of 9 on each |
 | Server on a real Postgres | Linux | 25 of 25 |
