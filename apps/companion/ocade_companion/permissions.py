@@ -12,7 +12,7 @@ from . import __version__
 SETTINGS = {
     "Windows": {"screen": "ms-settings:privacy-graphicscaptureprogrammatic", "accessibility": "ms-settings:easeofaccess", "notifications": "ms-settings:notifications",
                 "microphone": "ms-settings:privacy-microphone", "camera": "ms-settings:privacy-webcam", "location": "ms-settings:privacy-location",
-                "files": "ms-settings:privacy-broadfilesystemaccess", "startup": "ms-settings:startupapps", "usb": "ms-settings:usb"},
+                "files": "ms-settings:privacy-broadfilesystemaccess", "startup": "ms-settings:startupapps"},
     "Darwin": {name: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane for name, pane in
                {"screen": "ScreenCapture", "accessibility": "Accessibility", "microphone": "Microphone", "camera": "Camera", "location": "LocationServices", "files": "AllFiles"}.items()}
     | {"startup": "x-apple.systempreferences:com.apple.LoginItems-Settings.extension", "notifications": "x-apple.systempreferences:com.apple.Notifications-Settings.extension"},
@@ -35,7 +35,7 @@ def states(startup: bool) -> dict[str, str]:
         control = {"screen": _mac("CoreGraphics", "CGPreflightScreenCaptureAccess"), "accessibility": _mac("ApplicationServices", "AXIsProcessTrusted")}
     else:
         control = {"screen": "allowed", "accessibility": "allowed" if name == "Windows" else "not needed"}
-    return {**control, "files": "allowed", "usb": "not needed", "startup": "allowed" if startup else "denied"}
+    return {**control, "files": "allowed", "startup": "allowed" if startup else "denied"}
 
 
 def open_settings(name: str) -> str:
