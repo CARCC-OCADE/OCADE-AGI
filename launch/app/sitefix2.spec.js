@@ -315,6 +315,7 @@ test.describe('round 3', () => {
   const chatsOf = (page, mock) => page.route('**/rest/v1/ocade_app_chats*', r => {
     const method = r.request().method()
     if (method === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+    if (method === 'DELETE') mock.chats.length = 0
     if (method === 'POST') for (const row of r.request().postDataJSON()) { const i = mock.chats.findIndex(x => x.id === row.id); i < 0 ? mock.chats.push(row) : (mock.chats[i] = row) }
     return r.fulfill({ json: method === 'GET' ? structuredClone(mock.chats) : null, status: method === 'POST' ? 201 : 200, headers: cors })
   })
@@ -353,6 +354,32 @@ test.describe('round 3', () => {
     expect(store.get('c').messages.map(x => x.id)).toEqual(['one', 'theirs', 'mine'])
     expect(store.get('c').title).toBe('New')
     expect(store.get('c').updated).toBeGreaterThan(9)
+  })
+  const second = async (browser, mock) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const other = await context.newPage()
+    await mockBackend(other); await chatsOf(other, mock)
+    await other.goto('/app#/online'); await expect(other.locator('#app')).toBeVisible(); await syncOn(other)
+    return other
+  }
+  test('r3-16 Continue anywhere: turning it off on one device keeps the copies out of the account', async ({ page, browser }) => {
+    const mock = await mockBackend(page); await chatsOf(page, mock)
+    await page.goto('/app#/online'); await expect(page.locator('#app')).toBeVisible(); await syncOn(page)
+    await send(page, 'Private matter'); await answered(page); await inAccount(mock, 'Private matter')
+    const other = await second(browser, mock)
+    await expect(other.locator('#history')).toContainText('Private matter', { timeout: 15000 })
+    await page.goto('/app#/settings/privacy'); await page.locator('#pv-sync').click()
+    await expect(page.locator('#notice')).toContainText('were deleted')
+    expect(mock.chats).toEqual([])
+    await other.reload()
+    await expect(other.locator('#notice')).toContainText('turned off on another device', { timeout: 15000 })
+    await expect(other.locator('#history')).toContainText('Private matter')
+    await other.waitForResponse(r => r.url().includes('ocade_app_devices')) // the next round has begun
+    expect(mock.chats).toEqual([])
+    // It can be turned on again.
+    await page.locator('#pv-sync').click()
+    await inAccount(mock, 'Private matter')
+    await other.context().close()
   })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()

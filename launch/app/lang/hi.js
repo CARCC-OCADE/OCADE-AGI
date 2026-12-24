@@ -1041,6 +1041,7 @@ export default {
   "asked to join your account": "आपके इस खाते से जुड़ना चाहता है:",
   ". This account can then control it. Continue only if you did this yourself just now.": "। इसके बाद यह खाता उसे नियंत्रित कर सकेगा। तभी आगे बढ़ें जब यह आपने अभी खुद किया हो।",
   "This sheet is too large for a CSV file. Download it as .xlsx.": "यह शीट CSV फ़ाइल के लिए बहुत बड़ी है। इसे .xlsx के रूप में डाउनलोड करें।",
+  "Continue anywhere was turned off on another device, so it is off here too. Your chats stay in this browser.": "“कहीं से भी जारी रखें” दूसरे डिवाइस पर बंद किया गया, इसलिए यह यहाँ भी बंद है। आपकी चैट इस ब्राउज़र में बनी रहती हैं।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
   "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
   "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",
