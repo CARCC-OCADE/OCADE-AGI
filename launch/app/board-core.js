@@ -1,6 +1,8 @@
 // The whiteboard's things and how they look: geometry, text wrapping, pen outlines and connectors. Each thing becomes the
 // same few parts (paths, lines of text, one picture) for the screen, for SVG and for PNG, so an export matches the board.
 // Things are never changed in place: an edit puts a new object in the list, which makes undo and every cache simple.
+import { words } from './board-words.js'
+
 export const uid = () => crypto.randomUUID().slice(0, 13)
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 export const COLORS = { ink: 'Black', grey: 'Grey', blue: 'Blue', green: 'Green', amber: 'Yellow', red: 'Red', violet: 'Purple' }
@@ -275,13 +277,13 @@ export function snap(b, others, tol, { x: doX = true, y: doY = true } = {}) {
 const first = (t, n = 80) => { const s = (t || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 /** A thing in words, for screen readers and the list of items. */
 export function describe(o, map) {
-  const words = first(o.t)
+  const own = first(o.t)
   if (o.type === 'link') {
-    const end = e => { const x = e.id && map.get(e.id); return x ? first(x.t, 40) || describe(x, map) : 'open space' }
-    return `Connector from ${end(o.a)} to ${end(o.b)}` + (words ? `: ${words}` : '')
+    const end = e => { const x = e.id && map.get(e.id); return x ? first(x.t, 40) || describe(x, map) : words('open space') }
+    return words('Connector from {0} to {1}', end(o.a), end(o.b)) + (own ? `: ${own}` : '')
   }
-  const kind = o.type === 'shape' ? SHAPES[o.k] : { pen: 'Drawing', note: 'Sticky note', text: 'Text', image: 'Picture', section: 'Section' }[o.type]
-  return kind + (words || o.name ? `: ${words || o.name}` : o.type === 'pen' || o.type === 'image' ? '' : ', empty')
+  const kind = words(o.type === 'shape' ? SHAPES[o.k] : { pen: 'Drawing', note: 'Sticky note', text: 'Text', image: 'Picture', section: 'Section' }[o.type])
+  return own || o.name ? `${kind}: ${own || o.name}` : o.type === 'pen' || o.type === 'image' ? kind : words('{0}, empty', kind)
 }
 /** Top to bottom, then left to right, in rows. */
 export const inOrder = (list, map) => {

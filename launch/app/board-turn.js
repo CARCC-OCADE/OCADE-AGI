@@ -106,6 +106,15 @@ export function tasksHtml(md) {
   return `<h1>${esc(title)}</h1>` + list.map(p => (p.title ? `<h2>${esc(p.title)}</h2>` : '') + (p.items.length ? `<ul class="checklist">${p.items.map(i => `<li data-checked="${i.done}">${esc(i.text)}</li>`).join('')}</ul>` : '')).join('')
 }
 
+/** The Office file for an accepted draft. */
+export function fileFrom(ctx, office, kind, text, name) {
+  const title = (parts(text).title || name).slice(0, 120)
+  if (kind === 'deck') return office.make('deck', title, deckOf(text, title, office))
+  let html = tasksHtml(text)
+  if (kind === 'doc') { const box = document.createElement('div'); box.append(ctx.markdown(text)); html = box.innerHTML }
+  return office.make('doc', title, { html: office.sanitize(html), header: '', footer: '', comments: [] })
+}
+
 /** The window with the draft. `board` is { name, objects, map, back }. */
 export function turnDialog(ctx, office, board) {
   const { el, say } = ctx
@@ -178,12 +187,11 @@ export function turnDialog(ctx, office, board) {
     }
   }
   async function create() {
-    const v = KINDS[kind], name = (parts(text).title || board.name).slice(0, 120)
+    const v = KINDS[kind]
     try {
       if (kind === 'control') { ctx.state.store.setDraft('new-control', text); d.close(); ctx.go('#/control') }
       else {
-        const html = kind === 'tasks' ? tasksHtml(text) : kind === 'doc' ? (() => { const box = document.createElement('div'); box.append(ctx.markdown(text)); return box.innerHTML })() : ''
-        const file = kind === 'deck' ? office.make('deck', name, deckOf(text, name, office)) : office.make('doc', name, { html: office.sanitize(html), header: '', footer: '', comments: [] })
+        const file = fileFrom(ctx, office, kind, text, board.name)
         await office.store.put(file)
         d.close()
         ctx.go('#/business?open=' + file.id)

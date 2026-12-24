@@ -8,7 +8,9 @@ import { COLORS, LINKS, PAPER, SHAPES, THEMES, bounds, centre, corners, describe
 import { createView, paint, pictureLoaded, toCanvas } from './board-view.js'
 import { blank, clearUnsaved, createBoard, keepUnsaved, listBoards, openBoard, removeBoard, renameBoard, saveBoard, toPdf, toSvg } from './board-io.js'
 import { cleaned, joined, onBoard } from './board-tidy.js'
+import { boardActions } from './board-actions.js'
 import { READY } from './board-ready.js'
+import { counted, words } from './board-words.js'
 import { turnDialog } from './board-turn.js'
 import css from './board.css'
 
@@ -45,6 +47,9 @@ const themeNow = () => document.documentElement.dataset.theme || (matchMedia('(p
 let clip = null // copied things, shared by all boards
 let active = null // the open board: it survives a redraw of the page (going offline redraws it)
 const styles = { pen: { c: 'ink', sw: 4, hl: false }, shape: { k: 'round', c: 'ink', f: 'soft', sw: 2, s: 18 }, note: { c: 'amber', s: 18 }, link: { k: 'curve', c: 'ink', sw: 2, ends: 'end' }, text: { c: 'ink', s: 28 }, section: { c: 'grey', s: 18 } }
+
+/** For OCADE's assistant: see board-actions.js. */
+export const actions = boardActions(id => (active?.id === id ? { ...active.node.board, name: active.name } : null))
 
 export async function boardPage(root, ctx, office) {
   const { id } = ctx.state.route, account = ctx.state.account.id
@@ -155,14 +160,14 @@ function editor(root, ctx, office, account, record, data) {
   function step(from, to, word) {
     finish()
     const s = from.pop()
-    if (!s) return tell('Nothing to ' + word.toLowerCase())
+    if (!s) return tell(words('Nothing to ' + word.toLowerCase()))
     to.push({ list: S.objects, label: s.label })
     drop()
     setObjects(s.list)
     S.sel = new Set([...S.sel].filter(i => S.map.has(i)))
     save()
     refresh()
-    tell(`${word}: ${s.label}`)
+    tell(words(word + ': {0}', words(s.label.startsWith('Add ') && s.label !== 'Add connected item' ? 'Add' : s.label)))
   }
   const undo = () => step(past, future, 'Undo'), redo = () => step(future, past, 'Redo')
 
@@ -255,7 +260,7 @@ function editor(root, ctx, office, account, record, data) {
   for (const n of [canvas, live, nameB]) n.dataset.noTranslate = ''
   root.append(node)
 
-  function label() { canvas.ariaLabel = `Board ${name}, ${S.objects.length} item${S.objects.length === 1 ? '' : 's'}` }
+  function label() { canvas.ariaLabel = counted(S.objects.length, 'Board {0}, 1 item', 'Board {0}, {1} items', name) }
   const chosen = () => S.objects.filter(o => S.sel.has(o.id))
   const wide = matchMedia('(min-width: 901px) and (pointer: fine)')
 
@@ -310,8 +315,8 @@ function editor(root, ctx, office, account, record, data) {
     refresh()
     if (quiet) return
     const list = chosen()
-    if (list.length === 1) tell(describe(list[0], S.map) + ', selected')
-    else if (list.length) tell(`${list.length} items selected`)
+    if (list.length === 1) tell(words('{0}, selected', describe(list[0], S.map)))
+    else if (list.length) tell(words('{0} items selected', list.length))
   }
   const top = (p, tol, test = () => true) => { for (let i = S.objects.length - 1; i >= 0; i--) { const o = S.objects[i]; if (test(o) && hits(o, p.x, p.y, tol, S.map)) return o } return null }
   /** The frame around the selection, in board points. */
@@ -488,7 +493,7 @@ function editor(root, ctx, office, account, record, data) {
         if (!ids) return tapped(q)
         const { live } = S
         if (copy) { const all = S.objects.map(o => live.get(o.id) || o); setObjects(S.objects.filter(o => !S.sel.has(o.id))); return commit('Duplicate', all) }
-        commit(ids.size > 1 ? `Move ${ids.size} items` : 'Move', S.objects.map(o => (ids.has(o.id) ? live.get(o.id) : o)))
+        commit('Move', S.objects.map(o => (ids.has(o.id) ? live.get(o.id) : o)))
       },
       cancel() { if (copy) { setObjects(S.objects.filter(o => !S.sel.has(o.id))); S.sel.clear() } } }
   }
@@ -628,7 +633,7 @@ function editor(root, ctx, office, account, record, data) {
         gesture = null
         commit('Draw', st.hl ? [...S.objects.filter(x => x.type === 'section'), o, ...S.objects.filter(x => x.type !== 'section')] : added([o]))
         // Two steps: undo once gives the drawing back.
-        if (neat) { commit('Make it clean', S.objects.map(x => (x.id === o.id ? neat : x))); tell(describe(neat, S.map) + ', made clean') }
+        if (neat) { commit('Make it clean', S.objects.map(x => (x.id === o.id ? neat : x))); tell(words('{0}, made clean', describe(neat, S.map))) }
       } }
   }
   const erasing = p => {
@@ -655,7 +660,7 @@ function editor(root, ctx, office, account, record, data) {
     if (o.type === 'text') return write(o, true)
     commit('Add ' + (o.type === 'shape' ? SHAPES[o.k] : { note: 'sticky note', section: 'section' }[o.type]).toLowerCase(), added([o]), { sel: [o.id] })
     setTool('select')
-    tell(describe(o, S.map) + ' added')
+    tell(words('{0} added', describe(o, S.map)))
     if (o.type !== 'shape') write(o)
   }
   const placing = p => {
@@ -695,7 +700,7 @@ function editor(root, ctx, office, account, record, data) {
     const w = world(p), tol = (isTouch(e) ? 10 : 4) / S.cam.z
     if (tool === 'link') {
       const o = top(w, tol, joins)
-      return linking(p, newLink(o ? { id: o.id, x: w.x, y: w.y } : w, w), 'b', true, () => { tell('Drag from one item to another to connect them'); say('Drag from one item to another to connect them.') })
+      return linking(p, newLink(o ? { id: o.id, x: w.x, y: w.y } : w, w), 'b', true, () => { tell(words('Drag from one item to another to connect them')); say('Drag from one item to another to connect them.') })
     }
     if (tool !== 'select') return placing(p)
     const h = handleAt(p, isTouch(e))
@@ -873,9 +878,9 @@ function editor(root, ctx, office, account, record, data) {
     const gone = new Set(ids)
     for (const o of S.objects) if (o.type === 'link' && (gone.has(o.a.id) || gone.has(o.b.id))) gone.add(o.id)
     commit(word, S.objects.filter(o => !gone.has(o.id)), { sel: [...S.sel].filter(i => !gone.has(i)) })
-    tell(`${ids.size} item${ids.size === 1 ? '' : 's'} deleted`)
+    tell(counted(ids.size, '1 item deleted', '{0} items deleted'))
   }
-  const remove = () => S.sel.size && erase(new Set(S.sel), S.sel.size > 1 ? `Delete ${S.sel.size} items` : 'Delete')
+  const remove = () => S.sel.size && erase(new Set(S.sel), 'Delete')
   const all = () => select(S.objects.map(o => o.id))
   /** New things with new names; connectors between them stay attached, others end where they were. */
   function copies(list, by = 24) {
@@ -894,7 +899,7 @@ function editor(root, ctx, office, account, record, data) {
     if (!S.sel.size) return false
     const list = loose(S.objects.filter(o => movers(S.sel).has(o.id)))
     clip = { list, text: words(list) || 'OCADE board', times: 0 }
-    tell(`${list.length} item${list.length === 1 ? '' : 's'} copied`)
+    tell(counted(list.length, '1 item copied', '{0} items copied'))
     return true
   }
   function paste(where) {
@@ -905,11 +910,11 @@ function editor(root, ctx, office, account, record, data) {
     const m = where || (meets(b, { x: a.x, y: a.y, x2: z.x, y2: z.y }) ? null : middleOf())
     if (m) list = list.map(o => shift(o, m.x - (b.x + b.x2) / 2, m.y - (b.y + b.y2) / 2))
     commit('Paste', added(list), { sel: list.map(o => o.id) })
-    tell(`${list.length} item${list.length === 1 ? '' : 's'} pasted`)
+    tell(counted(list.length, '1 item pasted', '{0} items pasted'))
   }
   const duplicate = () => { if (!S.sel.size) return; const list = copies(loose(S.objects.filter(o => movers(S.sel).has(o.id)))); commit('Duplicate', added(list), { sel: list.map(o => o.id) }) }
-  function group() { if (S.sel.size < 2) return; const g = uid(); change('Group', S.sel, o => ({ ...o, g })); tell('Grouped') }
-  function ungroup() { if (!chosen().some(o => o.g)) return; change('Ungroup', S.sel, o => ({ ...o, g: undefined })); tell('Ungrouped') }
+  function group() { if (S.sel.size < 2) return; const g = uid(); change('Group', S.sel, o => ({ ...o, g })); tell(words('Grouped')) }
+  function ungroup() { if (!chosen().some(o => o.g)) return; change('Ungroup', S.sel, o => ({ ...o, g: undefined })); tell(words('Ungrouped')) }
   const order = front => { if (!S.sel.size) return; const mine = chosen(), rest = S.objects.filter(o => !S.sel.has(o.id)); commit(front ? 'To the front' : 'To the back', front ? [...rest, ...mine] : [...mine, ...rest]) }
   /** Groups line up as one thing. */
   const units = () => { const m = new Map(); for (const o of chosen()) if (o.type !== 'link') m.set(o.g || o.id, [...(m.get(o.g || o.id) || []), o]); return [...m.values()].map(list => ({ list, b: union(list.map(o => bounds(o, S.map))) })) }
@@ -931,14 +936,14 @@ function editor(root, ctx, office, account, record, data) {
     const w = Math.max(...s.map(u => u.b.x2 - u.b.x)) + 24, h = Math.max(...s.map(u => u.b.y2 - u.b.y)) + 24
     return s.map((u, i) => [u, b.x + (i % n) * w - u.b.x, b.y + Math.floor(i / n) * h - u.b.y])
   }
-  const alignMenu = a => ctx.openMenu(a, [...Object.entries(ALIGN).map(([t, fn]) => ({ text: t, run: () => place(t, (l, b) => l.map(u => [u, ...fn(u.b, b)])) })), '-',
-    { text: 'Space out sideways', run: () => place('Space out', spread('x', 'x2')) }, { text: 'Space out downwards', run: () => place('Space out', spread('y', 'y2')) }, { text: 'Arrange in a grid', icon: 'grid', run: () => place('Arrange in a grid', tidy) }])
+  const alignMenu = a => ctx.openMenu(a, [...Object.entries(ALIGN).map(([t, fn]) => ({ text: t, run: () => place('Line up', (l, b) => l.map(u => [u, ...fn(u.b, b)])) })), '-',
+    { text: 'Space out sideways', run: () => place('Line up', spread('x', 'x2')) }, { text: 'Space out downwards', run: () => place('Line up', spread('y', 'y2')) }, { text: 'Arrange in a grid', icon: 'grid', run: () => place('Line up', tidy) }])
   function connect() {
     const list = chosen().filter(joins)
     if (list.length < 2) return say('Select two or more items to connect them.')
     const links = list.slice(1).map((o, i) => newLink({ id: list[i].id, x: 0, y: 0 }, { id: o.id, x: 0, y: 0 }))
     commit('Connect', added(links))
-    tell(`${links.length} connector${links.length === 1 ? '' : 's'} added`)
+    tell(counted(links.length, '1 connector added', '{0} connectors added'))
   }
   /** A new thing of the same kind beside this one, connected to it, ready to write in. */
   function beside(o, nx, ny) {
@@ -1091,9 +1096,16 @@ function editor(root, ctx, office, account, record, data) {
     if (type === 'eraser') out.push(button('pen', 'Back to the pen (P)', () => setTool('pen')))
     if (list.length === 1 && WRITES.includes(list[0].type)) out.push(button('edit', 'Write (Enter)', () => write(list[0])))
     if (list.length > 1) out.push(button('align', 'Line up', e => alignMenu(e.currentTarget), { ariaHasPopup: 'menu' }), list.every(o => o.g && o.g === list[0].g) ? button('group', 'Ungroup (Ctrl+Shift+G)', ungroup, { ariaPressed: 'true' }) : button('group', 'Group (Ctrl+G)', group))
-    if (list.length) out.push(button('copy', 'Duplicate (Ctrl+D)', duplicate), button('trash', 'Delete (Del)', remove), button('more', 'More options', e => ctx.openMenu(e.currentTarget, itemMenu()), { ariaHasPopup: 'menu' }))
-    out.forEach((b, i) => { b.dataset.k ||= 'b' + b.ariaLabel })
-    return out
+    if (list.length) out.push(button('copy', 'Duplicate (Ctrl+D)', duplicate), button('trash', 'Delete (Del)', remove))
+    for (const b of out) b.dataset.k ||= 'b' + b.ariaLabel
+    if (!list.length) return out
+    // Five choices, the most used for this kind of thing, and one menu with the rest.
+    const rank = ['k', 'lk', 'ends', 'bMake it clean', 'c', 'f', 'bLine up', 'bGroup', 'bUngroup', 'bWrite', 'sw', 's', 'bDuplicate']
+    const keep = out.filter(b => b.dataset.k !== 'bDelete').sort((a, b) => rank.indexOf(a.dataset.k) - rank.indexOf(b.dataset.k)), rest = keep.splice(4)
+    const ICONS = { f: 'grid', sw: 'menu', s: 'form', c: 'spark', ends: 'link', k: 'apps', 'bMake it clean': 'spark' }
+    const more = button('more', 'More options', () => ctx.openMenu(more, [...rest.filter(b => ICONS[b.dataset.k]).map(b => ({ text: b.ariaLabel, icon: ICONS[b.dataset.k], run: () => { more.choose = b; b.onclick({ currentTarget: more }) } })), '-', ...itemMenu()]), { ariaHasPopup: 'menu' })
+    more.dataset.k = 'more'
+    return [...keep, out.at(-1), more]
   }
   function refresh() {
     const held = props.contains(document.activeElement) ? document.activeElement.dataset.k : null
@@ -1120,8 +1132,14 @@ function editor(root, ctx, office, account, record, data) {
     if (!f) return void (props.style.transform = '')
     const box = f.one ? bounds(f.one) : { x: f.x - f.w / 2, y: f.y - f.h / 2, x2: f.x + f.w / 2, y2: f.y + f.h / 2 }
     const a = screen(box), b = screen({ x: box.x2, y: box.y2 }), { w, h } = size(), pw = props.offsetWidth, ph = props.offsetHeight
-    const y = a.y - ph - 40 > 64 ? a.y - ph - 40 : b.y + 40 + ph < h - 80 ? b.y + 40 : 68
-    props.style.transform = `translate(${Math.round(clamp((a.x + b.x) / 2 - pw / 2, 8, Math.max(8, w - pw - 8)))}px, ${Math.round(y)}px)`
+    // Above, below, right or left of the selection: where it hides the least of the other things.
+    const cx = clamp((a.x + b.x) / 2 - pw / 2, 8, Math.max(8, w - pw - 8)), cy = clamp((a.y + b.y) / 2 - ph / 2, 68, h - ph - 80)
+    const spots = [[cx, a.y - ph - 40], [cx, b.y + 40], [b.x + 44, cy], [a.x - pw - 44, cy]].filter(([x, y]) => x >= 8 && x + pw <= w - 8 && y >= 64 && y + ph <= h - 72)
+    const p0 = world({ sx: 0, sy: 0 }), p1 = world({ sx: w, sy: h }), v = { x: p0.x, y: p0.y, x2: p1.x, y2: p1.y }
+    const others = spots.length > 1 ? S.objects.filter(o => o.type !== 'section' && !S.sel.has(o.id)).map(o => [bounds(o, S.map), o.type === 'link' ? 0.15 : 1]).filter(([k]) => meets(k, v)).map(([k, n]) => [screen(k), screen({ x: k.x2, y: k.y2 }), n]) : []
+    const hides = ([x, y]) => others.reduce((n, [q, r, f]) => n + f * Math.max(0, Math.min(x + pw, r.x) - Math.max(x, q.x)) * Math.max(0, Math.min(y + ph, r.y) - Math.max(y, q.y)), 0)
+    const [x, y] = spots.map(s => [s, hides(s)]).sort((p, q) => p[1] - q[1])[0]?.[0] || [cx, 68]
+    props.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
   }
   function setTool(t) {
     finish()
@@ -1130,13 +1148,13 @@ function editor(root, ctx, office, account, record, data) {
     over = null
     canvas.style.cursor = CURSOR[t] || 'crosshair'
     refresh()
-    if (t !== 'select') tell(TOOLS.find(x => x[0] === t)[1] + ' tool')
+    if (t !== 'select') tell(words('{0} tool', words(TOOLS.find(x => x[0] === t)[1])))
   }
 
   // ---------- keyboard ----------
   const walk = by => {
     const list = inOrder(S.objects, S.map)
-    if (!list.length) return tell('The board is empty')
+    if (!list.length) return tell(words('The board is empty'))
     const i = list.findIndex(o => S.sel.has(o.id)), o = list[(i + by + list.length) % list.length]
     select([o.id])
     reveal(o)
@@ -1153,7 +1171,7 @@ function editor(root, ctx, office, account, record, data) {
       if (DIR[e.key] && onBoard && S.sel.size === 1 && joins(chosen()[0]) && chosen()[0].type !== 'section') return run(() => beside(chosen()[0], ...DIR[e.key]))
       return
     }
-    if (e.key === 'Escape') { if (gesture) return run(abort); if (popped) return run(() => pop(null)); if (tool !== 'select') return run(() => setTool('select')); if (S.sel.size) return run(() => { select([]); tell('Nothing selected') }); return }
+    if (e.key === 'Escape') { if (gesture) return run(abort); if (popped) return run(() => pop(null)); if (tool !== 'select') return run(() => setTool('select')); if (S.sel.size) return run(() => { select([]); tell(words('Nothing selected')) }); return }
     if (e.key === '?') return run(keysDialog)
     if (k === 'delete' || k === 'backspace') return run(remove)
     if (onBoard) {
@@ -1193,6 +1211,24 @@ function editor(root, ctx, office, account, record, data) {
     const m = middleOf(), o = { ...thing('note', m.x, m.y), t: text.trim().slice(0, 4000) }
     commit('Paste', added([o]), { sel: [o.id] })
   }
+  // Held down with a finger, a button shows its name instead of being pressed.
+  let tip = null, tipTimer
+  const untip = () => { clearTimeout(tipTimer); tip?.remove(); tip = null }
+  node.addEventListener('pointerdown', e => {
+    untip()
+    const b = e.target.closest('button[title], a[title]')
+    if (!b || e.pointerType === 'mouse') return
+    tipTimer = setTimeout(() => {
+      tip = el('span', { className: 'b-tip', textContent: b.title.replace(/ \([^()]*\)$/, ''), ariaHidden: 'true' })
+      node.append(tip)
+      const r = b.getBoundingClientRect(), n = node.getBoundingClientRect()
+      tip.style.left = clamp(r.left - n.left + r.width / 2 - tip.offsetWidth / 2, 8, n.width - tip.offsetWidth - 8) + 'px'
+      tip.style.top = (r.top - n.top > 48 ? r.top - n.top - tip.offsetHeight - 8 : r.bottom - n.top + 8) + 'px'
+      addEventListener('click', c => { c.preventDefault(); c.stopPropagation() }, { capture: true, once: true, signal: AbortSignal.timeout(4000) })
+    }, 450)
+  })
+  for (const t of ['pointerup', 'pointercancel']) node.addEventListener(t, () => { clearTimeout(tipTimer); setTimeout(untip, 700) })
+  bar.oncontextmenu = props.oncontextmenu = e => e.preventDefault()
   const away = e => { if (popped && !popped.node.contains(e.target) && !popped.anchor.contains(e.target)) pop(null) }
   const paintTheme = () => { S.theme = themeNow(); refresh() }
   const watch = new MutationObserver(paintTheme), night = matchMedia('(prefers-color-scheme: dark)')
@@ -1204,7 +1240,7 @@ function editor(root, ctx, office, account, record, data) {
   else { view.resize(); setCam(S.cam); if (S.objects.length) fit(S.objects, 1, true) }
   setTool('select')
   canvas.focus({ preventScroll: true })
-  const api = { id, account, node, close() {
+  const api = { id, account, node, get name() { return name }, close() {
     finish()
     if (S.cam !== data.cam) dirty = true
     flush()
@@ -1215,6 +1251,6 @@ function editor(root, ctx, office, account, record, data) {
     node.remove()
     if (active === api) active = null
   } }
-  node.board = { S, view, commit, setCam, flush } // for tests, as Image Studio does
+  node.board = { S, view, commit, setCam, flush, actions, on: { ctx, office } } // for tests, as Image Studio does
   return api
 }

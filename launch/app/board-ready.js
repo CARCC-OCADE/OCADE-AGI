@@ -1,12 +1,7 @@
 // Ready boards for daily life. Their words are in the language of the app (English or Hindi; day names in any language).
 import { sizeText, uid } from './board-core.js'
+import { words as word } from './board-words.js'
 
-const HI = {
-  'My week': 'मेरा हफ़्ता', 'This week': 'इस हफ़्ते', 'Most important': 'सबसे ज़रूरी', 'Call or write to': 'फ़ोन या संदेश', 'What should we do?': 'हमें क्या करना चाहिए?', 'First choice': 'पहला विकल्प', 'Second choice': 'दूसरा विकल्प',
-  'Good about it': 'इसमें अच्छा', 'Not so good': 'इतना अच्छा नहीं', 'What it costs': 'खर्च', 'My choice and why': 'मेरा चुनाव और कारण', 'Decide by': 'फ़ैसला कब तक', 'Our trip': 'हमारी यात्रा', 'Before we go': 'जाने से पहले', 'Book tickets': 'टिकट बुक करें', 'Find a place to stay': 'ठहरने की जगह ढूँढें', 'Check documents': 'कागज़ात जाँचें',
-  'Pack': 'सामान', 'Clothes': 'कपड़े', 'Chargers': 'चार्जर', 'Medicine': 'दवाइयाँ', 'Money': 'पैसे', 'Budget': 'बजट', 'Day': 'दिन', 'Morning': 'सुबह', 'Evening': 'शाम', 'Topic': 'विषय', 'Main idea': 'मुख्य विचार', 'Example': 'उदाहरण', 'Hard part': 'कठिन भाग', 'How it links': 'यह कैसे जुड़ता है', 'Where I use it': 'इसे कहाँ काम में लूँ', 'Ask myself': 'खुद से पूछूँ', 'What is it?': 'यह क्या है?', 'Why does it matter?': 'यह क्यों ज़रूरी है?', 'Can I explain it?': 'क्या मैं समझा सकता/सकती हूँ?'
-}
-const word = t => (document.documentElement.lang === 'hi' && HI[t]) || t
 const S = { note: { s: 18 }, shape: { s: 18, sw: 2, f: 'soft' }, section: { s: 18, c: 'grey' }, text: { s: 32, c: 'ink' } }
 const put = (type, t, x, y, w, h, extra) => ({ id: uid(), type, ...S[type], t: word(t), x, y, w, h, ...extra })
 const title = t => sizeText(put('text', t, 0, -64, 0, 0))

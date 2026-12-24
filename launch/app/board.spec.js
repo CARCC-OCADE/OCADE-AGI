@@ -359,6 +359,68 @@ test('one hand on a 375 px phone: draw, tap, move, pinch, hold', async ({ page }
   expect(await things(page)).toHaveLength(2)
 })
 
+test('the options are five and a menu, whole at 360 px, hide nothing, and say their names when held', async ({ page }, info) => {
+  if (phone(info)) await page.setViewportSize({ width: 360, height: 740 })
+  await openBoard(page, [note('above', 120, 90), { id: 'x', type: 'shape', k: 'rect', c: 'blue', f: 'soft', sw: 2, s: 18, t: 'Go', x: 120, y: 260, w: 110, h: 80 }])
+  if (phone(info)) await touch(page, [[[170, 300]]]); else await click(page, 170, 300)
+  const props = page.locator('.b-props'), buttons = props.getByRole('button')
+  await expect(buttons).toHaveCount(6)
+  for (const b of await buttons.all()) {
+    const r = await b.boundingBox(), p = await props.boundingBox()
+    expect(r.x).toBeGreaterThanOrEqual(p.x)
+    expect(r.x + r.width).toBeLessThanOrEqual(Math.min(p.x + p.width, page.viewportSize().width))
+    expect(await b.getAttribute('title')).toBeTruthy()
+  }
+  if (!phone(info)) {
+    const [, y] = await spot(page, 0, 190), p = await props.boundingBox()
+    expect(p.y).toBeGreaterThan(y) // the note above stays free
+  }
+  await props.getByRole('button', { name: 'More options' }).click()
+  await page.getByRole('menuitem', { name: 'Line width' }).click()
+  await page.getByRole('button', { name: 'Thick', exact: true }).click()
+  expect((await thing(page, 'x')).sw).toBe(8)
+  const bin = props.getByRole('button', { name: 'Delete' })
+  await bin.evaluate(b => b.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })))
+  await expect(page.locator('.b-tip')).toHaveText('Delete')
+  await bin.evaluate(b => { b.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true })); b.click() })
+  expect(await things(page)).toHaveLength(2) // only its name was asked for
+})
+
+test('Hindi: items are spoken in Hindi, and what people wrote is not sent to a translator', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ocade.prefs', JSON.stringify({ uiLang: 'hi' })))
+  const backend = await mockBackend(page)
+  await page.goto('/app#/board')
+  await page.locator('.b-first .btn.primary').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
+  await page.evaluate(list => document.querySelector('.board').board.commit('Test', list), [note('Secret plan', 50, 100)])
+  await key(page, 'Enter')
+  await expect(page.locator('.board [aria-live]')).toHaveText('स्टिकी नोट: Secret plan, चुना गया')
+  await expect(page.locator('.b-canvas')).toHaveAttribute('aria-label', 'बोर्ड Board 1, 1 आइटम')
+  await expect(page.locator('.b-props button').first()).toHaveAttribute('aria-label', 'रंग')
+  expect(JSON.stringify(backend.calls.translate)).not.toContain('Secret plan')
+})
+
+test('actions for the assistant: read, create, add and turn, each with its undo', async ({ page }) => {
+  await openBoard(page, [note('a', 50, 100)])
+  const out = await page.evaluate(async () => {
+    const { actions, on } = document.querySelector('.board').board, id = location.hash.split('/')[2]
+    const add = await actions.add(on, { id, notes: [{ text: 'one' }, { text: 'two', color: 'blue' }], arrows: [[0, 1, 'then']] })
+    const text = (await actions.read(on, { id })).result.text
+    const made = await actions.create(on, { ready: 'trip' }), far = await actions.add(on, { id: made.result.id, notes: [{ text: 'sun cream' }] })
+    const there = (await actions.read(on, { id: made.result.id })).result.text.includes('sun cream')
+    await far.undo()
+    const gone = !(await actions.read(on, { id: made.result.id })).result.text.includes('sun cream')
+    const doc = await actions.turn(on, { id, kind: 'doc' }), stored = Boolean(await on.office.store.get(doc.result.id))
+    await doc.undo()
+    await made.undo()
+    await add.undo()
+    return { text, there, gone, stored, left: Boolean(await on.office.store.get(doc.result.id)), boards: (await actions.list(on)).result.length }
+  })
+  expect(out).toMatchObject({ there: true, gone: true, stored: true, left: false, boards: 1 })
+  expect(out.text).toContain('- one > two (then)')
+  expect((await things(page)).map(o => o.t)).toEqual(['a'])
+})
+
 test('no internet: boards open, change, save and export', async ({ page, context }) => {
   await openBoard(page, [note('a', 50, 100)])
   await context.setOffline(true)

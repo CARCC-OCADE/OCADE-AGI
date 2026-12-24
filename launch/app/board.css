@@ -19,6 +19,8 @@ body[data-view=board] .page:has(.board) { padding: 0; overflow: hidden; }
 .b-props.over { position: absolute; left: 0; bottom: auto; top: 0; will-change: transform; }
 .b-dock:has(.b-props.over) { position: static; display: contents; }
 .b-dock:has(.b-props.over) > .b-tools { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; }
+.b-tip { position: absolute; z-index: 4; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 500 .8rem/1.3 var(--font); white-space: nowrap; }
+.b-float button { -webkit-touch-callout: none; }
 .b-pop { position: absolute; z-index: 3; flex-wrap: wrap; max-width: calc(100% - 16px); }
 .b-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-2); display: block; }
 .b-choice[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: -3px; }
