@@ -14,15 +14,9 @@ import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
 import { docx, printPdf, slug } from './docs.js'
-import { codePage } from './madee.js'
-import { studioPage } from './studio.js'
-import { businessPage } from './business.js'
-import { studyPage } from './study.js'
-import { createPage } from './create.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
-import { ownerPage } from './owner.js'
 import { renderFormPanel, reopenFormPanel } from './formpanel.js'
 import { connectFlow } from './connect.js'
 import { isInstalled, mountInstallButton } from './install.js'
@@ -33,6 +27,7 @@ import { startSync, syncOn } from './sync.js'
 import { watchCrashes } from './crash.js'
 import { mountVoice, spoken } from './voice.js'
 import { addPlace, placeOf } from './nearby.js'
+import { busy, forgetLoaded, openPart, shape } from './loading.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -63,7 +58,6 @@ export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh:
 document.body.dataset.device = device
 if (device === 'phone') document.documentElement.classList.add('touch')
 for (const node of $$('[data-icon]')) node.prepend(icon(node.dataset.icon, node.classList.contains('icon-btn') || node.id === 'send' ? 18 : 17))
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
 
 // ---------- appearance ----------
 function applyPrefs() {
@@ -96,7 +90,9 @@ function applyPrefs() {
   toggle.ariaLabel = dark ? 'Light mode' : 'Dark mode'
 }
 applyPrefs()
-if (prefs().uiLang && prefs().uiLang !== 'en') queueMicrotask(() => applyLanguage())
+// Another language is in place before the first real screen shows; a slow translation never holds the app up for long.
+const languageReady = prefs().uiLang && prefs().uiLang !== 'en'
+  ? Promise.race([Promise.resolve().then(() => applyLanguage()).catch(() => {}), new Promise(done => setTimeout(done, 1500))]) : null
 $('#theme-toggle').onclick = () => {
   const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
   setPref('theme', dark ? 'light' : 'dark')
@@ -109,7 +105,12 @@ if (intro) {
   localStorage.setItem('ocade.intro', '1')
   $('#boot').classList.add('intro')
 }
-const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
+const ready = async () => {
+  if (languageReady) await languageReady
+  setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
+  // The worker keeps the whole app on the device. Fetching that waits until the first screen stands.
+  if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('/sw.js').catch(() => {}), 1000)
+}
 for (const node of document.querySelectorAll('[data-install]')) mountInstallButton(node, say)
 
 // Safari sends the Enter that only accepts a Hindi, Japanese or Chinese suggestion as a plain Enter (key code 229).
@@ -125,6 +126,7 @@ function say(text, action) {
   if (text && action) box.append(el('button', { type: 'button', textContent: action.label, onclick: () => { box.replaceChildren(); action.run() } }))
   if (text) noticeTimer = setTimeout(() => box.replaceChildren(), action ? 8000 : 4500)
 }
+document.addEventListener('ocade:stale', () => say(navigator.onLine ? 'This could not be refreshed. You see what was here before.' : 'You are offline. You see what was here before.'))
 addEventListener('ocade:quota', () => say('This browser is out of storage space. Delete old chats or files in Settings → Data controls.'))
 
 /** Confirm or prompt in a dialog. Resolves true / the entered text, or null when cancelled. */
@@ -303,12 +305,12 @@ function showLogin() {
     say('This device was signed out from another device.')
   }
 }
-$('#google').onclick = async () => {
+$('#google').onclick = () => busy($('#google'), async () => {
   if (!navigator.onLine) return say('Connect to the internet to sign in.')
   document.cookie = 'ocade_next=app; path=/; max-age=600; samesite=lax; secure'
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/auth/callback' } })
   if (error) say('Google sign-in could not start. Try again.')
-}
+})
 // Password sign-in, for people who set one in Settings → Security. New accounts start with an email code.
 $('#use-password').onclick = () => {
   const on = $('#password').hidden
@@ -325,21 +327,17 @@ $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
   if (!$('#password').hidden) {
-    $('#send-code').disabled = true
-    const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
-    $('#send-code').disabled = false
+    const { error } = await busy($('#send-code'), () => sb.auth.signInWithPassword({ email, password: $('#password').value }))
     $('#password').value = ''
     if (error) say(signInProblem(error, 'That email and password did not match. Use an email code if you have not set a password.'))
     return
   }
-  $('#send-code').disabled = true
-  $('#send-code').textContent = 'Sending…'
-  await fetch(`${BASE}/functions/v1/ocade-app/register`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ email })
-  }).catch(() => null)
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-  $('#send-code').disabled = false
-  $('#send-code').textContent = 'Email me a code'
+  const { error } = await busy($('#send-code'), async () => {
+    await fetch(`${BASE}/functions/v1/ocade-app/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ email })
+    }).catch(() => null)
+    return sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
+  })
   if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : signInProblem(error, 'We could not send a code. Check the address and try again.'))
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))
@@ -358,12 +356,7 @@ $('#code-back').onclick = () => loginStep(false)
 $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
-  const button = $('#code-form button')
-  button.disabled = true
-  button.textContent = 'Checking…'
-  const { error } = await sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' })
-  button.disabled = false
-  button.textContent = 'Verify and sign in'
+  const { error } = await busy(e.submitter || $('#code-form .primary'), () => sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' }))
   if (error) say(signInProblem(error, 'That code did not match or has expired. Request a new one.'))
 }
 
@@ -372,7 +365,21 @@ $('#code-form').onsubmit = async e => {
 const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
 // Links that do something once instead of showing a page: app shortcuts, shares and notifications.
 const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
-const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
+// Each studio is a file of its own, fetched when its link is first pointed at or opened: [its function, its name].
+const part = get => { let once; return () => (once ??= get().catch(e => { once = null; throw e })) }
+const STUDIOS = {
+  code: [part(() => import('./madee.js').then(m => m.codePage)), 'MADEE'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
+  business: [part(() => import('./business.js').then(m => m.businessPage)), 'Business'], study: [part(() => import('./study.js').then(m => m.studyPage)), 'Study'],
+  create: [part(() => import('./create.js').then(m => m.createPage)), 'Content'], admin: [part(() => import('./owner.js').then(m => m.ownerPage)), 'the dashboard']
+}
+for (const event of ['pointerover', 'focusin', 'touchstart'])
+  $('#sidebar').addEventListener(event, e => STUDIOS[e.target.closest?.('[data-nav]')?.dataset.nav]?.[0]().catch(() => {}), { passive: true })
+function openStudio(view, value) {
+  const [get, name] = STUDIOS[view]
+  const page = $('#page')
+  const route = state.route
+  openPart(page, { kind: view === 'admin' ? 'page' : view, what: `Opening ${name}…`, get, here: () => state.route === route, open: draw => draw(page, ctx, value) })
+}
 
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
@@ -392,7 +399,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (Object.hasOwn(ONCE, r.view)) return void ONCE[r.view](r.id)
-  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
@@ -415,12 +422,10 @@ function route() {
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
       $('#view-title').textContent = 'Owner dashboard'
-      $('#page').replaceChildren()
-      ownerPage($('#page'), ctx, r.id)
+      openStudio('admin', r.id)
     } else if (STUDIOS[r.view]) {
       $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
-      $('#page').replaceChildren()
-      STUDIOS[r.view]($('#page'), ctx, r.query)
+      openStudio(r.view, r.query)
     } else if (CONTROL_PAGES[r.view]) {
       const inner = el('div', { className: 'page-in' })
       $('#page').replaceChildren(inner)
@@ -1097,6 +1102,8 @@ async function reply(conv, cont) {
   renderHistory()
   scrollToEnd()
   const before = m.text
+  // An answer can take a while. Then the line says that it is still at work, and that it can be stopped.
+  const slow = setTimeout(() => { if (!m.text && !m.approve) { m.activity = `Still ${prefs().webSearch === true ? 'searching the web' : 'thinking'}. You can stop at any time.`; rerender(conv, m) } }, 10_000)
   const history = liveMessages(conv).filter(x => x !== m || cont).filter(x => x.state !== 'error' && (x.text || x.context))
   const prefix = preface(conv.mode) + (conv.summary ? `Summary of our earlier conversation:\n${conv.summary}\n\n` : '')
   const turns = history.map((x, i) => ({ role: x.role, text: (i === 0 ? prefix : '') + withFiles(x) }))
@@ -1161,6 +1168,7 @@ async function reply(conv, cont) {
               : conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : 'OCADE could not answer just now. Retry in a moment.')
     }
   } finally {
+    clearTimeout(slow)
     state.busy.delete(conv.id)
     state.store.touch(conv.id)
     rerender(conv, m)
@@ -1495,8 +1503,8 @@ $('#device').onchange = () => {
 }
 
 // Pages opened straight from a link wait for the first device list instead of claiming that there is none.
-let devicesRead
-ctx.devicesKnown = new Promise(resolve => { devicesRead = resolve })
+let firstDevices
+ctx.knowDevices = () => (state.devicesRead ? Promise.resolve() : firstDevices ??= loadDevices().then(() => { if (!state.devicesRead) throw new Error('no answer') }).finally(() => { firstDevices = null }))
 async function loadDevices() {
   const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
   const shows = () => JSON.stringify([state.devicesRead, state.devices.map(d => [d.id, d.name, ctx.deviceOnline(d)])])
@@ -1508,8 +1516,9 @@ async function loadDevices() {
   } else {
     state.devices = data || []
     state.devicesRead = true
+    // The names stay in this browser, so the next visit knows them at once. What runs on the devices does not.
+    try { localStorage.setItem(`ocade.v2.${state.account.id}.devices`, JSON.stringify(state.devices.map(({ id, name, platform, last_seen, created_at }) => ({ id, name, platform, last_seen, created_at })))) } catch { /* full: read again next time */ }
   }
-  devicesRead() // pages that wait for the list say so when it could not be loaded
   state.devicesShown = shows()
   if (state.route.view === 'control' && before !== state.devicesShown) {
     renderDeviceSelect()
@@ -2036,16 +2045,19 @@ async function refreshUsage() {
   if (!state.session || !navigator.onLine) return
   const { data } = await sb.rpc('ocade_app_my_usage').then(r => r, () => ({}))
   state.usage = data || null
+  state.usageRead = true
   renderMeter()
   updateComposer()
 }
 ctx.refreshUsage = refreshUsage
 function renderMeter() {
   const box = $('#meter')
-  box.hidden = !state.usage
+  const waiting = !state.usage && !state.usageRead && Boolean(state.session) && navigator.onLine
+  box.hidden = !state.usage && !waiting
+  box.title = 'Usage this window. Offline chat is unlimited.'
+  if (waiting) return box.replaceChildren(shape('meter'))
   if (!state.usage) return
   const pro = state.usage.plan === 'pro'
-  box.title = 'Usage this window. Offline chat is unlimited.'
   box.replaceChildren(el('div', { className: 'meter-head' }, el('strong', { textContent: pro ? 'Pro plan' : 'Free plan' }), el('small', { textContent: 'Resets ' + resetAt() })),
     ...[['chat', 'Chat', flagOn('online_chat')], ['task', 'Control', flagOn('control')]].filter(r => r[2]).map(([kind, label]) => {
       const pct = usedPct(kind)
@@ -2223,6 +2235,9 @@ function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
   state.newcomer = !state.store.all().length
+  forgetLoaded()
+  state.devicesRead = undefined
+  try { state.devices = JSON.parse(localStorage.getItem(`ocade.v2.${a.id}.devices`)) || [] } catch { state.devices = [] }
   $('#who').textContent = state.store.settings().name || a.email
   $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
 }
@@ -2234,7 +2249,7 @@ function openShell() {
   ready()
   $('#login').hidden = true
   $('#app').hidden = false
-  $('#meter').hidden = !state.session || !navigator.onLine
+  renderMeter()
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
   route()
 }

@@ -123,7 +123,6 @@ input.switch:checked { background: var(--accent); }
 @media (min-width: 561px) { .act:not(.has-more) > .icon-btn { display: none; } }
 @media (max-width: 560px) { .act:has(.primary) > .other, .act:not(.has-more, :has(.primary)) > .icon-btn { display: none; } }
 .has-menu { -webkit-touch-callout: none; }
-.btn[aria-busy=true]::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 /* One choice of a few: a track with a raised thumb. */
 .seg, .canvas-tabs { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r); background: var(--active); }
 .seg :is(button, a), .canvas-tabs button { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 500 var(--fs-sm) var(--font); min-height: 28px; padding: 0 var(--s3); border-radius: var(--r-sm); cursor: var(--hand, pointer);
@@ -362,8 +361,6 @@ input.switch:checked { background: var(--accent); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s2); color: var(--ink-2); }
 .install-steps { gap: var(--s4); } .install-steps svg { display: block; max-width: 100%; margin-top: var(--s2); }
-.skeleton { height: 52px; background: linear-gradient(90deg, var(--sunken), var(--hover), var(--sunken)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--r); }
-@keyframes shimmer { to { background-position: -200% 0; } }
 
 /* Settings */
 .settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s6); max-width: 960px; align-items: start; }
@@ -480,16 +477,46 @@ p.code { margin: 0; }
 .activity-lines { margin: 8px 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); display: grid; gap: 2px; color: var(--muted); font-size: var(--fs-md); animation: line-in 240ms var(--t); }
 .activity-lines .fail { color: var(--bad); }
 
-/* Loading: a skeleton for content, a ring for actions, a splash for the first paint */
-.skeleton { background: linear-gradient(90deg, var(--sunken) 0 40%, var(--hover) 50%, var(--sunken) 60% 100%); background-size: 250% 100%; animation: sweep 1.4s linear infinite; border-radius: var(--r-lg); }
-.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--ink); animation: spin .7s linear infinite; display: inline-block; }
+/* Loading (loading.js): shapes made of the real classes, so they have the real sizes; one calm pulse for all of them.
+   The first screen's own shapes are in boot.css, inside the page. */
+/* A place that waits is never wider than its page. */
+.sk-box { min-width: 0; }
+.sk-wait, .sk-host { position: relative; }
+.sk-wait.known :is(.skeleton, .skeleton > .rows) { height: 100%; } .sk-wait.known .rows { display: grid; }
+.skeleton { pointer-events: none; animation: sk-in 100ms 60ms backwards, sk-pulse 1.6s 160ms ease-in-out infinite; }
+@keyframes sk-in { from { opacity: 0; } }
+@keyframes sk-pulse { 50% { opacity: .5; } }
+.sk-text { position: relative; display: block; width: 100%; color: transparent; }
+.sk-text::before { content: ''; position: absolute; inset-block: calc(50% - .36em); inset-inline-start: 0; width: var(--w); background: var(--skeleton); border-radius: var(--r-sm); }
+.empty-state .sk-text { width: 220px; max-width: 100%; }
+.sk-icon { width: 18px; height: 18px; border-radius: var(--r-sm); background: var(--skeleton); flex: none; }
+.skeleton :is(.tile, .stat, .owner-card, .office-template) { border-color: transparent; background: var(--skeleton); }
+.skeleton :is(.thumb, .split-item) { background: none; }
+.skeleton .office-template { height: 104px; }
+.sk-chart { height: 236px; }
+.sk-stack, .sk-business, .sk-studio { display: grid; gap: 12px; align-content: start; }
+.sk-business { gap: 18px; }
+.sk-field { display: grid; gap: 6px; }
+.sk-input, .sk-bar { height: var(--row); border-radius: var(--r); background: var(--skeleton); }
+.sk-input.tall, .sk-bar.tall { height: 64px; } .sk-short { width: 120px; } .sk-prompt { height: 94px; border-radius: var(--r-xl); background: var(--skeleton); }
+.sk-video { height: 166px; border-radius: var(--r-lg); background: var(--skeleton); }
+.sk-studio { gap: 8px; }
+.sk-cols { display: grid; grid-template-columns: 72px minmax(0, 1fr) 270px; gap: 8px; height: min(72dvh, 820px); }
+.sk-cols > * { border-radius: var(--r-lg); background: var(--skeleton); }
+.sk-code { display: grid; grid-template: minmax(0, 1fr) 220px / 260px minmax(0, 1fr) 320px; gap: 2px; height: calc(100dvh - 56px); margin: -8px -16px -40px; }
+.sk-code > * { background: var(--skeleton); }
+.sk-code > :first-child { grid-row: 1 / 3; }
+.sk-code > :last-child { grid-column: 2 / 4; }
+@media (max-width: 900px) { .sk-cols, .sk-code { grid-template-columns: minmax(0, 1fr); } .sk-cols > :not(:nth-child(2)), .sk-code > :not(:nth-child(2)) { display: none; } .sk-code > :nth-child(2) { grid-row: 1 / 3; } }
+.sk-say { position: absolute; inset: min(50%, 160px) 0 auto; translate: 0 -50%; margin: auto; width: fit-content; max-width: 100%; padding: 4px 12px; border-radius: var(--r); background: var(--bg); color: var(--ink-2); font-size: var(--fs-md); text-align: center; }
+.sk-say:empty { visibility: hidden; }
+/* The pressed button shows a ring where its label was and keeps its size. */
+button[aria-busy=true] { position: relative; color: transparent !important; opacity: 1 !important; cursor: progress !important; }
+button[aria-busy=true] > * { visibility: hidden; }
+button[aria-busy=true]::after { content: ''; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--ink); animation: spin .7s linear infinite; opacity: 1; transform: none; }
+button.primary[aria-busy=true]::after { border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); border-top-color: var(--on-accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 90; transition: opacity var(--t-slow), visibility 260ms; }
-.boot.done { opacity: 0; visibility: hidden; pointer-events: none; } /* while it fades, a press already belongs to the app */
-.boot.intro .mark { animation: intro-mark 1.1s var(--ease) both; }
-@keyframes intro-mark { 0% { opacity: 0; transform: scale(.6) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.12) rotate(0); } 100% { opacity: 1; transform: scale(1); } }
-.boot .mark { width: 44px; height: 44px; border-radius: var(--r-lg); font-size: var(--fs-lg); animation: breathe 1.4s var(--ease) infinite; }
-@keyframes breathe { 50% { transform: scale(.92); opacity: .7; } }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--ink); animation: spin .7s linear infinite; display: inline-block; }
 /* The same box in any section (promptBox in ui.js). */
 .prompt-box { width: 100%; } .prompt-box textarea { field-sizing: content; }
 .temp-pick::after, .team-pick::after { display: none; }
@@ -589,7 +616,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 
 /* ---------- usage meter (sidebar) ---------- */
 .meter-card { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); padding: var(--s1) 11px var(--s2); flex-shrink: 0; border-radius: var(--r); color: var(--ink); text-decoration: none; transition: background var(--t); }
-.meter-card:empty { visibility: hidden; min-height: 63px; } /* its place until the numbers arrive */
+.meter-card .skeleton { grid-column: 1 / -1; } .sk-meter { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); }
 .meter-card:hover { background: var(--hover); }
 .meter-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .meter-head strong { font-size: var(--fs-sm); }
@@ -730,7 +757,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 :root[data-glass] body { background-attachment: fixed; }
 :root[data-glass] :is(.sidebar, .composer, .menu, dialog, .card, .side-new) { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .beta { font: 500 var(--fs-xs) var(--font); color: var(--muted); }
-.owner-live { display: flex; gap: 10px; align-items: center; } .owner-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.owner-live { display: flex; gap: 10px; align-items: center; } .owner-live small { min-width: 9.5em; text-align: end; } .owner-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
 /* Slash commands: a list above the message box. */
 .slash-menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 4px; max-height: 300px; overflow-y: auto;
   background: var(--raised); border: 1px solid var(--line-2); border-radius: var(--r-lg); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); }
@@ -1470,11 +1497,9 @@ button.side-link { width: 100%; text-align: start; }
   .dialog.sheet[open] { animation: sheet-up var(--t-slow); }
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .dialog.sheet[open], .boot.intro .mark { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dialog.sheet[open] { animation: none; } }
 
 /* ---------- device control pages ---------- */
-.skeletons { display: grid; gap: 8px; }
-.skeleton.tall { height: 100dvh; }
 .permission .pill { margin-left: 0; }
 .permission .pair { flex-wrap: nowrap; }
 @media (max-width: 560px) {

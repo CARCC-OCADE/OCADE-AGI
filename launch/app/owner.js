@@ -2,6 +2,8 @@
 // admin route, which checks the caller's role and permissions on the server; this page only hides what the
 // server would refuse. Staff roles come from the existing staff system (Primary Owner, Backup Owner, Admin,
 // Support, Billing, Operations, Read only) with per-person grants and denials, like a Discord server's roles.
+import { load } from './loading.js'
+
 const TABS = [
   ['overview', 'Overview', 'customers.read'],
   ['users', 'Users', 'customers.read'],
@@ -37,13 +39,18 @@ const PROVIDERS = ['auto', 'gemini', 'openai', 'anthropic', 'xai', 'openrouter',
 const money = (cents, cur = 'USD') => new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(cents / 100)
 const date = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
-export async function ownerPage(root, ctx, tab = 'overview') {
+
+let known // who asks, for the next section of the dashboard; the server still checks every call
+export async function ownerPage(root, ctx, tab) {
+  tab ||= 'overview'
   const { el, say, ask } = ctx
   const call = (action, body = {}) => ctx.api('admin', { action, ...body })
   let me
   try {
-    me = await call('whoami')
-  } catch {
+    me = known?.id === ctx.state.account.id ? known.me : await call('whoami')
+    known = { id: ctx.state.account.id, me }
+  } catch (e) {
+    if (![401, 403, 404].includes(e.status)) throw e // no connection: the page offers another try
     root.append(el('div', { className: 'page-in' }, el('p', { className: 'muted', textContent: 'This page is not available for your account.' })))
     return
   }
@@ -75,15 +82,19 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       done ? done(out) : draw()
     } catch (e) { fail(e) }
   }
-  async function draw() {
-    body.replaceChildren(el('p', { className: 'muted', textContent: 'Loading…' }))
-    try {
-      await VIEWS[tab]()
-      stamp.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    } catch (e) {
-      body.replaceChildren(el('p', { className: 'muted', textContent: 'Could not load this section: ' + e.message }))
+  // The shape shows only the first time: a refresh keeps what is on the page until the new numbers are here.
+  let kids = []
+  let again
+  const put = (...nodes) => { kids = nodes }
+  const draw = () => (again ? again() : load(body, {
+    what: 'Reading the dashboard…', kind: tab === 'overview' ? 'stats' : 'rows', n: 5,
+    get: async () => { await VIEWS[tab](); return Date.now() },
+    draw: (at, redo) => {
+      again = redo
+      stamp.textContent = 'Updated ' + new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return kids
     }
-  }
+  }))
   const card = (title, ...kids) => el('section', { className: 'owner-card' }, title ? el('h3', { textContent: title }) : '', ...kids)
   const stat = (label, value, hint) => el('div', { className: 'stat' }, el('small', { textContent: label }), el('strong', { textContent: String(value) }), hint ? el('span', { className: 'muted', textContent: hint }) : '')
   /** A small bar chart of daily values: one hue, the latest day labelled, every bar titled for its exact value. */
@@ -107,7 +118,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
     async overview() {
       const o = await call('overview')
       const t = o.totals
-      body.replaceChildren(
+      put(
         el('div', { className: 'stats' }, stat('Users', t.users, `${t.new7} new this week`), stat('Active this week', t.active7), stat('Pro', t.pro),
           stat('Revenue', money(t.revenue_cents), t.refunded_cents ? money(t.refunded_cents) + ' refunded' : ''), stat('Connected devices', t.devices),
           stat('Tasks, 30 days', t.tasks30, `${t.failed30} failed`), stat('Banned', t.banned)),
@@ -145,7 +156,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000)
       }
       q.oninput = plan.onchange = sort.onchange = show
-      body.replaceChildren(el('div', { className: 'owner-filters' }, q, plan, sort,
+      put(el('div', { className: 'owner-filters' }, q, plan, sort,
         el('button', { type: 'button', className: 'btn small', textContent: 'Export CSV', onclick: csv })), list)
       show()
     },
@@ -154,7 +165,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const [{ staff, invites }, defaults] = await Promise.all([call('staff'), ctx.sb.rpc('ocade_staff_role_defaults').then(r => r.data || [], () => [])])
       const email = input({ type: 'email', placeholder: 'person@example.com', ariaLabel: 'Email to grant a role' })
       const role = select(ROLES, 'support')
-      body.replaceChildren(
+      put(
         card('Give someone a role', el('p', { className: 'muted', textContent: 'People with no account yet get an invitation that waits for their first sign-in. Nobody sees the dashboard without a role.' }),
           el('div', { className: 'owner-filters' }, email, role, el('button', { type: 'button', className: 'btn primary small', textContent: 'Grant role', onclick: async () => {
             const why = await reason('Grant ' + role.selectedOptions[0].textContent + ' to ' + email.value)
@@ -170,7 +181,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
 
     async features() {
       const flags = { ...ctx.state.site.flags }
-      body.replaceChildren(card('Features for everyone', el('p', { className: 'muted', textContent: 'Changes apply at once in every open OCADE window, no refresh needed.' }),
+      put(card('Features for everyone', el('p', { className: 'muted', textContent: 'Changes apply at once in every open OCADE window, no refresh needed.' }),
         ...Object.entries(FLAGS).map(([key, [label, hint]]) => {
           const on = key === 'maintenance' ? flags[key] === true : flags[key] !== false
           const box = el('input', { type: 'checkbox', className: 'switch', checked: on, ariaLabel: label, onchange: () => act('flags-set', { flags: { [key]: box.checked } }, () => {}) })
@@ -196,7 +207,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const result = el('p', { className: 'muted', role: 'status' })
       const expires = el('input', { type: 'date', ariaLabel: 'Key expires on (optional)', title: 'Expires on (optional)' })
       const payload = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: secret.value, base_url: base.value || undefined, model: model.value || undefined, expires_at: expires.value || undefined })
-      body.replaceChildren(
+      put(
         card('Models people can pick', field('Default model (used by “OCADE” and every task)', def), choices,
           el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Add choice', onclick: () => choiceRow() }),
             el('button', { type: 'button', className: 'btn small primary', textContent: 'Save models', onclick: () => act('models-set', {
@@ -225,7 +236,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const l = ctx.state.site.limits || { window_minutes: 388, free: { chat: 28, task: 10 }, pro: { chat: 100, task: 100 } }
       const n = (v, label) => input({ type: 'number', min: 0, value: v, ariaLabel: label })
       const w = n(l.window_minutes, 'Window in minutes'), fc = n(l.free.chat, 'Free chats'), ft = n(l.free.task, 'Free tasks'), pc = n(l.pro.chat, 'Pro chats'), pt = n(l.pro.task, 'Pro tasks')
-      body.replaceChildren(card('Usage per window', el('p', { className: 'muted', textContent: 'Each window refills every set number of minutes (388 = 6 h 28 min). People see their use as a percentage. Offline chat is never limited.' }),
+      put(card('Usage per window', el('p', { className: 'muted', textContent: 'Each window refills every set number of minutes (388 = 6 h 28 min). People see their use as a percentage. Offline chat is never limited.' }),
         field('Window length (minutes)', w), el('h4', { textContent: 'Free' }), field('Online chat messages', fc), field('OCADE Control tasks', ft),
         el('h4', { textContent: 'Pro (weekly plan)' }), field('Online chat messages', pc), field('OCADE Control tasks', pt),
         el('button', { type: 'button', className: 'btn primary', textContent: 'Save limits', onclick: () => act('limits-set', {
@@ -238,7 +249,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const text = el('textarea', { rows: 3, placeholder: 'Message', maxLength: 2000, ariaLabel: 'Notification message' })
       const level = select([['info', 'Info'], ['update', 'Update'], ['warning', 'Warning']], 'info')
       const hours = input({ type: 'number', min: 0, value: 72, ariaLabel: 'Hours to show' })
-      body.replaceChildren(card('Send a notification to everyone', field('Title', title), field('Message', text), el('div', { className: 'owner-filters' }, level, field('Show for hours (0 = always)', hours)),
+      put(card('Send a notification to everyone', field('Title', title), field('Message', text), el('div', { className: 'owner-filters' }, level, field('Show for hours (0 = always)', hours)),
         el('button', { type: 'button', className: 'btn primary', textContent: 'Send now', onclick: () => act('notice-add', { title: title.value, body: text.value, level: level.value, hours: Number(hours.value) }) })),
       card('Sent', ...(list.length ? list.map(nt => el('div', { className: 'owner-row' }, el('div', { className: 'grow' }, el('strong', { textContent: nt.title }), el('small', { className: 'muted', textContent: `${nt.level} · ${date(nt.created_at)}${nt.expires_at ? ' · until ' + date(nt.expires_at) : ''}` })),
         el('button', { type: 'button', className: 'btn small', textContent: 'Remove', onclick: () => act('notice-remove', { id: nt.id }) }))) : [el('p', { className: 'muted', textContent: 'Nothing sent yet.' })])))
@@ -251,7 +262,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const currency = select([['USD', 'USD'], ['INR', 'INR'], ['EUR', 'EUR'], ['GBP', 'GBP']], 'USD')
       const days = input({ type: 'number', min: 1, value: 7, ariaLabel: 'Pro days' })
       const total = payments.filter(p => p.status === 'paid').reduce((s, p) => s + p.amount_cents, 0)
-      body.replaceChildren(
+      put(
         provider ? '' : el('p', { className: 'banner', textContent: 'No payment provider is connected yet, so OCADE takes no card payments. Record payments you received here; refunds of those are made where you were paid, then marked here. Add a STRIPE_SECRET_KEY secret to connect Stripe.' }),
         el('div', { className: 'stats' }, stat('Received', money(total)), stat('Payments', payments.filter(p => p.status === 'paid').length), stat('Refunded', payments.filter(p => p.status === 'refunded').length)),
         card('Record a payment (grants Pro)', el('div', { className: 'owner-filters' }, email, amount, currency, field('Pro days', days)),
@@ -264,7 +275,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
 
     async audit() {
       const rows = await call('audit')
-      body.replaceChildren(card('Every change, newest first', ...rows.slice(0, 300).map(a => el('div', { className: 'owner-row' },
+      put(card('Every change, newest first', ...rows.slice(0, 300).map(a => el('div', { className: 'owner-row' },
         el('div', { className: 'grow' }, el('strong', { textContent: a.action.replace(/_/g, ' ') }), el('small', { className: 'muted', textContent: `${a.actor || 'system'}${a.target ? ' → ' + a.target : ''} · ${date(a.at)}` })),
         el('code', { className: 'muted', textContent: JSON.stringify(a.detail || {}).slice(0, 120) })))))
     }

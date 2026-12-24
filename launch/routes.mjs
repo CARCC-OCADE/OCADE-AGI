@@ -266,8 +266,9 @@ function serveApp(request, env, path, url) {
   const key = env.SUPABASE_PUBLISHABLE_KEY ?? ''
   if (path === '/app' && !/^sb_publishable_[\w-]+$/.test(key))
     return new Response('Site configuration required', { status: 503 })
-  const [type, body] = {
-    '/app': ['text/html; charset=utf-8', () => appHtml(key, appVersion)],
+  const part = Object.hasOwn(appParts, path)
+  const [type, body] = part ? ['text/javascript; charset=utf-8', () => appParts[path]] : {
+    '/app': ['text/html; charset=utf-8', () => appHtml(key, appVersion, appBoot)],
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
@@ -281,11 +282,11 @@ function serveApp(request, env, path, url) {
     headers: {
       'Content-Type': type,
       'Cache-Control': path === '/app' ? 'no-store'
-        : url?.searchParams.get('v') === appVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+        : part || url?.searchParams.get('v') === appVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       ...ISOLATED,
-      'Content-Security-Policy': APP_CSP
+      'Content-Security-Policy': APP_CSP.replace("script-src 'self'", `script-src 'self' '${appBoot.hash}'`)
     }
   })
 }
@@ -295,7 +296,9 @@ async function sharedPage(request, id) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
   const notFound = () => new Response('<!doctype html><title>Not found</title><p>This shared chat does not exist or was deleted.</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } })
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(id)) return notFound()
-  const r = await fetch(SUPABASE + '/functions/v1/ocade-app/shared', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+  const r = await fetch(SUPABASE + '/functions/v1/ocade-app/shared', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }), signal: AbortSignal.timeout(10_000) }).catch(() => new Response(null, { status: 503 }))
+  // Only a missing chat is called missing. When the server does not answer, the page offers another try.
+  if (r.status >= 500) return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>OCADE</title><p>This shared chat did not load. Check your connection, then try again.</p><p><a href="">Try again</a></p>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
   if (!r.ok) return notFound()
   const chat = await r.json()
   const turns = (chat.messages || []).map(m => `<article class="${m.role === 'assistant' ? 'ai' : 'you'}"><h2>${m.role === 'assistant' ? 'OCADE' : 'Question'}</h2><div>${escapeHtml(m.text)}</div></article>`).join('')
@@ -353,7 +356,7 @@ async function routeSite(request, env, url, ctx) {
     // and frame-ancestors still lets only this site show it.
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
-  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (Object.hasOwn(appParts, path) || ['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
