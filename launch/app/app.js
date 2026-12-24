@@ -230,7 +230,7 @@ function showNetwork() {
   const on = navigator.onLine
   document.body.classList.toggle('is-offline', !on)
   $('#net').textContent = !on ? 'Offline' : state.session ? 'Online' : 'Offline account'
-  route()
+  $('#net-gate').hidden = on || !['online', 'control'].includes(state.route.view)
 }
 /** The connection came or went: what is on screen stays, with everything typed into it. Only what depends on it changes. */
 function applyNetwork() {
@@ -538,6 +538,7 @@ const SUGGEST = {
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
+  const open = conv && conv === state.conv
   flushDraft()
   state.conv = conv
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
@@ -557,7 +558,7 @@ function openConversation(conv) {
       ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
   }
   renderEmpty()
-  renderThread()
+  renderThread(open)
   restoreDraft()
   renderAttachments()
   refreshOffline()
@@ -575,11 +576,14 @@ function renderEmpty() {
 }
 
 const LONG = 2400
-function renderThread() {
+/** `stay`: something changed in the chat being read, so the reader's place is kept instead of jumping to the end. */
+function renderThread(stay = false) {
   const conv = state.conv
   const thread = $('#messages')
+  const at = scroller.scrollTop
   thread.replaceChildren(...(conv?.messages || []).map((m, i) => messageNode(conv, m, i)))
-  scrollToEnd(false)
+  if (stay && !pinned) scroller.scrollTop = at
+  else scrollToEnd(false)
 }
 function rerender(conv, m) {
   if (state.conv?.id !== conv.id) return renderHistory()
@@ -698,8 +702,8 @@ function deleteMessage(conv, m) {
   const at = conv.messages.indexOf(m)
   conv.messages.splice(at, 1)
   state.store.save()
-  renderThread()
-  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread() } })
+  renderThread(true)
+  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread(true) } })
 }
 function editMessage(conv, m) {
   const node = $(`#messages [data-id="${m.id}"]`)
@@ -891,6 +895,7 @@ async function send(text) {
   state.attachments = state.attachments.filter(a => !attached.includes(a))
   if (here) {
     promptSent(from)
+    pinned = true // the sent message is what the person wants to see
     openConversation(conv)
   } else state.store.setDraft(from, '')
   renderHistory()
@@ -1017,6 +1022,7 @@ async function sendTask(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   promptSent(from)
+  pinned = true
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1043,6 +1049,7 @@ async function sendToAll(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   promptSent(from)
+  pinned = true
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1869,7 +1876,7 @@ addEventListener('storage', e => {
   renderHistory()
   if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
     $('#view-title').textContent = conv.title
-    renderThread()
+    renderThread(true)
   }
 })
 
@@ -1893,7 +1900,7 @@ function openShell() {
   $('#app').hidden = false
   $('#meter').hidden = !state.session || !navigator.onLine
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
-  applyNetwork()
+  route()
 }
 /** Only staff and the owner get the dashboard link and the cookie the server checks before /admin exists for them. */
 async function staffGate(s) {
