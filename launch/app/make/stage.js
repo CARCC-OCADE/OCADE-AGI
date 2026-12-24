@@ -48,7 +48,8 @@ const load = async ({ width, height, markup, scripts, fonts, data }) => {
   await (typeof ready === 'function' ? ready() : ready)
   if (fault) throw fault
   if (typeof part('render') !== 'function' && typeof part('SOUND') !== 'function') throw { message: 'The scene has no window.render(t).', line: 0 }
-  return { duration: Number(part('DUR')) || 0, sound: typeof part('SOUND') === 'function', svg: stage() instanceof SVGElement }
+  const clips = Array.isArray(part('CLIPS')) ? part('CLIPS').slice(0, 50).map(c => ({ name: String(c?.name), from: Number(c?.from) || 0, to: Number(c?.to) || 0, at: Number(c?.at) || 0, volume: Number(c?.volume ?? 1) })) : []
+  return { duration: Number(part('DUR')) || 0, clips, sound: typeof part('SOUND') === 'function', svg: stage() instanceof SVGElement }
 }
 // Everything written on a canvas is noted down with its place, size and colour, so that it can be checked.
 let texts = []
@@ -74,8 +75,10 @@ const written = () => {
     return { text: n.textContent, x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(c.fontSize) * Math.hypot(m.a, m.b), alpha: alpha * c.fillOpacity, color: c.fill }
   })
 }
-const draw = async t => {
+const draw = async ({ t, clips = [] }) => {
   now = t
+  for (const c of window.CLIP || []) c?.close()
+  window.CLIP = clips
   texts = []
   seed = 1 + Math.round(t * 1000)
   allow(8000)
@@ -114,9 +117,9 @@ const sound = async ({ duration, rate }) => {
 }
 const JOBS = {
   load: async m => [await load(m)],
-  frame: async m => { await draw(m.t); const bitmap = await picture(m.fontCss); return [{ bitmap }, [bitmap]] },
-  look: async m => { await draw(m.t); const list = written(); if (!m.picture) return [{ texts: list }]; const bitmap = await picture(m.fontCss); return [{ texts: list, bitmap }, [bitmap]] },
-  svg: async m => { await draw(m.t); return [{ text: svgText('') }] },
+  frame: async m => { await draw(m); const bitmap = await picture(m.fontCss); return [{ bitmap }, [bitmap]] },
+  look: async m => { await draw(m); const list = written(); if (!m.picture) return [{ texts: list }]; const bitmap = await picture(m.fontCss); return [{ texts: list, bitmap }, [bitmap]] },
+  svg: async m => { await draw(m); return [{ text: svgText('') }] },
   sound
 }
 let line = Promise.resolve()

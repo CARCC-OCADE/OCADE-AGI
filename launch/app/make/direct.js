@@ -7,11 +7,13 @@
 //
 // options: { ask, kind: 'video'|'image', width, height, data, brand, onStep, signal }
 //   ask({ prompt, images }) => the model's answer as text; the caller owns the model, the keys and the counting.
-//   data    the person's own pictures by name (Files or ImageBitmaps); brand { name, colors: [], logo, font } goes into every work.
+//   data    the person's own pictures by name (Files or ImageBitmaps); clips: their own videos by name (Files); brand { name, colors: [], logo, font } goes into every work.
 // `work` is plain data: keep it with the chat, and give it to change() or, as `film`, to run() at any size.
 // `notes` says in plain words what is still not right after the repairs. Nothing here throws, except what `ask` throws.
 import { check } from './check.js'
+import { openClips, overview } from './clips.js'
 import { GUIDES } from './guides.js'
+import { said } from './said.js'
 import { SHELF, catalogue, howTo } from './shelf.js'
 
 const RULES = `THE SCENE. Write JavaScript modules, one for each scene. No HTML, no network, no storage, no timers, no requestAnimationFrame.
@@ -53,29 +55,39 @@ export function blocks(text) {
   }
   return out
 }
-function planFrom(answer, wish, kind) {
+function planFrom(answer, wish, kind, longest = 30) {
   const p = json(answer) || {}, video = kind === 'video'
-  const scenes = list(p.scenes).slice(0, 12).map(s => ({ seconds: num(s?.seconds, 1, 30, 4), shows: line(s?.shows), text: line(s?.text, 400) }))
+  const scenes = list(p.scenes).slice(0, 12).map(s => ({ seconds: num(s?.seconds, 1, longest, 4), shows: line(s?.shows), text: line(s?.text, 400) }))
   return { title: line(p.title, 80) || line(wish, 60), style: Object.hasOwn(GUIDES, p.style) ? p.style : 'clean', colors: list(p.colors).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 6), libraries: list(p.libraries).filter(l => LIBRARIES.has(l)).slice(0, 4),
     fade: p.fade ? 0.5 : 0, sound: line(p.sound), scenes: video ? (scenes.length ? scenes : [{ seconds: 6, shows: line(wish), text: '' }]) : [scenes[0] || { seconds: 0, shows: line(wish), text: '' }] }
 }
 const size = ({ width, height }) => `${width} by ${height} pixels (${width > height * 1.1 ? 'wide' : height > width * 1.1 ? 'tall, for a phone' : 'square'})`
-function own({ data, brand }) {
+function own({ data, brand, reel }) {
   const out = []
   if (brand) out.push(`THE PERSON'S BRAND, use it: ${[brand.name && 'name ' + line(brand.name, 80), list(brand.colors).length && 'colours ' + brand.colors.map(c => line(c, 20)).join(', '), brand.font && 'font "Brand" for all text', brand.logo && 'logo as an image in DATA.logo, shown whole and never recoloured'].filter(Boolean).join('; ')}.`)
   const names = Object.entries(data || {}).filter(([k]) => k !== 'logo')
   if (names.length) out.push('THE PERSON\'S PICTURES, as images for drawImage: ' + names.map(([k, v]) => `DATA[${JSON.stringify(k)}] (${v.width} by ${v.height})`).join(', ') + '.')
+  if (reel?.length) out.push(`THE PERSON'S VIDEOS: ${reel.map(c => `${JSON.stringify(c.name)} (${c.width} by ${c.height}, ${c.seconds.toFixed(1)} s${c.sound ? ', with sound' : ''})`).join(', ')}. The pictures show moments of each with their times.
+To use parts of them a scene sets window.CLIPS = [{ name, from, to, at, volume }]: the clip's seconds "from" to "to" play from second "at" of the scene on; volume 0 to 1 (0 is silent). In render, window.CLIP[i] is the picture of CLIPS[i] at t, or null when it is not on: draw it with cover(ctx, CLIP[i], { x: 0, y: 0, w: W, h: H, focus: [0.5, 0.4] }) from "kit", which cuts it to any shape. caption(ctx, 'words') from "kit" writes a caption. Cutting is choosing from and to; joining is putting parts one after the other; one scene may hold the whole film. Never write as a caption what you only guess was said.`)
   return out.join('\n')
 }
 const rules = brand => RULES.replace('FONT', brand?.font ? ', "Brand"' : '')
 const outline = plan => plan.scenes.map((s, i) => `Scene ${i + 1}${s.seconds ? `, ${s.seconds} s` : ''}: ${s.shows}${s.text ? ` | Text: ${s.text}` : ''}`).join('\n')
 
-/** Pictures become ImageBitmaps, which the closed frame can take. */
-async function prepare({ data = {}, brand }) {
+/** Pictures become ImageBitmaps, which the closed frame can take; videos are looked at once. */
+async function prepare({ data = {}, brand, clips }) {
   const all = { ...data, ...(brand?.logo ? { logo: brand.logo } : {}) }, out = {}, notes = []
-  for (const [k, v] of Object.entries(all)) try { out[k] = v instanceof Blob ? await createImageBitmap(v) : v } catch { notes.push(`${k} could not be read as a picture.`) }
+  for (const [k, v] of Object.entries(all)) try { out[k] = v instanceof Blob ? await createImageBitmap(v) : v } catch { notes.push(said('“{0}” could not be read as a picture.', k)) }
   const fonts = brand?.font ? [{ family: 'Brand', weight: '100 900', style: 'normal', bytes: await brand.font.arrayBuffer() }] : []
-  return { data: out, fonts, notes }
+  const seen = { reel: [], images: [] }
+  if (clips && Object.keys(clips).length) {
+    let reel
+    try {
+      reel = await openClips(clips)
+      for (const name of Object.keys(clips)) { seen.reel.push({ name, ...reel.get(name) }); seen.images.push(await overview(reel, name)) }
+    } catch (e) { return { error: { code: e.code || 'clip', message: e.message } } } finally { reel?.close() }
+  }
+  return { data: out, fonts, notes, clips, ...seen }
 }
 export const filmOf = work => ({ scenes: work.scenes, fade: work.plan.fade, sound: work.sound })
 
@@ -85,7 +97,7 @@ async function finish(work, options, ready) {
   let best = null
   for (let round = 0; ; round++) {
     onStep?.({ step: 'look', round })
-    const seen = await check(filmOf(work), { kind, width, height, data: ready.data, fonts: ready.fonts, signal })
+    const seen = await check(filmOf(work), { kind, width, height, data: ready.data, fonts: ready.fonts, clips: ready.clips, signal })
     if (seen.stopped) return stop(work)
     const outside = seen.problems.find(p => !REPAIR.has(p.code))
     if (outside) return { work, film: null, ok: false, notes: [], picture: null, error: { code: outside.code, message: outside.message } }
@@ -95,7 +107,7 @@ async function finish(work, options, ready) {
     if (seen.ok || round === 2) break
     const { seen: now, work: from } = best, bad = [...new Set(now.problems.map(p => p.scene))], name = i => (i === 'sound' ? 'sound' : `scene ${i + 1}`)
     onStep?.({ step: 'repair', round: round + 1, scenes: bad.map(i => (i === 'sound' ? i : i + 1)) })
-    const answer = await ask({ images: now.picture ? [now.picture] : [], prompt: `${rules(options.brand)}\n${own({ data: ready.data, brand: options.brand })}\n\nThese scenes were run at ${size(work)} and looked at. Repair what is listed and keep everything else as it is.${now.picture ? ' The picture shows frames of the first of them.' : ''}
+    const answer = await ask({ images: now.picture ? [now.picture] : [], prompt: `${rules(options.brand)}\n${own({ ...ready, brand: options.brand })}\n\nThese scenes were run at ${size(work)} and looked at. Repair what is listed and keep everything else as it is.${now.picture ? ' The picture shows frames of the first of them.' : ''}
 ${bad.map(i => `\n${name(i).toUpperCase()}\nWhat is wrong:\n${now.problems.filter(p => p.scene === i).map(p => '- ' + p.message).join('\n')}\n\`\`\`js ${name(i)}\n${i === 'sound' ? from.sound : from.scenes[i]}\n\`\`\``).join('\n')}
 \nLIBRARIES:\n${howTo(work.plan.libraries) || catalogue()}\n\nAnswer only with the whole repaired code of each of these scenes, in blocks that begin with ${bad.map(i => '```js ' + name(i)).join(', ')}.` })
     if (signal?.aborted) return stop(work)
@@ -104,30 +116,31 @@ ${bad.map(i => `\n${name(i).toUpperCase()}\nWhat is wrong:\n${now.problems.filte
   }
   work = best.work
   const { problems, picture } = best.seen, notes = [...ready.notes], gone = [...new Set(problems.filter(p => BROKEN.has(p.code)).map(p => p.scene))], lost = gone.filter(i => i !== 'sound'), mute = gone.includes('sound')
-  if (lost.length === work.scenes.length) return { work, film: null, ok: false, notes, picture, error: { code: 'unfinished', message: 'This could not be made, even after two repairs. Say it in other words, or ask for something simpler.' } }
-  for (const i of lost) notes.push(`Scene ${i + 1} is missing: ${work.plan.scenes[i]?.shows || 'it'}. It could not be made, even after two repairs.`)
-  if (mute) notes.push('The music is missing. It could not be made, even after two repairs.')
-  for (const code of new Set(problems.map(p => p.code))) if (words[code]) notes.push(words[code])
+  if (lost.length === work.scenes.length) return { work, film: null, ok: false, notes, picture, error: { code: 'unfinished', message: said('This could not be made, even after two repairs. Say it in other words, or ask for something simpler.') } }
+  for (const i of lost) notes.push(said('Scene {0} is missing: {1} It could not be made, even after two repairs.', i + 1, (work.plan.scenes[i]?.shows || '').replace(/[.\s]*$/, '.')))
+  if (mute) notes.push(said('The music is missing. It could not be made, even after two repairs.'))
+  for (const code of new Set(problems.map(p => p.code))) if (words[code]) notes.push(said(words[code]))
   const film = { ...filmOf(work), ...(mute ? { sound: '' } : {}), scenes: work.scenes.filter((_, i) => !lost.includes(i)) }
   return { work, film, ok: !problems.length, notes, picture, error: null }
 }
-const stop = work => ({ work, film: null, ok: false, notes: [], picture: null, error: { code: 'stopped', message: 'Stopped.' } })
+const stop = work => ({ work, film: null, ok: false, notes: [], picture: null, error: { code: 'stopped', message: said('Stopped.') } })
 
 export async function create(wish, options) {
-  const { ask, kind = 'video', brand, onStep, signal } = options, width = options.width || 1280, height = options.height || 720, ready = await prepare(options), mine = own({ data: ready.data, brand })
+  const { ask, kind = 'video', brand, onStep, signal } = options, width = options.width || 1280, height = options.height || 720, ready = await prepare(options), mine = own({ ...ready, brand })
+  if (ready.error) return { work: null, film: null, ok: false, notes: [], picture: null, error: ready.error }
   onStep?.({ step: 'plan' })
-  const answer = await ask({ images: [], prompt: `Plan a ${kind === 'video' ? 'short video' : 'picture'} of ${size({ width, height })} that will be made with code. Do not write code yet.
+  const answer = await ask({ images: ready.images, prompt: `Plan a ${kind === 'video' ? 'short video' : 'picture'} of ${size({ width, height })} that will be made with code. Do not write code yet.
 THE PERSON WANTS: ${String(wish).slice(0, 8000)}
 ${mine}
 STYLES:\n${Object.entries(GUIDES).map(([k, g]) => `${k}: ${g.good}`).join('\n')}
 LIBRARIES:\n${catalogue()}
 Answer only with JSON: {"title": "…", "style": "one of the styles", "colors": ["#rrggbb", three to five], "libraries": [only what is needed], ${kind === 'video' ? '"fade": true or false (soft change between scenes), "sound": "music and sounds in one line, or empty", "scenes": [{"seconds": 4, "shows": "what is seen and how it moves", "text": "the exact words on it"}]}\nOne to six scenes, 5 to 30 seconds in all unless the person says how long.' : '"scenes": [{"shows": "what is seen", "text": "the exact words on it"}]}\nExactly one scene.'}
 Use the person's language for the words on the ${kind === 'video' ? 'video' : 'picture'}. Use only facts the person gave.` })
-  const plan = planFrom(answer, wish, kind), guide = GUIDES[plan.style]
+  const plan = planFrom(answer, wish, kind, ready.clips ? 180 : 30), guide = GUIDES[plan.style]
   let work = { version: 1, kind, width, height, wish: String(wish).slice(0, 8000), plan, scenes: [], sound: '' }
   if (signal?.aborted) return stop(work)
   onStep?.({ step: 'code', plan })
-  const code = blocks(await ask({ images: [], prompt: `${rules(brand)}
+  const code = blocks(await ask({ images: ready.images, prompt: `${rules(brand)}
 STYLE "${plan.style}". ${guide.text}\n${mine}
 LIBRARIES you may import:\n${howTo([...new Set(['kit', ...plan.libraries])])}
 
@@ -144,10 +157,11 @@ Answer only with code: one block for each scene that begins with \`\`\`js scene 
 
 export async function change(work, wish, options) {
   const { ask, brand, onStep, signal } = options, ready = await prepare(options)
+  if (ready.error) return { work, film: null, ok: false, notes: [], picture: null, error: ready.error }
   work = { ...work, width: options.width || work.width, height: options.height || work.height }
   onStep?.({ step: 'code' })
-  const answer = await ask({ images: [], prompt: `${rules(brand)}
-STYLE "${work.plan.style}". ${GUIDES[work.plan.style]?.text || ''}\n${own({ data: ready.data, brand })}
+  const answer = await ask({ images: ready.images, prompt: `${rules(brand)}
+STYLE "${work.plan.style}". ${GUIDES[work.plan.style]?.text || ''}\n${own({ ...ready, brand })}
 LIBRARIES you may import:\n${catalogue()}\n${howTo([...new Set(['kit', ...work.plan.libraries])])}
 
 This is a finished ${work.kind === 'video' ? 'video' : 'picture'} of ${size(work)}. The person first asked: ${work.wish}
@@ -160,7 +174,7 @@ Change only what this asks for. Answer only with the whole new code of the scene
   const every = Array.from({ length: count }, (_, i) => code.get(i + 1) || before[i])
   const wanted = Array.isArray(order) ? order.filter((n, i) => Number.isInteger(n) && every[n - 1] && order.indexOf(n) === i) : []
   const now = wanted.length ? wanted : every.flatMap((c, i) => (c ? [i + 1] : []))
-  if (!code.size && !wanted.length) return { work, film: filmOf(work), ok: false, notes: ['Nothing was changed: the answer had no code in it. Say it in other words.'], picture: null, error: null }
+  if (!code.size && !wanted.length) return { work, film: filmOf(work), ok: false, notes: [said('Nothing was changed: the answer had no code in it. Say it in other words.')], picture: null, error: null }
   const imports = [...code.values()].join('\n').matchAll(/from\s*['"]([^'"]+)['"]/g)
   const next = { ...work, wish: `${work.wish}\nThen: ${String(wish)}`.slice(-8000), sound: code.get('sound') ?? work.sound, scenes: now.map(n => every[n - 1]),
     plan: { ...work.plan, libraries: [...new Set([...work.plan.libraries, ...[...imports].map(m => m[1]).filter(l => LIBRARIES.has(l))])], scenes: now.map(n => work.plan.scenes[n - 1] || { seconds: 0, shows: line(wish), text: '' }) } }

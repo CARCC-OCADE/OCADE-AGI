@@ -55,6 +55,22 @@ export function write(ctx, text, { x, y, w, h = Infinity, size, font = 'Inter', 
   rows.forEach((r, i) => ctx.fillText(r, align === 'center' ? x + w / 2 : align === 'right' ? x + w : x, top + (i + 0.5) * s * lead + s * 0.36))
   return { size: s, height, lines: rows }
 }
+/** Draws a picture or a clip's frame so that it fills the box, cutting what is too much. `focus` [0…1, 0…1] is the point that
+ * must stay in sight, `zoom` 1 or more. Nothing is drawn while there is no picture. */
+export function cover(ctx, picture, { x = 0, y = 0, w, h, focus = [0.5, 0.5], zoom = 1 }) {
+  if (!picture) return
+  const k = Math.max(w / picture.width, h / picture.height) * zoom, sw = w / k, sh = h / k
+  ctx.drawImage(picture, clamp(focus[0] * picture.width - sw / 2, 0, picture.width - sw), clamp(focus[1] * picture.height - sh / 2, 0, picture.height - sh), sw, sh, x, y, w, h)
+}
+/** A caption low in the picture on a dark, half see-through ground, readable on any film. */
+export function caption(ctx, text, { size = Math.min(ctx.canvas.width, ctx.canvas.height) * 0.055, color = '#ffffff', ground = 'rgba(0,0,0,.72)', low = 0.1 } = {}) {
+  const { width: W, height: H } = ctx.canvas, pad = size * 0.5
+  ctx.font = `600 ${size}px Inter, "Noto Sans", sans-serif`
+  const rows = lines(ctx, text, W * 0.8), w = Math.max(...rows.map(r => ctx.measureText(r).width)) + pad * 2, h = rows.length * size * 1.25 + pad, x = (W - w) / 2, y = H * (1 - low) - h
+  ctx.fillStyle = ground
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, pad * 0.7); ctx.fill()
+  write(ctx, text, { x: W * 0.1 - 1, y: y + pad / 2, w: W * 0.8 + 2, size, weight: 600, color, align: 'center', lead: 1.25 })
+}
 /** A plain note for window.SOUND. */
 export function note(ac, to, { hz = 440, at = 0, long = 0.5, loud = 0.2, wave = 'sine' }) {
   const o = ac.createOscillator(), g = ac.createGain()

@@ -1,5 +1,6 @@
 // One scene or several behind one face: { duration, sound, svg, frame(t), look(t), drawing(t), tones(rate), close }.
 import { MakeError, open } from './frame.js'
+import { said } from './said.js'
 
 export async function film(code, options) {
   if (typeof code === 'string') return one(await open(code, options))
@@ -43,7 +44,7 @@ export async function film(code, options) {
         return out
       },
       async look(t, picture) { const [a] = on(t); return a.p.look(a.t, picture) },
-      async drawing() { throw new MakeError('pixels', 'A film of several scenes cannot be saved as SVG.') } }
+      async drawing() { throw new MakeError('pixels', said('A film of several scenes cannot be saved as SVG.')) } }
   } catch (e) { close(); throw e }
 }
 const one = scene => ({ ...scene, starts: [0], parts: null })

@@ -1,4 +1,5 @@
 // Looks at the frames of a scene before anybody sees it, and says in words a model can act on what is wrong with them.
+import { openClips } from './clips.js'
 import { film } from './film.js'
 import { MakeError } from './frame.js'
 
@@ -114,13 +115,14 @@ async function sheet(shots, W, H) {
 
 /** Runs and looks. Never throws: { ok, stopped, problems: [{ code, at, message, scene }], picture }. The scenes of a film are
  * looked at one by one, so that each can be repaired without the others; `scene` is its place, or 'sound' for the music. */
-export async function check(code, { kind = 'video', width = 1280, height = 720, t = 0, data, fonts, signal } = {}) {
+export async function check(code, { kind = 'video', width = 1280, height = 720, t = 0, data, fonts, clips, signal } = {}) {
   const scenes = typeof code === 'string' ? [code] : code.scenes || [], problems = []
-  let picture = null, stopped = false
+  let picture = null, stopped = false, reel
+  try { reel = await openClips(clips) } catch (e) { return { ok: false, stopped, problems: [{ code: e.code || 'failed', at: 0, scene: 0, message: e.message }], picture } }
   const part = async (source, place, run) => {
     let scene
     try {
-      scene = await film(source, { width, height, data, fonts, signal })
+      scene = await film(source, { width, height, data, fonts, clips: reel, signal })
       await run(scene)
     } catch (e) {
       stopped ||= signal?.aborted || e.code === 'stopped'
@@ -134,5 +136,6 @@ export async function check(code, { kind = 'video', width = 1280, height = 720, 
     if (!picture || (r.problems.length && problems.every(p => p.scene === i))) picture = r.picture
   })
   if (code?.sound && !stopped) await part(String(code.sound), 'sound', async scene => { if (!scene.sound) throw new MakeError('scene', 'The music has no window.SOUND.'); await scene.tones(16000, 2) })
+  reel.close()
   return { ok: !problems.length, stopped, problems, picture }
 }

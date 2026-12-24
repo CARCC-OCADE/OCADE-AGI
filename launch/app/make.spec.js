@@ -43,11 +43,11 @@ test('a scene becomes an MP4 with sound: right size, length and frames, and a st
   await start(page)
   const film = await make(page, scene('numbers'), { width: 640, height: 360, fps: 30, look: [[0.1, 0.92, 0.75], [5, 0.92, 0.75], [5, 0.02, 0.02]] })
   expect(film).toMatchObject({ error: null, type: 'video/mp4', name: 'ocade.mp4', width: 640, height: 360, poster: 'image/jpeg', frames: 0, steps: ['start', 'sound', 'pictures', 'file'] })
-  expect(film.duration).toBeCloseTo(6, 1)
+  expect(Math.abs(film.duration - 6)).toBeLessThan(0.1) // sound is stored in small blocks, so a file may end a little later
   expect(near(film.at[0], [244, 241, 234])).toBe(true) // the last bar has not grown yet
   expect(near(film.at[1], [31, 122, 74])).toBe(true) // now it stands
   expect(near(film.at[2], [244, 241, 234])).toBe(true)
-  expect(film.sound.duration).toBeCloseTo(6, 1)
+  expect(Math.abs(film.sound.duration - 6)).toBeLessThan(0.1)
   expect(film.sound.start).toBeLessThan(0.02)
   expect(film.sound.middle).toBeGreaterThan(0.05)
   const still = await make(page, scene('numbers'), { kind: 'image', t: 5, width: 1080, height: 1920, look: [[0.02, 0.02], [0.85, 0.85]] })
@@ -219,7 +219,7 @@ test('a film of several scenes: right length with a soft change, sounds in their
   const film = { scenes: [plain('#ff0000'), plain('#0000ff')], fade: 0.5 }
   const out = await make(page, film, { width: 320, height: 180, fps: 20, look: [[0.5, 0.5, 0.5], [1.75, 0.5, 0.5], [3, 0.5, 0.5]] })
   expect(out).toMatchObject({ error: null, width: 320 })
-  expect(out.duration).toBeCloseTo(3.5, 1)
+  expect(Math.abs(out.duration - 3.5)).toBeLessThan(0.1)
   expect(near(out.at[0], [255, 0, 0], 20)).toBe(true)
   expect(out.at[1][0]).toBeGreaterThan(70); expect(out.at[1][2]).toBeGreaterThan(70)
   expect(near(out.at[2], [0, 0, 255], 20)).toBe(true)
@@ -286,4 +286,87 @@ test('after two repairs it says plainly what is missing, and a repair that makes
   expect(worse.scenes[0]).toContain('Leaves')
   expect(await direct(page, 'create', ['no plan', 'no code', '', ''])).toMatchObject({ ok: false, error: { code: 'unfinished' } })
   expect((await direct(page, 'create', [PLAN(1), block(1, 'Tea')], { kind: 'image', file: true })).file).toBeGreaterThan(500)
+})
+
+// ---------- the person's own video ----------
+/** A video to work on, made here: every second has its own colour and its own tone, and the left third is white. */
+const SOURCE = `const c = document.getElementById('stage').getContext('2d'), COLORS = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff']
+window.DUR = 5
+window.render = t => { c.fillStyle = COLORS[Math.floor(t)]; c.fillRect(0, 0, W, H); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W / 3, H) }
+window.SOUND = ac => { const o = ac.createOscillator(), g = ac.createGain(); g.gain.setValueAtTime(0.5, 0); g.gain.setValueAtTime(0, 2); g.gain.setValueAtTime(0.5, 3); o.connect(g).connect(ac.destination); o.start() }`
+const source = (page, options = {}) => page.evaluate(async ([code, options]) => { window.clip = (await window.maker.run(code, { width: 480, height: 270, fps: 10, ...options })).file; return window.clip.size }, [SOURCE, options])
+const edit = (page, code, options) => page.evaluate(async ([code, options]) => {
+  const { file, error } = await window.maker.run(code, { ...options, clips: { trip: window.clip } })
+  if (error) return { error }
+  const v = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(file) })
+  await new Promise(ok => { v.onloadeddata = ok })
+  const out = { error, width: v.videoWidth, height: v.videoHeight, duration: v.duration, at: [], loud: [] }
+  for (const [t, x, y] of options.look) {
+    await new Promise(ok => { v.onseeked = () => setTimeout(ok, 150); v.currentTime = t })
+    const g = new OffscreenCanvas(v.videoWidth, v.videoHeight).getContext('2d')
+    g.drawImage(v, 0, 0)
+    out.at.push([...g.getImageData(Math.round(x * v.videoWidth), Math.round(y * v.videoHeight), 1, 1).data].slice(0, 3).map(n => (n > 200 ? 1 : n < 60 ? 0 : 0.5)))
+  }
+  const d = (await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(await file.arrayBuffer())).getChannelData(0)
+  for (const [a, b] of options.hear || []) { let s = 0; for (let i = a * 48000; i < b * 48000; i++) s += d[Math.round(i)] ** 2; out.loud.push(Math.sqrt(s / ((b - a) * 48000)) > 0.1) }
+  return out
+}, [code, options])
+
+test('own video: two parts are cut out and joined, cropped for a phone, with a title and the sound of each part', async ({ page }) => {
+  await start(page)
+  for (const format of ['mp4', 'webm']) {
+    expect(await source(page, { format })).toBeGreaterThan(1000)
+    const film = await edit(page, `import { cover, caption } from 'kit'
+const ctx = document.getElementById('stage').getContext('2d')
+window.CLIPS = [{ name: 'trip', from: 1, to: 2.5, at: 0 }, { name: 'trip', from: 3.5, to: 4.5, at: 1.5 }]
+window.DUR = 2.5
+window.render = t => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); for (const c of CLIP) cover(ctx, c, { w: W, h: H, focus: [0.8, 0.5] }); caption(ctx, 'Our trip') }`,
+    { width: 270, height: 480, fps: 20, look: [[0.5, 0.05, 0.1], [1.3, 0.05, 0.1], [1.8, 0.95, 0.1], [2.3, 0.95, 0.1]], hear: [[0.2, 0.9], [1.1, 1.45], [1.6, 2.4]] })
+    expect(film).toMatchObject({ error: null, width: 270, height: 480, at: [[0, 1, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1]], loud: [true, false, true] })
+    expect(Math.abs(film.duration - 2.5)).toBeLessThan(0.1)
+  }
+})
+
+test('own video: wrong parts and files that are no video are explained; the model sees moments of the clip and what it may do', async ({ page }) => {
+  await start(page)
+  await source(page)
+  const scene = clips => `window.CLIPS = ${clips}; window.DUR = 2; window.render = t => {}`
+  expect((await edit(page, scene("[{ name: 'trip', from: 8, to: 9 }]"), { look: [] })).error.message).toContain('it is 5.0 seconds long')
+  expect((await edit(page, scene("[{ name: 'beach', from: 0, to: 1 }]"), { look: [] })).error.message).toContain('no clip called')
+  const wrong = await page.evaluate(async () => (await window.maker.run('window.render = () => {}', { kind: 'image', clips: { notes: new File(['hello'], 'notes.mp4') } })).error)
+  expect(wrong).toMatchObject({ code: 'clip' })
+  const out = await page.evaluate(async answers => {
+    const asked = [], ask = async ({ prompt, images }) => { asked.push({ prompt, images: images.map(i => i.name) }); return answers[asked.length - 1] }
+    const out = await window.maker.create('Cut the middle', { ask, width: 270, height: 480, clips: { 'my trip': window.clip } })
+    return { ok: out.ok, notes: out.notes, error: out.error, asked }
+  }, [JSON.stringify({ style: 'social', scenes: [{ seconds: 2, shows: 'the middle', text: '' }] }), "```js scene 1\nimport { cover } from 'kit'\nconst ctx = document.getElementById('stage').getContext('2d')\nwindow.CLIPS = [{ name: 'my trip', from: 1, to: 3, at: 0 }]\nwindow.DUR = 2\nwindow.render = t => cover(ctx, CLIP[0], { w: W, h: H, focus: [0.2, 0.5] })\n```"])
+  expect(out).toMatchObject({ ok: true, notes: [], error: null })
+  expect(out.asked[0].images).toEqual(['my-trip.jpg'])
+  expect(out.asked[1].prompt).toContain('"my trip" (480 by 270, 5.0 s, with sound)')
+})
+
+test('where no file can be written a film still plays in the page, stops, and the words are Hindi in Hindi', async ({ page }) => {
+  await start(page)
+  const out = await page.evaluate(async code => {
+    document.documentElement.lang = 'hi'
+    const canvas = document.createElement('canvas'), film = await window.maker.play(code, { canvas, width: 320, height: 180 }), dot = () => canvas.getContext('2d').getImageData(290, 135, 1, 1).data.join()
+    const before = dot(), end = film.start(2), began = performance.now()
+    await new Promise(r => setTimeout(r, 800))
+    const later = dot()
+    film.stop()
+    await end
+    const ms = performance.now() - began
+    film.close()
+    // A browser without an encoder says so.
+    const own = window.VideoEncoder
+    window.VideoEncoder = undefined
+    const none = await window.maker.run(code, { width: 320, height: 180 })
+    window.VideoEncoder = own
+    return { before, later, ms, frames: document.querySelectorAll('.make-frame').length, none: none.error }
+  }, scene('numbers'))
+  expect(out.before).not.toBe(out.later)
+  expect(out.ms).toBeLessThan(1500)
+  expect(out.frames).toBe(0)
+  expect(out.none.code).toBe('browser')
+  expect(out.none.message).toContain('यहीं चलाएँ')
 })
