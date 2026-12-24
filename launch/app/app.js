@@ -1785,7 +1785,7 @@ async function deleteAccount() {
   location.href = '/?deleted=1'
 }
 ctx.deleteAccount = deleteAccount
-ctx.api = (route, body) => api(route, body)
+ctx.api = (route, body, signal) => api(route, body, signal)
 ctx.renderBell = () => renderBell()
 
 async function signOut() {

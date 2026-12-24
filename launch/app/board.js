@@ -7,13 +7,16 @@ import { slug } from './docs.js'
 import { COLORS, LINKS, PAPER, SHAPES, THEMES, bounds, centre, corners, describe, hits, inOrder, look, meets, penThing, route, shapePath, sizeText, snap, strokePath, toLocal, turn, uid, union } from './board-core.js'
 import { createView, paint, pictureLoaded, toCanvas } from './board-view.js'
 import { blank, clearUnsaved, createBoard, keepUnsaved, listBoards, openBoard, removeBoard, renameBoard, saveBoard, toPdf, toSvg } from './board-io.js'
+import { cleaned, joined, onBoard } from './board-tidy.js'
+import { READY } from './board-ready.js'
+import { turnDialog } from './board-turn.js'
 import css from './board.css'
 
 const G = {
   select: 'M5 3l14 8-6 2-3 6z', pen: 'M4 20c3-8 6-13 9-13s2 5 0 7 1 4 7-1', eraser: 'M9 19 4 14 14 4l6 6-9 9zM9 9l6 6M8 19h12', note: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
   shape: 'M3 9h10v11H3zM16 3a5 5 0 1 1-2 9.6', link: 'M4 5h5v5H4zM15 14h5v5h-5zM9 7.500h4a2 2 0 0 1 2 2V12', text: 'M5 6V4h14v2M12 4v16M9 20h6', section: 'M7 3v18M17 3v18M3 7h18M3 17h18',
   undo: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6', redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6', minus: 'M5 12h14', align: 'M4 3v18M8 6h12v4H8zM8 14h7v4H8z', group: 'M4 4h10v10H4zM10 14v6h10V10h-6',
-  fill: 'M5 5h14v14H5zM5 14 14 5M8 19 19 8', width: 'M4 6h16M4 12h16M4 18h16', size: 'M3 19 9 5l6 14M5 14h8M17 19v-7M14 12h6', marker: 'M4 20h16M7 16l8-12 4 3-8 11H7z', curve: 'M4 18C14 18 10 6 20 6', heads: 'M4 12h15M14 7l5 5-5 5'
+  fill: 'M5 5h14v14H5zM5 14 14 5M8 19 19 8', width: 'M4 6h16M4 12h16M4 18h16', tidy: 'M3 12h9v8H3zM16 3l1.500 4L21 8.500 17.500 10 16 14l-1.500-4L11 8.500 14.500 7z', size: 'M3 19 9 5l6 14M5 14h8M17 19v-7M14 12h6', marker: 'M4 20h16M7 16l8-12 4 3-8 11H7z', curve: 'M4 18C14 18 10 6 20 6', heads: 'M4 12h15M14 7l5 5-5 5'
 }
 const NS = 'http://www.w3.org/2000/svg'
 const glyph = (name, size = 20) => {
@@ -33,7 +36,7 @@ const HAS = { c: ['pen', 'shape', 'note', 'text', 'section', 'link'], f: ['shape
 const WRITES = ['shape', 'note', 'text', 'section', 'link']
 const SOLID = ['shape', 'note', 'text', 'image', 'section']
 const KEYS = [['Tools', 'V H P E N S L T F I'], ['Add at the middle of the screen, with a tool chosen', 'Enter'], ['Select the next or previous item', 'Tab · Shift Tab'], ['Write in the selected item', 'Enter'],
-  ['Move the selected items, or the board', '← ↑ → ↓'], ['Move in larger steps', 'Shift ←'], ['Make larger or smaller', 'Alt →'], ['Turn', '< >'], ['Add a connected copy beside it', 'Ctrl →'], ['Connect the selected items', 'C'],
+  ['Move the selected items, or the board', '← ↑ → ↓'], ['Move in larger steps', 'Shift ←'], ['Make larger or smaller', 'Alt →'], ['Turn', '< >'], ['Add a connected copy beside it', 'Ctrl →'], ['Connect the selected items', 'C'], ['Turn a drawing into a clean shape', 'K'],
   ['Group and ungroup', 'Ctrl G · Ctrl Shift G'], ['Duplicate', 'Ctrl D'], ['To the front or back', '] ['], ['Undo and redo', 'Ctrl Z · Ctrl Shift Z'], ['Zoom', '+ −'], ['Show everything', '1'], ['Full size', '0'], ['Search the items', 'Ctrl F'], ['Move the board while held', 'Space']]
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const calm = () => { const m = document.documentElement.dataset.motion; return m === 'reduce' || (m !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) }
@@ -43,7 +46,7 @@ let clip = null // copied things, shared by all boards
 let active = null // the open board: it survives a redraw of the page (going offline redraws it)
 const styles = { pen: { c: 'ink', sw: 4, hl: false }, shape: { k: 'round', c: 'ink', f: 'soft', sw: 2, s: 18 }, note: { c: 'amber', s: 18 }, link: { k: 'curve', c: 'ink', sw: 2, ends: 'end' }, text: { c: 'ink', s: 28 }, section: { c: 'grey', s: 18 } }
 
-export async function boardPage(root, ctx) {
+export async function boardPage(root, ctx, office) {
   const { id } = ctx.state.route, account = ctx.state.account.id
   if (!document.getElementById('board-css')) document.head.append(ctx.el('style', { id: 'board-css', textContent: css }))
   if (active && (active.id !== id || active.account !== account)) active.close()
@@ -57,7 +60,7 @@ export async function boardPage(root, ctx) {
     return root.append(ctx.el('div', { className: 'page-in b-home' }, ctx.el('div', { className: 'empty-state' }, ctx.el('strong', { textContent: 'This board is not on this device' }),
       ctx.el('p', { textContent: 'Boards stay in the browser where they were made. It may also have been deleted.' }), ctx.el('a', { className: 'btn primary', href: '#/board', textContent: 'See your boards' }))))
   }
-  active = editor(root, ctx, account, opened.record, opened.data)
+  active = editor(root, ctx, office, account, opened.record, opened.data)
 }
 addEventListener('hashchange', () => queueMicrotask(() => { if (active && !active.node.isConnected) active.close() }))
 
@@ -68,6 +71,20 @@ async function home(root, ctx, account) {
     try { ctx.go('#/board/' + (await createBoard(account, name, data)).id) } catch { ctx.say('The board could not be saved. This browser may be out of space, or blocks storage in private windows.') }
   }
   const page = el('div', { className: 'page-in b-home' })
+  /** Draws a small picture of a board into `canvas`. */
+  const small = async (canvas, objects) => {
+    if (!objects.length) return
+    const cv = await toCanvas(objects, new Map(objects.map(o => [o.id, o])), { max: 520, theme: themeNow(), clear: true })
+    canvas.width = cv.width; canvas.height = cv.height
+    canvas.getContext('2d').drawImage(cv, 0, 0)
+  }
+  const picture = () => el('canvas', { className: 'b-thumb', width: 1, height: 1, ariaHidden: 'true' })
+  const narrow = innerWidth < 700
+  const ready = el('div', { className: 'b-cards b-ready' }, ...Object.values(READY).map(t => {
+    const thumb = picture()
+    small(thumb, t.make(narrow))
+    return el('button', { type: 'button', className: 'b-card', onclick: () => make(t.name, { ...blank(), objects: t.make(narrow) }) }, thumb, el('strong', { textContent: t.name }))
+  }))
   const draw = async () => {
     let boards
     try { boards = await listBoards(account) } catch {
@@ -77,20 +94,17 @@ async function home(root, ctx, account) {
     if (ctx.state.route !== here) return
     const fresh = el('button', { type: 'button', className: 'btn primary', onclick: () => make('Board ' + (boards.length + 1)) }, icon('plus', 18), 'New board')
     page.replaceChildren(el('div', { className: 'page-head' }, el('p', { className: 'muted', textContent: 'Draw, plan and think on an endless board. Boards are saved on this device and work without internet.' }), boards.length ? fresh : ''),
-      boards.length ? el('ul', { className: 'b-cards', ariaLabel: 'Your boards' }, ...boards.map(card))
-        : el('div', { className: 'empty-state' }, el('strong', { textContent: 'No boards yet' }), el('p', { textContent: 'Your boards appear here.' }), fresh))
+      ...(boards.length ? [el('ul', { className: 'b-cards', ariaLabel: 'Your boards' }, ...boards.map(card)), el('h2', { textContent: 'Start with a ready board' })]
+        : [el('div', { className: 'empty-state b-first' }, el('strong', { textContent: 'Put your first idea on a board' }), el('p', { textContent: 'Write notes, draw, and join them with arrows. When you are done, OCADE turns the board into a document, slides or tasks.' }), fresh), el('h2', { textContent: 'Or start with a ready board' })]),
+      ready)
   }
   const card = f => {
-    const thumb = el('canvas', { className: 'b-thumb', width: 1, height: 1, ariaHidden: 'true' })
+    const thumb = picture()
     const seen = new IntersectionObserver(async ([e]) => {
       if (!e.isIntersecting) return
       seen.disconnect()
       try {
-        const { objects } = JSON.parse(await f.blob.text())
-        if (!objects.length) return
-        const small = await toCanvas(objects, new Map(objects.map(o => [o.id, o])), { max: 520, theme: themeNow(), clear: true })
-        thumb.width = small.width; thumb.height = small.height
-        thumb.getContext('2d').drawImage(small, 0, 0)
+        await small(thumb, JSON.parse(await f.blob.text()).objects)
       } catch { /* a damaged board keeps an empty picture and says so when it is opened */ }
     })
     seen.observe(thumb)
@@ -110,7 +124,7 @@ async function home(root, ctx, account) {
 }
 
 // ---------- one open board ----------
-function editor(root, ctx, account, record, data) {
+function editor(root, ctx, office, account, record, data) {
   const { el, say } = ctx, id = record.id
   const S = { objects: [], map: new Map(), hidden: new Set(), live: null, liveMap: null, move: null, cam: data.cam || { x: -200, y: -200, z: 1 }, theme: themeNow(), sel: new Set() }
   const none = S.hidden
@@ -218,7 +232,12 @@ function editor(root, ctx, account, record, data) {
   } })
   nameB.ariaLabel = `Rename board ${name}`
   const moreB = button('more', 'Board menu', () => boardMenu(moreB), { ariaHasPopup: 'menu' })
-  const actions = el('div', { className: 'b-actions b-float' }, moreB)
+  const turnB = el('button', { type: 'button', className: 'btn primary b-turn-btn', textContent: 'Turn into…', title: 'Make a document, slides, tasks or a job for OCADE Control', onclick: () => {
+    finish()
+    const list = S.sel.size ? S.objects.filter(o => movers(S.sel).has(o.id) || (o.type === 'link' && S.sel.has(o.a.id) && S.sel.has(o.b.id))) : S.objects
+    turnDialog(ctx, office, { name, objects: list, map: new Map(list.map(o => [o.id, o])), back: '#/board/' + id })
+  } })
+  const actions = el('div', { className: 'b-actions b-float' }, turnB, moreB)
   const toolB = Object.fromEntries(TOOLS.map(([t, label, key, wide]) => [t, button(t, `${label} (${key})`, () => (t === 'image' ? pick.click() : setTool(t)), { className: 'icon-btn' + (wide ? ' b-wide' : '') })]))
   const plusB = button('plus', 'More tools', () => ctx.openMenu(plusB, [{ text: 'Picture', icon: 'image', run: () => pick.click() }, { text: 'Section', icon: 'grid', run: () => setTool('section') }, { text: 'Eraser', icon: 'eraser', run: () => setTool('eraser') },
     { text: 'Move the board', icon: 'hand', run: () => setTool('hand') }, '-', { text: 'Paste', icon: 'copy', disabled: !clip, run: () => paste() }]), { ariaHasPopup: 'menu' })
@@ -559,7 +578,15 @@ function editor(root, ctx, account, record, data) {
   const drawing = (p, e) => {
     const st = { ...styles.pen }, mouse = e.pointerType !== 'pen'
     const a = world(p), points = [{ x: a.x, y: a.y, p: mouse ? 0.5 : e.pressure || 0.3 }]
-    let speed = 0, raw = { ...points[0] }, t = e.timeStamp
+    let speed = 0, raw = { ...points[0] }, t = e.timeStamp, neat = null, held = 0, still = p
+    // Held still at the end, a rough shape becomes a clean one before the finger is up.
+    const hold = () => {
+      neat = st.hl ? null : cleaned(points, st, near)
+      if (!neat) return
+      navigator.vibrate?.(10)
+      S.live = new Map([[neat.id, neat]])
+      view.request()
+    }
     const add = (q, ev) => {
       const w = world(q), was = raw
       if (Math.hypot(w.x - raw.x, w.y - raw.y) * S.cam.z < 1.2) return
@@ -576,8 +603,16 @@ function editor(root, ctx, account, record, data) {
       }
     }
     return { drags: true, points,
-      move(q, ev) { for (const k of ev.getCoalescedEvents?.() || []) add(at(k), k); add(q, ev); view.request() },
+      move(q, ev) {
+        if (neat) return
+        if (Math.hypot(q.sx - still.sx, q.sy - still.sy) > 4) { still = q; clearTimeout(held); held = setTimeout(hold, 480) }
+        for (const k of ev.getCoalescedEvents?.() || []) add(at(k), k)
+        add(q, ev)
+        view.request()
+      },
+      cancel() { clearTimeout(held) },
       draw(c) {
+        if (neat) return
         const z = S.cam.z
         c.save()
         c.translate(-S.cam.x * z, -S.cam.y * z); c.scale(z, z)
@@ -587,10 +622,13 @@ function editor(root, ctx, account, record, data) {
         c.restore()
       },
       up() {
+        clearTimeout(held)
         if (points.length > 1) points.push({ ...raw, p: points.at(-1).p })
         const o = penThing(points, { c: st.c, sw: st.sw, ...(st.hl ? { hl: true } : {}) })
         gesture = null
         commit('Draw', st.hl ? [...S.objects.filter(x => x.type === 'section'), o, ...S.objects.filter(x => x.type !== 'section')] : added([o]))
+        // Two steps: undo once gives the drawing back.
+        if (neat) { commit('Make it clean', S.objects.map(x => (x.id === o.id ? neat : x))); tell(describe(neat, S.map) + ', made clean') }
       } }
   }
   const erasing = p => {
@@ -913,6 +951,20 @@ function editor(root, ctx, account, record, data) {
     reveal(n)
     write(n)
   }
+  const near = p => top(p, 18 / S.cam.z, joins)
+  function tidyUp() {
+    finish()
+    const pens = chosen().filter(o => o.type === 'pen' && !o.hl)
+    if (!pens.length) return
+    const swap = new Map()
+    // A box drawn in several strokes: together they may be one shape.
+    const one = pens.length > 1 && pens.length < 6 && cleaned(joined(pens.map(onBoard)), pens[0], near)
+    if (one?.type === 'shape') pens.forEach((o, i) => swap.set(o.id, i ? null : one))
+    else for (const o of pens) { const n = cleaned(onBoard(o), o, near); if (n) swap.set(o.id, n) }
+    if (!swap.size) return say('No clear shape was found. Try a line, arrow, box, circle, diamond or triangle.')
+    commit('Make it clean', S.objects.flatMap(o => (swap.has(o.id) ? swap.get(o.id) || [] : [o])), { sel: [...swap.values()].filter(Boolean).map(o => o.id) })
+    tell([...swap.values()].filter(Boolean).map(o => describe(o, S.map)).join(', '))
+  }
   const nudge = (dx, dy) => { const ids = movers(S.sel); change('Move', ids, o => shift(o, dx, dy), { merge: past.at(-1)?.label === 'Move' && performance.now() - nudged < 800 }); nudged = performance.now(); reveal(chosen()[0]) }
   let nudged = 0
 
@@ -1035,6 +1087,7 @@ function editor(root, ctx, account, record, data) {
     if (of('sw').length) { choice('sw', 'Line width', 'width', WIDTHS, k => drawn('M3 12h18', { 'stroke-width': { 2: 1.5, 4: 3, 8: 6, 16: 11 }[k] }), of('sw')[0].sw); last('sw') }
     if (list.length && of('s').length) { choice('s', 'Text size', 'size', SIZES, k => { const s = el('span', { textContent: 'A', ariaHidden: 'true' }); s.style.fontSize = { 14: 12, 18: 15, 28: 19, 48: 24, 80: 30 }[k] + 'px'; return s }, of('s')[0].s); last('s') }
     if (type === 'pen') out.push(button('marker', 'Highlighter', () => { const p = styles.pen; p.hl = !p.hl; p.sw = p.hl ? 16 : 4; if (p.hl && p.c === 'ink') p.c = 'amber'; refresh() }, { ariaPressed: String(styles.pen.hl) }), button('eraser', 'Eraser (E)', () => setTool('eraser')))
+    if (list.some(o => o.type === 'pen' && !o.hl)) out.push(button('tidy', 'Make it clean (K)', tidyUp))
     if (type === 'eraser') out.push(button('pen', 'Back to the pen (P)', () => setTool('pen')))
     if (list.length === 1 && WRITES.includes(list[0].type)) out.push(button('edit', 'Write (Enter)', () => write(list[0])))
     if (list.length > 1) out.push(button('align', 'Line up', e => alignMenu(e.currentTarget), { ariaHasPopup: 'menu' }), list.every(o => o.g && o.g === list[0].g) ? button('group', 'Ungroup (Ctrl+Shift+G)', ungroup, { ariaPressed: 'true' }) : button('group', 'Group (Ctrl+G)', group))
@@ -1050,6 +1103,7 @@ function editor(root, ctx, account, record, data) {
     props.hidden = !list.length || Boolean(editing) || Boolean(gesture?.drags)
     if (held) (props.querySelector(`[data-k="${CSS.escape(held)}"]`) || canvas).focus({ preventScroll: true })
     undoB.disabled = !past.length; redoB.disabled = !future.length
+    turnB.hidden = !S.objects.length
     hint.hidden = S.objects.length > 0 || Boolean(editing)
     for (const [t] of TOOLS) toolB[t].ariaPressed = String(t === tool)
     const hidden = TOOLS.find(x => x[0] === tool)[3] === 'more'
@@ -1121,7 +1175,7 @@ function editor(root, ctx, account, record, data) {
     }
     if (e.altKey) return
     if (k === '<' || k === '>') return S.sel.size && run(() => { const f = frame(); if (f) change('Turn', S.sel, o => turned(o, k === '>' ? 15 : -15, f)) })
-    const m = { ']': () => order(true), '[': () => order(false), c: connect, 1: () => fit(), 0: () => zoomTo(1), '+': () => zoomBy(1.25), '=': () => zoomBy(1.25), '-': () => zoomBy(0.8), i: () => pick.click() }[k]
+    const m = { ']': () => order(true), '[': () => order(false), c: connect, k: tidyUp, 1: () => fit(), 0: () => zoomTo(1), '+': () => zoomBy(1.25), '=': () => zoomBy(1.25), '-': () => zoomBy(0.8), i: () => pick.click() }[k]
     if (m) return run(m)
     const found = !e.shiftKey && TOOLS.find(x => x[2].toLowerCase() === k)
     if (found) run(() => { setTool(found[0]); canvas.focus({ preventScroll: true }) })

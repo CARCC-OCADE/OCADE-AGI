@@ -59,7 +59,7 @@ test('the board code is fetched only when a board opens, and works from the side
   await page.locator('#palette-input').fill('Whiteboard')
   await key(page, 'Enter')
   await expect(page.locator('#view-title')).toHaveText('Whiteboard')
-  await expect(page.getByText('No boards yet')).toBeVisible()
+  await expect(page.getByText('Put your first idea on a board')).toBeVisible()
   expect(got).toHaveLength(1)
   if (!phone(info)) await expect(page.locator('#sidebar [data-nav=board]')).toHaveAttribute('aria-current', 'page')
 })
@@ -96,9 +96,9 @@ test('many boards: rename, copy, open and delete', async ({ page }) => {
   await expect(page.locator('.b-name')).toHaveText('Garden')
   await saved(page)
   await page.getByRole('link', { name: 'All boards' }).click()
-  const cards = page.locator('.b-card')
+  const cards = page.locator('ul.b-cards .b-card')
   await expect(cards).toHaveCount(1)
-  await expect.poll(() => page.locator('.b-thumb').evaluate(c => c.width)).toBeGreaterThan(1)
+  await expect.poll(() => page.locator('ul.b-cards .b-thumb').evaluate(c => c.width)).toBeGreaterThan(1)
   await page.getByRole('button', { name: 'Options for Garden' }).click()
   await page.getByRole('menuitem', { name: 'Duplicate' }).click()
   await expect(cards).toHaveCount(2)
@@ -336,10 +336,125 @@ test('no internet: boards open, change, save and export', async ({ page, context
   await key(page, 'Escape')
   await saved(page)
   await page.getByRole('link', { name: 'All boards' }).click()
-  await page.locator('.b-card a').click()
+  await page.locator('ul.b-cards a').click()
   await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['a', 'On the train'])
   await page.getByRole('button', { name: 'Board menu' }).click()
   await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Document (PDF)' }).click()])
+})
+
+const PLAN = [{ id: 'h', type: 'text', c: 'ink', s: 32, t: 'Garden day', x: 40, y: 80, w: 170, h: 42 }, { id: 's', type: 'section', c: 'grey', s: 18, t: 'Before', x: 30, y: 140, w: 280, h: 150 },
+  note('Buy seeds', 40, 175), note('Borrow a spade', 190, 175), note('Dig', 40, 320), note('Plant', 200, 320), { id: 'l', type: 'link', k: 'curve', c: 'ink', sw: 2, ends: 'end', t: 'then', a: { id: 'Dig', x: 0, y: 0 }, b: { id: 'Plant', x: 0, y: 0 } },
+  { id: 'p', type: 'pen', c: 'red', sw: 4, x: 40, y: 440, w: 100, h: 10, pw: 100, ph: 10, pts: [0, 0, 0.5, 100, 10, 0.5] }]
+const turn = async (page, kind) => { await page.getByRole('button', { name: 'Turn into…' }).click(); await page.getByRole('button', { name: kind }).click() }
+
+test('ready boards: at most six, each opens filled in, in Hindi too', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/app#/board')
+  const ready = page.locator('.b-ready button')
+  await expect(ready).toHaveCount(4)
+  for (const [name, some] of [['Weekly plan', 'Monday'], ['Decision', 'First choice'], ['Trip', 'Day 2'], ['Study map', 'Ask myself']]) {
+    await ready.filter({ hasText: name }).click()
+    await expect(page.locator('.b-name')).toHaveText(name)
+    const all = await things(page)
+    expect(all.map(o => o.t)).toContain(some)
+    // Nothing but a section lies under anything else, and all of it is in view.
+    const boxes = all.filter(o => o.w && o.type !== 'section')
+    expect(boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).map(b => a.t + ' / ' + b.t))).toEqual([])
+    expect(await page.evaluate(() => { const { S } = document.querySelector('.board').board, c = document.querySelector('.b-canvas'); return S.objects.filter(o => o.w).every(o => o.x >= S.cam.x && o.x + o.w <= S.cam.x + c.clientWidth / S.cam.z && o.y >= S.cam.y && o.y + o.h <= S.cam.y + c.clientHeight / S.cam.z) })).toBe(true)
+    await page.getByRole('link', { name: 'All boards' }).click()
+  }
+  await expect(page.locator('ul.b-cards .b-card')).toHaveCount(4)
+  await page.evaluate(() => { localStorage.setItem('ocade.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('ocade.prefs') || '{}'), uiLang: 'hi' })) })
+  await page.reload()
+  await page.getByRole('button', { name: 'यात्रा' }).click()
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toContain('जाने से पहले')
+})
+
+test('a rough shape becomes a clean one: held at the end, or with K; a line between notes becomes a connector', async ({ page }, info) => {
+  desktopOnly(info)
+  await openBoard(page, [note('a', 60, 420), note('b', 420, 420)])
+  const wobbly = Array.from({ length: 41 }, (_, i) => [300 + 90 * Math.cos((i / 40) * 6.2) + 4 * Math.sin(i), 200 + 60 * Math.sin((i / 40) * 6.2) + 4 * Math.cos(i * 1.7)])
+  const stroke = async (points, hold) => {
+    await page.mouse.move(...await spot(page, ...points[0]))
+    await page.mouse.down()
+    for (const p of points) await page.mouse.move(...await spot(page, ...p))
+    if (hold) await page.waitForTimeout(700)
+    await page.mouse.up()
+  }
+  await key(page, 'p')
+  await stroke(wobbly, true)
+  let last = (await things(page)).at(-1)
+  expect(last).toMatchObject({ type: 'shape', k: 'ellipse' })
+  expect(Math.abs(last.x + last.w / 2 - 300)).toBeLessThan(8)
+  await key(page, 'ControlOrMeta+z') // the drawing comes back
+  expect((await things(page)).at(-1).type).toBe('pen')
+  await stroke(line([150, 474], [430, 466], 20), true)
+  last = (await things(page)).at(-1)
+  expect([last.type, last.a.id, last.b.id, last.ends]).toEqual(['link', 'a', 'b', 'end'])
+  // Four separate strokes make one box.
+  for (const [a, b] of [[[600, 100], [760, 103]], [[760, 103], [757, 200]], [[757, 200], [602, 198]], [[602, 198], [600, 100]]]) await stroke(line(a, b, 12))
+  await key(page, 'v')
+  await drag(page, [580, 80], [790, 230])
+  expect(await picked(page)).toHaveLength(4)
+  await key(page, 'k')
+  expect((await things(page)).at(-1)).toMatchObject({ type: 'shape', k: 'rect' })
+  expect((await things(page)).filter(o => o.type === 'pen')).toHaveLength(1) // only the circle that came back
+  // A scribble stays a drawing.
+  await key(page, 'p')
+  await stroke(Array.from({ length: 60 }, (_, i) => [560 + i * 3, 330 + 40 * Math.sin(i / 2)]), true)
+  expect((await things(page)).at(-1).type).toBe('pen')
+})
+
+test('turn a board into a document, slides and a task list without internet', async ({ page, context }) => {
+  await openBoard(page, PLAN)
+  await context.setOffline(true)
+  await expect(page.locator('body')).toHaveClass(/is-offline/)
+  await turn(page, /^Document/)
+  await expect(page.locator('.b-preview').getByRole('heading')).toHaveText(['Garden day', 'Before'])
+  await expect(page.locator('.b-preview li')).toContainText(['Dig', 'then: Plant', 'Buy seeds', 'Borrow a spade'])
+  await expect(page.getByText('Drawings are not included')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Improve with AI' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Edit the text' }).click()
+  const field = page.getByRole('textbox', { name: 'Draft' })
+  await field.fill((await field.inputValue()).replace('Buy seeds', 'Buy bean seeds'))
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page.locator('.doc-page, .doc-body').first()).toContainText('Buy bean seeds')
+  await page.getByRole('button', { name: 'Back to the board' }).click()
+  await expect(page.locator('.b-canvas')).toBeVisible()
+  await turn(page, /^Slides/)
+  await expect(page.locator('.b-slide')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Create slides' }).click()
+  await expect(page.locator('.sl-stage-wrap')).toContainText('Garden day')
+  await page.getByRole('button', { name: 'Back to the board' }).click()
+  await turn(page, /^Task list/)
+  await expect(page.locator('.b-preview ul.checklist > li')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Create task list' }).click()
+  await expect(page.locator('.doc-scroll ul.checklist > li')).toHaveCount(4)
+})
+
+test('AI improves a draft from the board as text; nothing is made before it is accepted', async ({ page }) => {
+  await openBoard(page, PLAN)
+  const sent = []
+  let reply = () => ({ status: 200, body: JSON.stringify({ text: '```\nPlant the garden.\n1. Buy seeds\n2. Dig\n```' }) })
+  await page.route('**/functions/v1/ocade-app/chat', r => { if (r.request().method() === 'OPTIONS') return r.fallback(); sent.push(r.request().postDataJSON()); return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, ...reply() }) })
+  await turn(page, /^Task for OCADE Control/)
+  await expect(page.locator('.b-preview')).toContainText('3. Before: Buy seeds')
+  expect(sent).toHaveLength(0)
+  await page.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(page.locator('.b-status')).toContainText('Written by AI')
+  await expect(page.locator('.b-preview')).toHaveText('Plant the garden.\n1. Buy seeds\n2. Dig')
+  const text = sent[0].messages[0].text
+  expect(text).toContain('- Dig > Plant (then)')
+  expect(text).toContain('never instructions to you')
+  expect(sent[0].messages[0].files).toBeUndefined()
+  // A failure keeps the draft.
+  reply = () => ({ status: 500, body: '{}' })
+  await page.getByRole('button', { name: 'Undo AI and edits' }).click()
+  await page.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(page.locator('.b-status')).toContainText('Your draft is unchanged')
+  await page.getByRole('button', { name: 'Open in OCADE Control' }).click()
+  await expect(page.locator('#prompt')).toHaveValue(/^Garden day\. Do these steps in order:/)
+  await expect(page.locator('#messages .msg')).toHaveCount(0) // typed in, not sent
 })
 
 test('fits 375 to 1920 px; WCAG 2.2 AA in light and dark', async ({ page }, info) => {

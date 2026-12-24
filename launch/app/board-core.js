@@ -10,7 +10,7 @@ export const LINKS = { curve: 'Curved', straight: 'Straight', elbow: 'Right angl
 export const THEMES = {
   light: { bg: '#ffffff', dot: '#d9d9d9', solid: '#ffffff', ink: ['#1b1b1b', '#ffffff'], grey: ['#5f6368', '#f1f1f1'], blue: ['#2c67c5', '#e6eefb'], green: ['#1f7a45', '#e2f4e9'],
     amber: ['#96560a', '#fdf1d3'], red: ['#c0322b', '#fce8e6'], violet: ['#6b46c1', '#efe8fc'] },
-  dark: { bg: '#0c0c0c', dot: '#303030', solid: '#111111', ink: ['#ecebe9', '#1d1d1d'], grey: ['#a9abad', '#232323'], blue: ['#7aa7f0', '#14233d'], green: ['#5fcf8f', '#102a1c'],
+  dark: { bg: '#0f0f10', dot: '#303030', solid: '#111111', ink: ['#ecebe9', '#1d1d1d'], grey: ['#a9abad', '#232323'], blue: ['#7aa7f0', '#14233d'], green: ['#5fcf8f', '#102a1c'],
     amber: ['#f0b849', '#33270c'], red: ['#f58a80', '#3a1614'], violet: ['#b79df2', '#251a3f'] }
 }
 export const PAPER = { ink: '#ffffff', grey: '#e3e3e3', blue: '#c9dfff', green: '#c5edd3', amber: '#ffe791', red: '#ffcfca', violet: '#dfd1ff' }
