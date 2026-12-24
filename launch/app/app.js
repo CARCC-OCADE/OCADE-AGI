@@ -912,8 +912,17 @@ async function send(text) {
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (attached.length) {
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
-    const texts = attached.filter(a => a.text != null).map(a => `[Attached file: ${a.file.name}]\n\`\`\`\n${a.text}\n\`\`\``)
-    if (texts.length) message.context = texts.join('\n\n').slice(0, 60000)
+    // One message carries 60,000 characters of files. Short files go whole; long ones share what is left.
+    const texts = attached.filter(a => a.text != null)
+    let left = 60_000
+    const room = new Map([...texts].sort((a, b) => a.text.length - b.text.length).map((a, i) => {
+      const part = Math.min(a.text.length, Math.floor(left / (texts.length - i)))
+      left -= part
+      return [a, part]
+    }))
+    const cut = texts.filter(a => room.get(a) < a.text.length)
+    if (texts.length) message.context = texts.map(a => `[Attached file: ${a.file.name}${cut.includes(a) ? ', only its beginning' : ''}]\n\`\`\`\n${a.text.slice(0, room.get(a))}\n\`\`\``).join('\n\n')
+    if (cut.length) say(`Too long for one message: only the beginning of ${cut.map(a => a.file.name).join(', ')} was sent.`)
   }
   conv.messages.push(message)
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
