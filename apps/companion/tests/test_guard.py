@@ -217,3 +217,28 @@ def test_forms_never_ask_for_passwords(monkeypatch):
     monkeypatch.setattr(agent, "call", lambda *a, **k: pytest.fail("the form was sent"))
     out = agent.ask_person("t", "task", {"title": "Sign in", "fields": [{"name": "pw", "label": "Password", "type": "text"}, {"name": "otp", "label": "OTP", "type": "text"}]}, log=lambda *_: None)
     assert not out["ok"] and "hand_over" in out["output"]
+
+
+@pytest.mark.parametrize(("kind", "label"), [
+    ("delete", "हटाएँ"), ("delete", "மீட்டமை"), ("delete", "తొలగించండి"), ("delete", "মুছুন"), ("delete", "Löschen"), ("delete", "刪除"), ("delete", "Button “Eliminar”"),
+    ("send", "भेजें"), ("send", "அனுப்பு"), ("send", "Envoyer"), ("send", "Отправить"), ("pay", "ख़रीदें"), ("pay", "ಪಾವತಿಸಿ"), ("pay", "購入する"), ("admin", "अनुमति दें"), ("admin", "Permitir"), ("password", "Passwort ändern")])
+def test_serious_buttons_are_asked_in_other_languages(kind, label):
+    session = guard.Session(permission="full")
+    for _ in range(2):  # every time, also after a yes
+        need = guard.check(session, "invoke", {"name": "x"}, guard.Facts(label=label, app="shop"))
+        assert need and need.kind == kind
+        guard.settle(session, need, "allow")
+
+
+@pytest.mark.parametrize("label", ["Settings", "Ordinary", "Believe", "Report a problem", "Cancellation policy", "Video", "सेटिंग", "Weiter", "Suivant", "下一步"])
+def test_ordinary_buttons_are_not_interrupted(label):
+    assert guard.label_kind(label) == ""
+
+
+def test_a_language_without_words_is_asked_about_once():
+    session = guard.Session(permission="full")
+    facts = guard.Facts(label="ลบ", app="shop")
+    need = guard.check(session, "invoke", {"name": "x"}, facts)
+    assert need.kind == "language"
+    assert guard.settle(session, need, "allow")
+    assert guard.check(session, "invoke", {"name": "x"}, facts) is None
