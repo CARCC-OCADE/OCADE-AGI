@@ -527,7 +527,10 @@ async function picture(request: Request, origin: string, body: Record<string, un
   const refusal = own ? await admit(userId, origin) : await meter(userId, "chat", origin);
   if (refusal) return refusal;
   const result = await image(own?.length ? own : await siteKeys(), prompt, aspect(Number(body.width) || 1, Number(body.height) || 1), from);
-  if (typeof result === "string") return reply(503, { error: "unavailable", detail: result }, origin);
+  if (typeof result === "string") {
+    if (!own) await db.rpc("ocade_app_meter_refund", { p_user: userId, p_kind: "chat" }); // no picture, nothing used
+    return reply(503, { error: "unavailable", detail: result }, origin);
+  }
   return reply(200, { image: `data:${result.mime};base64,${result.data}`, key: own?.length ? "own" : "ocade" }, origin);
 }
 

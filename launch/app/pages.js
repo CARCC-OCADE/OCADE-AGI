@@ -880,19 +880,16 @@ async function usage(root) {
     return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: label }), h('strong', { textContent: pct + '% used' })), meter)
   }
   box.replaceWith(rows(
-    line('Plan', u.plan === 'pro' ? 'Pro (weekly)' : 'Free'),
-    bar('Online chat', 'chat'), bar('OCADE Control tasks', 'task'),
+    line('Plan', u.plan === 'pro' ? 'Pro' : 'Free'),
+    bar('Online chat and pictures', 'chat'), bar('OCADE Control tasks', 'task'),
     h('small', { className: 'muted', textContent: `This window refills at ${c.resetAt()} (every 6 h 28 min). Offline chat is unlimited. With your own API key (Settings → API keys), online chat is not counted.` }),
     line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`)))
 }
+/** Everyone is on the free plan until payment exists, so there is nothing here to buy. */
 function subscription(root) {
-  const pro = c.state.usage?.plan === 'pro'
-  const plan = (name, price, points, current) => h('div', { className: 'plan-card' + (current ? ' current' : '') }, h('strong', { textContent: name }), h('span', { className: 'price', textContent: price }),
-    h('ul', {}, ...points.map(p => h('li', { textContent: p }))), current ? h('span', { className: 'pill ok', textContent: 'Your plan' }) : '')
-  root.append(h('div', { className: 'plans' },
-    plan('Free', '$0', ['Online chat: a full allowance every 6 h 28 min', 'OCADE Control: 10 tasks per window', 'Offline chat: unlimited', 'Bring your own key: unlimited online chat'], !pro),
-    plan('Pro (weekly)', 'Ask us', ['About 3.5× the online chat allowance', 'OCADE Control: 100 tasks per window', 'Swarm agents and priority models', 'Everything in Free'], pro)),
-  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:support@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
+  root.append(h('div', { className: 'plans' }, h('div', { className: 'plan-card current' }, h('strong', { textContent: c.state.usage?.plan === 'pro' ? 'Pro' : 'Free' }),
+    h('ul', {}, ...['Online chat and pictures: a full allowance every 6 h 28 min', 'OCADE Control: a full allowance every 6 h 28 min', 'Offline chat: unlimited', 'Your own API key: online chat is not counted'].map(p => h('li', { textContent: p }))),
+    h('span', { className: 'pill ok', textContent: 'Your plan' }))))
 }
 // ---------- Bring your own key ----------
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],

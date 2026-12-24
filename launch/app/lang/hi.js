@@ -1062,5 +1062,9 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
-  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
+  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
+  "Online chat and pictures": "ऑनलाइन चैट और तस्वीरें",
+  "Online chat and pictures: a full allowance every 6 h 28 min": "ऑनलाइन चैट और तस्वीरें: हर 6 घंटे 28 मिनट में पूरी सीमा",
+  "OCADE Control: a full allowance every 6 h 28 min": "OCADE Control: हर 6 घंटे 28 मिनट में पूरी सीमा",
+  "Your own API key: online chat is not counted": "आपकी अपनी API कुंजी: ऑनलाइन चैट गिनी नहीं जाती"
 }
