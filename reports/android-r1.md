@@ -34,3 +34,20 @@ Existing tests (`emulator.test.mjs`), run 51530830912, commit `156a178b`:
   with it (log: `Force stopping in.ocade.bubble ... clearApplicationUserData`, then `Force removing ActivityRecord`).
 - **T2.** The bubble was measured before Android had drawn it, as 0 by 0. The task of that test then ran on into the next
   test and broke it too.
+
+# Round 2: why Android 8 to 16 were red
+
+Run 51532988367 (commit `a87bee9b`), 24 December 2026: 6 of 12 passed. Each failure, its cause and what was done, on branch
+`device-test/android2`. Runs with the fixes are listed at the end.
+
+| Failed | Cause | What happened | Done |
+|---|---|---|---|
+| Android 8: a serious step is asked | Test | Android 8 writes its buttons in capitals: UNINSTALL. OCADE asked correctly, the test looked for Uninstall | The test knows both |
+| Android 9, 10, 12: an expired link (9 and 10: all that follow) | Test | Chrome's own welcome page came up late, in front of the app the next test had just opened | The first test ends only when the browser is really in front |
+| Android 9: tasks in Settings | Test and emulator | The magnifier on the first page of Settings is called Navigate up there; Connected devices crashes Settings on a phone without Bluetooth; setting a password first asks about the start-up | The tests know these three |
+| Android 13, later 16 on a tablet: 20 taps | App | OCADE read a page that was still coming and tapped it; Android lost the tap | `read_screen` waits until the screen has stopped changing; a tap Android did not carry out is reported as failed, not as done |
+| Android 16, one of four: setup screen | Test | The Home key was answered after the setup screen had been opened, and covered it | The home screen is opened in order, not by its key |
+| Android 16, `pixel_9_pro_xl` | Emulator | Its list of phones has no such screen | `pixel_7_pro`, the largest it has |
+
+The cause for Android 13 is taken from the same failure on the tablet, whose log shows the tap without any answer from
+Settings; the log of the Android 13 run itself does not say it.
