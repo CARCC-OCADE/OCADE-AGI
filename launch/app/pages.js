@@ -305,7 +305,7 @@ function memoryPanel(root, page) {
         const { error } = await c.sb.from('ocade_app_memory').insert({ text, user_id: c.state.session.user.id })
         if (error) return c.say('Could not save that memory. Check your connection.')
         drawAccount()
-      } }, input, h('button', { className: 'btn small primary', textContent: 'Remember' })),
+      } }, input, h('button', { className: 'btn small', textContent: 'Remember' })),
       items.length ? rows(...items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(new Date(item.created_at).getTime()) })),
           c.iconButton('trash', 'Delete account memory', async () => {
             const { error } = await c.sb.from('ocade_app_memory').delete().eq('id', item.id)
