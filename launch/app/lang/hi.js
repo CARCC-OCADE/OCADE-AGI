@@ -1053,5 +1053,8 @@ export default {
   "No device connected": "कोई डिवाइस जुड़ा नहीं",
   "Something deleted outside the OCADE workspace may not come back. Check the app's own trash.": "OCADE के फ़ोल्डर के बाहर हटाई गई चीज़ शायद वापस न आए। उस ऐप का ट्रैश देखें।",
   "A changed password stays changed.": "बदला हुआ पासवर्ड बदला ही रहता है।",
-  "System settings changed by a command stay changed.": "कमांड से बदली सिस्टम सेटिंग बदली ही रहती हैं।"
+  "System settings changed by a command stay changed.": "कमांड से बदली सिस्टम सेटिंग बदली ही रहती हैं।",
+  // Office
+  'Format code': 'फ़ॉर्मैट कोड', 'Custom': 'कस्टम', 'In the top (number of items)': 'सबसे ऊपर वाले (कितने)', 'Above average': 'औसत से ज़्यादा', 'True for this formula (=$B2>5)': 'जब यह सूत्र सही हो (=$B2>5)',
+  'Plus': 'प्लस', 'Pentagon': 'पंचभुज', 'Octagon': 'अष्टभुज', 'Trapezoid': 'समलंब', 'Parallelogram': 'समांतर चतुर्भुज', 'Left arrow': 'बायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर', 'Callout': 'कॉलआउट',
 }
