@@ -172,6 +172,26 @@ test('the Temporary button tells the truth about the chat on screen, and search 
   await expect(page.getByText('No files yet')).toBeVisible()
 })
 
+test('two tabs: Study notes of one tab are not erased by the other', async ({ page, context }) => {
+  const key = 'ocade.study'
+  await mockBackend(page)
+  await open(page, '#/study')
+  const second = await context.newPage()
+  await mockBackend(second)
+  await open(second, '#/study')
+  const paste = async (tab, text) => {
+    await tab.getByRole('button', { name: 'Paste text' }).evaluate(b => b.click())
+    await tab.locator('#ask-input').evaluate((n, t) => { n.value = t }, text)
+    await tab.locator('#ask-ok').evaluate(b => b.click())
+    await expect(tab.locator('.study-sources')).toContainText(text)
+  }
+  await paste(page, 'Note one')
+  await expect(second.locator('.study-sources')).toContainText('Note one')
+  await paste(second, 'Note two')
+  await expect(page.locator('.study-sources')).toContainText('Note two')
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).books[0].sources.map(s => s.text), key)).toEqual(['Note one', 'Note two'])
+})
+
 test('a browser that was closed in the middle of an answer leaves a way to get it', async ({ page }) => {
   await mockBackend(page)
   await page.addInitScript(id => {
