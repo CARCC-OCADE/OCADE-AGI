@@ -22,10 +22,15 @@
     "@supabase/supabase-js": "2.120.0",
     "@wllama/wllama": "4.0.0",
     "codemirror": "6.0.2",
+    "d3": "7.9.2",
     "gsap": "3.15.1",
+    "matter-js": "0.20.0",
     "mediabunny": "1.66.8",
     "pdf-lib": "1.17.1",
-    "three": "0.187.0"
+    "roughjs": "4.6.6",
+    "simplex-noise": "4.0.3",
+    "three": "0.187.0",
+    "topojson-client": "3.1.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

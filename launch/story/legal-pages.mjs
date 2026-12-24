@@ -14,7 +14,7 @@ const privacyMail = link(PRIVACY_EMAIL)
 const entity = `${COMPANY}, ${COMPANY_ADDRESS}`
 const css = readFileSync(new URL('./legal.css', import.meta.url), 'utf8')
 
-const page = (path, title, summary, intro, sections) => [
+export const page = (path, title, summary, intro, sections) => [
   path,
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · OCADE by CARCC</title><meta name="description" content="${summary}"><link rel="canonical" href="https://ocade.in${path}">

@@ -1013,5 +1013,5 @@ async function about(root) {
     line('OCADE', 'A personal AI agent by CARCC: online and offline chat, and control of your computers and phones.'),
     line('Version', version ? version.slice(0, 12) : 'Unknown'),
     line('Privacy notice', '', h('a', { className: 'btn small', href: '/privacy', target: '_blank', textContent: 'Read' })),
-    line('Open-source licences', 'The offline engine is llama.cpp through wllama (MIT).')))
+    line('Open-source licences', 'The offline engine is llama.cpp through wllama (MIT).', h('a', { className: 'btn small', href: '/open-source', target: '_blank', textContent: 'Read' }))))
 }

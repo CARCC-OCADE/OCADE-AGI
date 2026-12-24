@@ -260,6 +260,8 @@ async function docs(request, env, url) {
   }
   return new Response('Documentation page not found', { status: 404 })
 }
+// The same address as fileOf() in app/make/shelf.js.
+const libPath = name => '/app-lib/' + name.replace('/', '-') + '.js'
 function serveApp(request, env, path, url) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
   const key = env.SUPABASE_PUBLISHABLE_KEY ?? ''
@@ -272,8 +274,7 @@ function serveApp(request, env, path, url) {
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
     '/app-code.js': ['text/javascript; charset=utf-8', () => codeJs],
     '/app-make.js': ['text/javascript; charset=utf-8', () => makeJs],
-    '/app-lib/three.js': ['text/javascript; charset=utf-8', () => libJs.three],
-    '/app-lib/three-addons.js': ['text/javascript; charset=utf-8', () => libJs['three/addons']],
+    ...Object.fromEntries(Object.keys(libJs).map(name => [libPath(name), ['text/javascript; charset=utf-8', () => libJs[name]]])),
     '/app.css': ['text/css; charset=utf-8', () => appCss],
     '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
   }[path]
@@ -354,7 +355,7 @@ async function routeSite(request, env, url, ctx) {
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       // The maker asks for it by release, so that it still opens without internet: no service worker serves such a frame.
       'cache-control': url.searchParams.get('v') === appVersion ? 'public, max-age=31536000, immutable' : 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
-  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-make.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-make.js', '/app.css', '/ocade-skin.css'].includes(path) || Object.keys(libJs).some(name => libPath(name) === path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })

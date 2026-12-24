@@ -1,11 +1,12 @@
 import { ADDONS } from './app/madee-core.js'
 import sharp from 'sharp'
 import { html, sectionIds } from './story/page.mjs'
-import { legalPages } from './story/legal-pages.mjs'
+import { legalPages, page as legalPage } from './story/legal-pages.mjs'
+import { SHELF, TOOLS } from './app/make/shelf.js'
 import { appHtml } from './app/page.mjs'
 import { build, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 const client = await build({
   entryPoints: ['client.js'],
   bundle: true,
@@ -31,15 +32,45 @@ const pdfBundle = await build({ entryPoints: ['app/pdf-tools.js'], bundle: true,
 const codeBundle = await build({ entryPoints: ['app/code-editor.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 // The maker (app/make): fetched the first time a picture or video is made. stage.js runs inside the closed frame, as text.
 const stageJs = (await build({ entryPoints: ['app/make/stage.js'], bundle: true, minify: true, write: false, format: 'iife', platform: 'browser', target: 'es2022' })).outputFiles[0].text
-const makeBundle = await build({ entryPoints: ['app/make/make.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', define: { STAGE_JS: JSON.stringify(stageJs) }, legalComments: 'eof' })
-const lib = contents => build({ stdin: { contents, resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', external: ['three'] })
-const libs = {
-  three: (await build({ stdin: { contents: "export * from 'three'", resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })).outputFiles[0].text,
-  'three/addons': (await lib(ADDONS.map(m => `export * from './node_modules/three/examples/jsm/${m}.js'`).join('\n'))).outputFiles[0].text
+/** The licence texts of every package that went into a bundle, each text once: [[names, text], …]. */
+function notices(metafile) {
+  const out = new Map()
+  for (const file of Object.keys(metafile.inputs)) {
+    const name = /.*node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(file)
+    if (!name || file.startsWith('(disabled)')) continue
+    const folder = file.slice(0, name[0].length), found = readdirSync(folder).find(f => /^(licen[cs]e|copying)/i.test(f)) // its own copy, also where one package holds another
+    if (!found) throw new Error('No licence text for ' + folder)
+    const text = readFileSync(folder + found, 'utf8').trim()
+    out.set(text, (out.get(text) || new Set()).add(name[1]))
+  }
+  return [...out].map(([text, names]) => [[...names].sort().join(', '), text])
 }
+// One file per library on the shelf. MADEE uses the two of three.js as well.
+const libs = {}, thanks = {}
+await Promise.all(SHELF.map(async row => {
+  const contents = row.name === 'three/addons' ? ADDONS.map(m => `export * from './node_modules/three/examples/jsm/${m}.js'`).join('\n') : row.entry
+  const made = await build({ stdin: { contents, resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, metafile: true, format: 'esm', platform: 'browser', target: 'es2022', external: row.needs || [], legalComments: 'none' })
+  thanks[row.name] = notices(made.metafile)
+  libs[row.name] = thanks[row.name].map(([names, text]) => `/*! ${names}\n${text.replaceAll('*/', '* /')}\n*/\n`).join('') + made.outputFiles[0].text
+}))
+const hashes = Object.fromEntries(Object.entries(libs).map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]))
+const makeBundle = await build({ entryPoints: ['app/make/make.js'], bundle: true, minify: true, write: false, metafile: true, format: 'esm', platform: 'browser', target: 'es2022', define: { STAGE_JS: JSON.stringify(stageJs), SHELF_HASHES: JSON.stringify(hashes) }, legalComments: 'none' })
+thanks.maker = notices(makeBundle.metafile)
+const makeJs = '/*! Licences of the libraries in this file, and where their source is: https://ocade.in/open-source */\n' + makeBundle.outputFiles[0].text
+// Settings → About links here: the same table the maker and the model read.
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const credit = list => `<table><thead><tr><th scope="col">Library</th><th scope="col">What it does</th><th scope="col">Licence</th><th scope="col">Made by</th></tr></thead><tbody>${list.map(l => `<tr><td><a href="${esc(l.home)}" rel="noopener">${esc(l.name)} ${esc(l.version)}</a></td><td>${esc(l.good)}</td><td>${esc(l.licence)}</td><td>${esc(l.by)}</td></tr>`).join('')}</tbody></table>`
+const texts = new Map()
+for (const [names, text] of Object.values(thanks).flat()) texts.set(text, [...new Set([...(texts.get(text) || []), ...names.split(', ')])])
+const [thanksPath, thanksHtml] = legalPage('/open-source', 'Open-source thanks', 'The open-source libraries behind the pictures and videos OCADE makes, with their licences.', '<p>Pictures and videos in OCADE are made with the work of these people. Thank you.</p>', [
+  ['scenes', 'For pictures and videos', credit(SHELF.filter(l => l.version !== 'own'))],
+  ['tools', 'Behind the scenes', credit(TOOLS) + '<p>Mediabunny is used unchanged. Its source code is at the address above.</p>'],
+  ['texts', 'Licence texts', [...texts].map(([text, names]) => `<details><summary>${esc(names.sort().join(', '))}</summary><pre style="white-space:pre-wrap">${esc(text)}</pre></details>`).join('')]
+])
+legalPages[thanksPath] = thanksHtml
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
-const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(makeBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(makeJs).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -177,7 +208,7 @@ writeFileSync(
     ',codeJs=' +
     JSON.stringify(codeBundle.outputFiles[0].text) +
     ',makeJs=' +
-    JSON.stringify(makeBundle.outputFiles[0].text) +
+    JSON.stringify(makeJs) +
     ',libJs=' +
     JSON.stringify(libs) +
     ',appVersion=' +

@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { mockBackend } from './mock.js'
+import { SHELF, TOOLS } from './make/shelf.js'
 
 const scene = name => readFileSync(new URL(`./make/scenes/${name}.js`, import.meta.url), 'utf8')
 async function start(page) {
@@ -146,4 +147,39 @@ test('code that cannot be interrupted from inside does not hold the app: Stop st
   expect(out.code).toBe('stopped')
   expect(out.ms).toBeLessThan(100)
   expect(out.worst).toBeLessThan(600)
+})
+
+test('the shelf: every library is the pinned one, its example draws a real picture, and a changed file is not run', async ({ page }) => {
+  const packages = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).dependencies
+  for (const l of [...SHELF, ...TOOLS]) if (l.version !== 'own') expect(packages[l.packages?.[0] || l.name.split('/')[0]], l.name).toBe(l.version)
+  await start(page)
+  for (const l of SHELF) {
+    const out = await page.evaluate(async code => {
+      const { file, error } = await window.maker.run(code, { kind: 'image', t: 2, width: 320, height: 180 })
+      if (error) return { error }
+      const b = await createImageBitmap(file), g = new OffscreenCanvas(320, 180).getContext('2d')
+      g.drawImage(b, 0, 0)
+      return { error, colors: new Set(new Uint32Array(g.getImageData(0, 0, 320, 180).data.buffer)).size }
+    }, l.example)
+    expect(out.error, l.name).toBe(null)
+    expect(out.colors, l.name).toBeGreaterThan(3)
+  }
+  const brief = await page.evaluate(() => [window.maker.catalogue(), window.maker.howTo(['d3', 'nothing'])])
+  expect(brief[0].split('\n')).toHaveLength(SHELF.length)
+  expect(brief[0].length).toBeLessThan(1200)
+  expect(brief[1]).toContain("from 'd3'")
+  expect(brief[1]).not.toContain("from 'three'")
+})
+
+test('a library that is not exactly the built one is refused', async ({ page }) => {
+  await start(page)
+  await page.route('**/app-lib/noise.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'export const createNoise3D = () => () => 0' }))
+  expect((await make(page, SHELF.find(l => l.name === 'noise').example, { kind: 'image' })).error.code).toBe('offline')
+})
+
+test('Open-source thanks lists every library with its licence and text', async ({ page }) => {
+  await page.goto('/open-source')
+  for (const l of [...SHELF, ...TOOLS]) if (l.version !== 'own') await expect(page.locator('tbody tr', { hasText: `${l.name} ${l.version}` }).first()).toContainText(l.licence)
+  await page.locator('summary', { hasText: 'mediabunny' }).click()
+  await expect(page.locator('details[open]')).toContainText('Mozilla Public License')
 })

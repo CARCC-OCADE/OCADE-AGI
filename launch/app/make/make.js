@@ -12,17 +12,22 @@
 // storage, no network. Nothing it sends is trusted: only pictures and sound samples of the right size pass.
 // `run` never throws. `error` is { code, message, line }; the message is for the person or the model, whoever called.
 import { guard, parts } from './guard.js'
+import { SHELF, catalogue, fileOf, howTo } from './shelf.js'
 
-/* global STAGE_JS */
+/* global STAGE_JS, SHELF_HASHES */
 const VIDEO = 1920 * 1920, PICTURE = 4096 * 4096, LONGEST = 180, RATE = 48000
-const LIBS = { three: '/app-lib/three.js' }
 export class MakeError extends Error { constructor(code, message, line = 0) { super(message); Object.assign(this, { code, line }) } }
 const stopped = () => new MakeError('stopped', 'Stopped.')
 
 // This file is asked for as /app-make.js?v=RELEASE; what it fetches carries the same release, so it stays in the browser.
 const VERSION = new URL(import.meta.url).search
 const cache = new Map()
-const text = path => { if (!cache.has(path)) cache.set(path, fetch(path + VERSION).then(r => { if (!r.ok) throw Error(path); return r.text() }).catch(() => { cache.delete(path); throw new MakeError('offline', 'A part that this needs could not be loaded. Check your connection and try again.') })); return cache.get(path) }
+/** A library's code, exactly as it was built: anything else is not run. */
+const library = name => { if (!cache.has(name)) cache.set(name, fetch(fileOf(name) + VERSION).then(async r => {
+  const bytes = r.ok && await r.arrayBuffer(), sum = bytes && [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('')
+  if (sum !== SHELF_HASHES[name]) throw Error(name)
+  return new TextDecoder().decode(bytes)
+}).catch(() => { cache.delete(name); throw new MakeError('offline', 'A part that this needs could not be loaded. Check your connection and try again.') })); return cache.get(name) }
 let fontFiles
 const fonts = () => (fontFiles ||= Promise.all([['Inter', 'inter', '100 900', 'normal'], ['Instrument Serif', 'display', '400', 'normal'], ['Instrument Serif', 'display-italic', '400', 'italic'], ['Caveat', 'hand', '500', 'normal']]
   .map(async ([family, file, weight, style]) => { const r = await fetch(`/investor-assets/${file}.woff2`); if (!r.ok) throw Error(file); return { family, weight, style, bytes: await r.arrayBuffer() } }))
@@ -36,9 +41,10 @@ export async function open(code, { width, height, data = {}, signal }) {
   if (!scripts.length) throw new MakeError('empty', 'There is no code to run.')
   const guarded = scripts.map(guard), bad = guarded.find(g => g.broken)
   if (bad) throw new MakeError('syntax', `Line ${bad.broken} is not valid JavaScript.`, bad.broken)
-  const names = [...new Set(guarded.flatMap(g => g.imports))], unknown = names.find(n => !Object.hasOwn(LIBS, n))
+  const asked = [...new Set(guarded.flatMap(g => g.imports))], unknown = asked.find(n => !SHELF.some(l => l.name === n))
   if (unknown) throw new MakeError('library', `There is no library called “${unknown.slice(0, 60)}” here.`)
-  const [files, ...libs] = await Promise.all([fonts(), ...names.map(n => text(LIBS[n]))])
+  const names = [...new Set(asked.flatMap(n => [...(SHELF.find(l => l.name === n).needs || []), n]))]
+  const [files, ...libs] = await Promise.all([fonts(), ...names.map(library)])
   if (signal?.aborted) throw stopped()
 
   const frame = Object.assign(document.createElement('iframe'), { title: 'Drawing', tabIndex: -1, ariaHidden: 'true', className: 'make-frame' })
@@ -177,6 +183,7 @@ async function video(scene, { width, height, fps, format, name, onProgress, sign
   }
 }
 
+export { catalogue, howTo }
 export async function run(code, { kind = 'video', width = 1280, height = 720, fps = 30, t = 0, format = 'mp4', data, name = 'ocade', onProgress, signal } = {}) {
   let scene
   try {
