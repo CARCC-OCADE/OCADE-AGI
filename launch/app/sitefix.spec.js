@@ -192,6 +192,22 @@ test('two tabs: Study notes of one tab are not erased by the other', async ({ pa
   expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).books[0].sources.map(s => s.text), key)).toEqual(['Note one', 'Note two'])
 })
 
+test('two tabs: MADEE code of one tab reaches the other and is not erased by it', async ({ page, context }) => {
+  await mockBackend(page)
+  await open(page, '#/code')
+  await expect(page.locator('.cm-content').first()).toBeVisible()
+  const second = await context.newPage()
+  await mockBackend(second)
+  await open(second, '#/code')
+  await expect(second.locator('.cm-content').first()).toBeVisible()
+  const type = (tab, text) => tab.locator('.cm-content').first().evaluate((n, t) => { n.focus(); document.execCommand('insertText', false, t) }, text)
+  await type(page, 'FIRSTTAB')
+  await expect(second.locator('.cm-content').first()).toContainText('FIRSTTAB')
+  await type(second, 'SECONDTAB')
+  await expect(page.locator('.cm-content').first()).toContainText('SECONDTAB')
+  await expect(page.locator('.cm-content').first()).toContainText('FIRSTTAB')
+})
+
 test('a browser that was closed in the middle of an answer leaves a way to get it', async ({ page }) => {
   await mockBackend(page)
   await page.addInitScript(id => {
