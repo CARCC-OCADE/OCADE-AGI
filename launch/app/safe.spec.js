@@ -109,3 +109,23 @@ test.describe('safe and private', () => {
     expect(left).toBe('[]')
   })
 })
+
+test('a page in the canvas has no way to the network, also not through a frame of its own', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/app#/online')
+  await expect(page.locator('#app')).toBeVisible()
+  const seen = await page.evaluate(html => new Promise(done => {
+    const f = document.createElement('iframe')
+    f.setAttribute('sandbox', 'allow-scripts')
+    f.onload = () => { f.onload = null; f.contentWindow.postMessage({ html }, '*') }
+    addEventListener('message', e => { if (e.source === f.contentWindow) done(e.data) })
+    f.src = '/canvas'
+    document.body.append(f)
+  }), `<body><div id="host"></div><iframe srcdoc="x"></iframe><script>
+    const frame = () => Object.assign(document.createElement('iframe'), { srcdoc: 'x' })
+    const root = document.getElementById('host').attachShadow({ mode: 'open' })
+    document.body.append(frame()); root.append(frame())
+    setTimeout(() => parent.postMessage({ peers: typeof RTCPeerConnection, frames: document.querySelectorAll('iframe').length + root.querySelectorAll('iframe').length, count: length }, '*'), 200)
+  </script>`)
+  expect(seen).toEqual({ peers: 'undefined', frames: 0, count: 0 })
+})
