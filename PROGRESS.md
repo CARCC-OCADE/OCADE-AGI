@@ -80,16 +80,19 @@ search 100. Known holes in Companion and web packages: none (`pip-audit`, `npm a
 - `OCADE_VAPID_PUBLIC` and `OCADE_VAPID_PRIVATE` for notifications: `node launch/scripts/vapid.mjs` prints a pair.
 - A release key for Companion updates: `python apps/companion/release.py keygen`.
 
-## Cleanup list (nothing deleted, waiting for your ticks)
+## Cleanup list
 
-Nothing uses these. Removing them loses nothing in the products:
+Deleted on 24 December 2026, each in its own commit, so each can be brought back alone: old website screenshots, four
+unused desktop drawings, `evals/postmortem`, `evals/desktop_bug_campaign`, `evals/botmode-dm-matrix`. The picture versions
+of three drawings are used by the desktop app and stay. The one test of the deleted log reader went with it.
 
-- [ ] Old website screenshots: `production/`, 30 pictures, 3.5 MB
-- [ ] Four leftover desktop drawings (`figma-agent-robot`, `portal-noise-dark`, `portal-noise-light`,
-      `portal-noise-light-stage`), 0.24 MB with their picture copies
-- [ ] Old bug-investigation notes: `evals/postmortem`, 0.2 MB. Two code comments mention them
-- [ ] Old desktop bug-hunt experiments: `evals/desktop_bug_campaign`, 0.15 MB
-- [ ] Old bot message experiments: `evals/botmode-dm-matrix`, 0.02 MB
+New scan. Nothing in the products, tests or docs mentions these:
+
+- [ ] 18 more folders of old experiments in `evals/`, 1.6 MB: `schema_dedupe`, `delegation_grouping`, `session_search_schema`,
+      `desktop_gateway_ticket_native`, `prefix_rediet`, `desktop_mcp_oauth`, `subagent_process_handoff`,
+      `hosted_attachment_transfer`, `sibling_prompt_cache`, `openrouter_pkce_ab`, `child_cache_marker`, `codex_echo`,
+      `botmode-dm-delivery`, `update_streaming`, `update_pipeline`, `prompt_footprint`, `delegation_group_schema`,
+      `desktop-pane-fixture`. Lost: the scripts that measured past decisions, if you ever want to measure them again
 
 These work. Removing one loses the feature:
 
