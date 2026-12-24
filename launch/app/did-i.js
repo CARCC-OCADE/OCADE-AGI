@@ -2,6 +2,7 @@
 // time and, when wanted, a photo as proof. Needs no internet, no server and no AI: everything stays in this browser.
 import { proofs } from './store.js'
 import { icon } from './icons.js'
+import { jpeg, smallCopy } from './picture.js'
 
 const DAY = 864e5
 const PHOTO_DAYS = 7
@@ -27,16 +28,10 @@ function when(at) {
 const today = item => item.marks.filter(m => daysAgo(m.at) === 0).length
 const done = item => today(item) >= item.times
 
-/** A smaller copy with the date and time written on it. Drawing it again also drops the place a camera hides in a photo. */
+/** A smaller copy with the date and time written on it. */
 async function proofPhoto(file, at) {
-  const picture = await createImageBitmap(file)
-  const scale = Math.min(1, PHOTO_SIDE / Math.max(picture.width, picture.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(picture.width * scale))
-  canvas.height = Math.max(1, Math.round(picture.height * scale))
+  const canvas = await smallCopy(file, PHOTO_SIDE)
   const g = canvas.getContext('2d')
-  g.drawImage(picture, 0, 0, canvas.width, canvas.height)
-  picture.close()
   const size = Math.max(12, Math.round(canvas.width / 26))
   g.font = `600 ${size}px system-ui, sans-serif`
   g.fillStyle = 'rgb(0 0 0 / .6)'
@@ -44,9 +39,7 @@ async function proofPhoto(file, at) {
   g.fillStyle = '#fff'
   g.textBaseline = 'middle'
   g.fillText(stamp(at), size * .7, canvas.height - size, canvas.width - size * 1.4)
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .8))
-  if (!blob) throw new Error('no picture')
-  return new File([blob], `proof-${new Date(at).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.jpg`, { type: 'image/jpeg' })
+  return new File([await jpeg(canvas)], `proof-${new Date(at).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.jpg`, { type: 'image/jpeg' })
 }
 
 export function didIPage(root, ctx) {
@@ -241,7 +234,7 @@ export function didIPage(root, ctx) {
     const focus = view.contains(document.activeElement) ? document.activeElement.dataset.key : null
     const left = items.filter(i => !done(i))
     view.replaceChildren(
-      el('div', { className: 'didi-top' }, el('h2', {}, el('span', { textContent: left.length ? 'Still to do today' : 'Everything is done today' }), left.length ? own('span', { className: 'didi-count', textContent: left.length }) : ''),
+      el('div', { className: 'didi-top' }, el('h2', {}, el('span', { textContent: left.length ? 'Still to do today' : 'All done today' }), left.length ? own('span', { className: 'didi-count', textContent: left.length }) : ''),
         el('button', { type: 'button', className: 'btn', onclick: addDialog }, icon('plus', 16), el('span', { textContent: 'Add' }))),
       el('ul', { className: 'didi-list', ariaLabel: 'Your list' }, ...items.map((item, i) => card(item, i, item === left[0]))),
       el('p', { className: 'muted didi-note', textContent: 'OCADE remembers what you tap. It cannot see your door or your gas, so add a photo when you want to be sure.' }),

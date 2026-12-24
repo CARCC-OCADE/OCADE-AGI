@@ -69,7 +69,7 @@ test('one tap answers "did I?", survives a reload, and can be undone', async ({ 
   await expect(card(page, 'Turn off the gas')).toContainText('Not yet today')
   await press(page, 'Turn off the gas', 'Done')
   await press(page, 'Take my medicine', 'Done')
-  await expect(page.locator('.didi-top')).toContainText('Everything is done today')
+  await expect(page.locator('.didi-top')).toContainText('All done today')
 })
 
 test('a new day asks again and still shows the last time', async ({ page }) => {
@@ -237,6 +237,7 @@ test('keyboard only: mark, stay on the same button, open and close the proof', a
 })
 
 test('Back closes an open sheet, and the photo button keeps the focus while it saves', async ({ page }) => {
+  const chooser = page.waitForEvent('filechooser') // listening before the first press: a key is faster than the browser's switch for it
   await page.goto('/app#/library')
   await start(page)
   await card(page, 'Lock the door').locator('.didi-open').click()
@@ -247,7 +248,6 @@ test('Back closes an open sheet, and the photo button keeps the focus while it s
   await page.goto('/app#/did-i')
   const button = page.getByRole('button', { name: 'Done with photo Lock the door' })
   await button.focus()
-  const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Enter')
   await (await chooser).setFiles(photo)
   await expect(card(page, 'Lock the door')).toContainText('Yes')
@@ -267,4 +267,10 @@ test('fits from 375 to 1440 px; every button is at least 44 px high and reacts w
     return new Promise(done => { const look = () => (document.querySelector('.didi-card.yes') ? done(performance.now() - from) : setTimeout(look, 1)); look() })
   })
   expect(ms).toBeLessThan(100)
+})
+
+test('the page never slides away under its own frame, however long the menu is', async ({ page }) => {
+  await start(page)
+  await page.setViewportSize({ width: 1280, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
 })

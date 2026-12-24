@@ -119,7 +119,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .shell { display: grid; grid-template-columns: var(--side-w) 1fr; height: 100dvh; transition: grid-template-columns var(--t); }
 .shell.collapsed { grid-template-columns: 0 1fr; }
 .shell.collapsed .sidebar { visibility: hidden; }
-.sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 10px 8px; gap: 2px; }
+.sidebar { position: relative; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 10px 8px; gap: 2px; }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 8px 8px; }
 .side-new, .side-nav > :not(.side-group), .side-link { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 500 .9rem var(--font); display: flex; align-items: center; gap: 10px;
   min-height: 36px; padding: 0 10px; border-radius: var(--r); cursor: var(--hand, pointer); text-decoration: none !important; width: 100%; text-align: left; transition: background var(--t); }
@@ -1600,3 +1600,28 @@ button.side-link { width: 100%; text-align: start; }
   .didi-card { flex-direction: column; align-items: stretch; }
   .didi-acts .btn { flex: 1; padding: 0 10px; white-space: normal; }
 }
+
+/* ---------- Is this a trick? ---------- */
+.trick, .trick-form, .trick-result { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.trick { width: 100%; max-width: 640px; margin: 0 auto; }
+.trick .btn { min-height: 44px; }
+.trick [aria-disabled=true] { opacity: .6; cursor: progress; }
+.trick-field { display: grid; gap: 8px; }
+.trick-field label { font-weight: 600; }
+.trick-field textarea { width: 100%; resize: vertical; padding: 12px; }
+.trick-form .fail { color: var(--bad); }
+.trick-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.trick-note { font-size: .82rem; }
+.trick-status:empty { display: none; }
+.trick-picture { display: flex; align-items: center; gap: 12px; }
+.trick-picture img { width: 88px; height: 88px; object-fit: cover; border-radius: var(--r-lg); border: 1px solid var(--line); }
+.trick-result { padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); --tone: var(--ink-2); }
+.trick-result.is-trick { --tone: var(--bad); }
+.trick-result.is-careful { --tone: var(--warn); }
+.trick-verdict { display: flex; align-items: center; gap: 12px; }
+.trick-verdict h2 { font-size: 1.35rem; outline: none; }
+.trick-face { flex: none; width: 52px; height: 52px; border-radius: var(--r-lg); display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.trick-signs { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
+.trick-signs code { margin-inline-start: 8px; overflow-wrap: anywhere; }
+.trick-step { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 4px; }
+@media (max-width: 720px) { .trick-acts .btn { flex: 1; } }

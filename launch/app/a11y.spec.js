@@ -5,7 +5,7 @@ import { mockBackend } from './mock.js'
 
 const AXE = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const PAGES = ['online', 'offline', 'control', 'did-i', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'permissions', 'activity', 'activity/time', 'skills', 'skills/automations', 'skills/files', 'usb', 'apps',
+const PAGES = ['online', 'offline', 'control', 'did-i', 'trick', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'permissions', 'activity', 'activity/time', 'skills', 'skills/automations', 'skills/files', 'usb', 'apps',
   'code', 'studio', 'business', 'study', 'create', 'settings']
 const CHAT = ['online', 'offline', 'control']
 const PHONE = { width: 390, height: 844 }
@@ -141,7 +141,7 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'did-i', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'web', 'temporary', 'mic', 'send']) expect(names).toContain(name)
+    for (const name of ['new-chat', 'online', 'control', 'did-i', 'trick', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'web', 'temporary', 'mic', 'send']) expect(names).toContain(name)
     expect(names.some(n => ['file', 'attach', 'Attach files'].includes(n)), 'attaching a file').toBe(true)
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])

@@ -44,19 +44,40 @@ Send proof.
 2. Lock your door and tap **Done**, or **Done with photo** and take a picture.
 3. Leave the house, open **Did I?** again and look. Tap the name to see the photo and the last times.
 
+Where the photos are: inside the browser's (or installed app's) own storage on that device, in its database for ocade.in,
+next to the app's files. They are never uploaded, not even when "Continue anywhere" is on, and are not in your phone's gallery.
+They are deleted after 7 days, when you remove the thing from the list, or when you clear the browser's data. The place a
+camera hides in a photo is removed.
+
 Good to know: OCADE remembers what you tap, it cannot see the door itself. The list stays on one device, so a phone and a
-computer have separate lists. Photos are deleted after 7 days. There is no alarm: it answers, it does not remind.
+computer have separate lists. There is no alarm: it answers, it does not remind.
 Pictures: `launch/lab-shots/builder-r1/`.
+
+### Is this a trick? (web app, phone and computer)
+
+Somebody sends you a strange message: your account will be blocked, you won a prize, "Mum, this is my new number". Paste it
+and OCADE says in one sentence whether it looks like fraud, shows up to three signs it saw, and gives one safe thing to do.
+The check runs on your device, without internet and without AI, in English and Hindi. It never opens a link; it only shows
+where the link really goes. OCADE never says "safe": without a sign it says that it sees no known sign, and that it can be wrong.
+
+1. Open ocade.in/app and tap **Is this a trick?** in the menu. Paste the message and tap **Check it**.
+2. For a picture of a message, tap **Add picture**. The device can read a QR code in some browsers, but not the words, so
+   OCADE offers **Ask the AI**. It first says that the message leaves the device, and sends nothing until you agree.
+3. On an Android phone with the app installed: in WhatsApp or SMS, share the message to OCADE and tap **Check for a trick**.
+
+Good to know: the AI can make OCADE more careful, never less, and its own words are never shown, so a message cannot speak
+through it. The AI check uses one chat message and needs you to be signed in; the rest works offline. The words OCADE knows are English,
+Hindi and Hindi in English letters. Pictures: `launch/lab-shots/builder-r2/`.
 
 ## Rounds
 
 | Round | What changed | Proof | Open |
 |---|---|---|---|
 | Builder 1 | New page Did I?. Short messages at the bottom of the app were white on white (black on black in dark); now readable | `launch/app/did-i.spec.js` | A real phone camera and share sheet are NOT TESTED ON REAL DEVICE |
+| Builder 2 | New page Is this a trick?. The whole app could slide up under its frame when the menu was longer than the window; fixed | `launch/app/trick.spec.js`, 18 attacks | The real Gemini answer and real Android sharing are NOT TESTED: the tests use a stand-in server |
 
 ## Ideas not built
 
-- **Is this a trick?** Share a strange message or link to OCADE; it checks it for signs of fraud on the phone itself and says in one sentence what to do.
 - **Bill catcher.** The computer notices bills in Downloads, shows what is due this week, opens the payment page and stops before paying.
 - **One big button for parents.** You teach a task on your computer; your parents get one large button on theirs that does it, and you see the proof that it worked.
 - **Where did I put it?** Take a photo when you put away a passport or a spare key; later say its name and see the photo of the place.
