@@ -268,3 +268,20 @@ test('37 buttons that need something first say what', async ({ page }) => {
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await expect(page.locator('#notice')).toHaveText('Type a question first.')
 })
+test('43 the first tour is short on a phone and teaches no keyboard shortcuts there', async ({ page }) => {
+  const phone = page.viewportSize().width < 700
+  await mockBackend(page, { fresh: true })
+  await page.goto('/app'); await page.check('#terms-agree'); await page.click('#terms-accept')
+  const tour = page.locator('#tour')
+  await expect(tour).toBeVisible()
+  const said = []
+  for (;;) {
+    said.push(await tour.locator('p').innerText())
+    const next = tour.getByRole('button', { name: 'Next' })
+    if (!(await next.count())) break
+    await next.click()
+  }
+  if (phone) expect(said.length).toBeLessThanOrEqual(5)
+  else expect(said.length).toBeGreaterThan(5)
+  expect(/Ctrl/.test(said.join())).toBe(!phone)
+})

@@ -1047,5 +1047,6 @@ export default {
   "Move the playhead before the end of the clip.": "प्लेहेड को क्लिप के अंत से पहले ले जाएँ।",
   "Move the playhead after the start of the clip.": "प्लेहेड को क्लिप की शुरुआत के बाद ले जाएँ।",
   "Type a question first.": "पहले एक प्रश्न लिखें।",
+  "A new chat any time.": "कभी भी नई चैट।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
 }

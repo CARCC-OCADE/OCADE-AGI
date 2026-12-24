@@ -44,13 +44,15 @@ function termsGate(ctx, version) {
   })
 }
 
+// On a phone the tour is short: the steps marked `true`, and no keyboard shortcuts.
+const onPhone = () => matchMedia('(pointer: coarse), (max-width: 700px)').matches
 const STEPS = [
-  ['#new-chat', 'Start fresh', 'A new chat any time. Shortcut: Ctrl+Shift+O.'],
-  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.'],
-  ['#prompt', 'Ask anything', 'Write the way you talk. Rough is fine: OCADE works out what you mean.'],
+  ['#new-chat', 'Start fresh', 'A new chat any time.', true, ' Shortcut: Ctrl+Shift+O.'],
+  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.', true],
+  ['#prompt', 'Ask anything', 'Write the way you talk. Rough is fine: OCADE works out what you mean.', true],
   ['#enhance', 'The magic pen', 'Turns a rough idea into a clear, complete prompt before you send it.'],
-  ['#attach', 'Attach files', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.'],
-  ['[data-nav=control]', 'OCADE Control', 'Give your computer a task. Agents plan it, work in parallel, each with its own cursor, and finish it.'],
+  ['#attach', 'Attach files', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.', true],
+  ['[data-nav=control]', 'OCADE Control', 'Give your computer a task. Agents plan it, work in parallel, each with its own cursor, and finish it.', true],
   ['#meter', 'Your usage', 'How much of this window you have used, as a percentage. It refills every 6 h 28 min.'],
   ['#talk', 'Talk to OCADE', 'A hands-free voice conversation, and spoken commands for your computer.'],
   ['#bell', 'Updates', 'News from the OCADE team and finished tasks land here.'],
@@ -60,7 +62,8 @@ const STEPS = [
 /** A step-by-step spotlight over the real controls; Back, Next, Skip, and arrow keys. */
 export function startTour(ctx) {
   const host = document.getElementById('tour')
-  const steps = STEPS.filter(([sel]) => {
+  const steps = STEPS.filter(([sel, , , short]) => {
+    if (onPhone() && !short) return false
     const node = document.querySelector(sel)
     return node && !node.hidden && node.offsetParent !== null
   })
@@ -86,7 +89,7 @@ export function startTour(ctx) {
     draw()
   }
   function draw() {
-    const [sel, title, text] = steps[at]
+    const [sel, title, text, , shortcut = ''] = steps[at]
     const target = document.querySelector(sel)
     const r = target.getBoundingClientRect()
     const { el } = ctx
@@ -94,7 +97,7 @@ export function startTour(ctx) {
     Object.assign(spot.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' })
     const card = el('div', { className: 'tour-card', role: 'dialog', ariaModal: 'true', ariaLabel: title },
       el('small', { className: 'muted', textContent: `${at + 1} of ${steps.length}` }),
-      el('h2', { textContent: title }), el('p', { textContent: text }),
+      el('h2', { textContent: title }), el('p', { textContent: onPhone() ? text : text + shortcut }),
       el('div', { className: 'row between' },
         el('button', { type: 'button', className: 'link-btn', textContent: 'Skip tour', onclick: finish }),
         el('div', { className: 'row' },
