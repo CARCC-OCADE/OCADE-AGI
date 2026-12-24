@@ -4,7 +4,7 @@
 /* global VERSION */
 const SHELL = 'ocade-shell-' + VERSION
 const ENGINE = 'ocade-engine-4.0.0'
-const SHELL_FILES = ['/app', '/app.js', '/app-engine.js', '/app.css', '/offline/dl.js', '/favicon.svg', '/manifest.webmanifest']
+const SHELL_FILES = ['/app', '/app.js', '/app-engine.js', '/app-board.js', '/app.css', '/offline/dl.js', '/favicon.svg', '/manifest.webmanifest']
 
 self.addEventListener('install', event => {
   // The new release is fully cached before it may take over, so a deployment never breaks offline use.

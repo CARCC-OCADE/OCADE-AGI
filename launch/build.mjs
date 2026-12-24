@@ -31,6 +31,8 @@ const usbBundle = await build({ entryPoints: ['app/usb-adb.js'], bundle: true, m
 // MADEE's editor (CodeMirror) loads only when MADEE opens; three.js only when a MADEE project imports it. The
 // preview sandbox has no network, so these libraries are handed to it as text and mapped with an import map.
 const codeBundle = await build({ entryPoints: ['app/code-editor.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
+// The whiteboard, with its own styles, loads only when a board opens.
+const boardBundle = await build({ entryPoints: ['app/board.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', loader: { '.css': 'text' } })
 const lib = contents => build({ stdin: { contents, resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', external: ['three'] })
 const libs = {
   three: (await build({ stdin: { contents: "export * from 'three'", resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })).outputFiles[0].text,
@@ -38,7 +40,7 @@ const libs = {
 }
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
-const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(usbBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(usbBundle.outputFiles[0].text).update(boardBundle.outputFiles[0].text).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -184,6 +186,8 @@ writeFileSync(
     JSON.stringify(pdfBundle.outputFiles[0].text) +
     ',codeJs=' +
     JSON.stringify(codeBundle.outputFiles[0].text) +
+    ',boardJs=' +
+    JSON.stringify(boardBundle.outputFiles[0].text) +
     ',usbJs=' +
     JSON.stringify(usbBundle.outputFiles[0].text) +
     ',libJs=' +
