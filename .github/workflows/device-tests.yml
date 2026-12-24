@@ -50,7 +50,7 @@ jobs:
           { echo "### ${{ matrix.os }}"; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: The app itself builds and starts
         if: runner.os == 'Windows'
-        run: python -m ocade_companion skill nothing-saved; test $? -eq 2
+        run: python -m ocade_companion skill nothing-saved || test $? -eq 2 # 2: it ran and says there is no such skill
 
   web:
     # A commit message with [only:NAME] runs that part alone.
