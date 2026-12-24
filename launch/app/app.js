@@ -696,7 +696,7 @@ function editMessage(conv, m) {
     later ? el('p', { className: 'muted', textContent: 'Sending replaces the replies below. Use Branch from here to keep them.' }) : '',
     el('div', { className: 'row end' },
       el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => rerender(conv, m) }),
-      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: () => {
+      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: async () => {
         const text = area.value.trim()
         if (!text) return
         if (needsNet(conv.mode) && !navigator.onLine) return say('You are offline. Connect to send, or use offline chat.')
@@ -835,23 +835,38 @@ function approvalCard({ actions, done }) {
 
 async function send(text) {
   const mode = state.mode
-  if (state.busy.has(state.conv?.id)) return
+  if (state.busy.has(state.conv?.id) || state.storing) return
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
-  const attached = state.attachments
+  const attached = [...state.attachments]
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
   const from = draftKey()
+  const temporary = state.temporary
   let conv = state.conv
+  let stored = []
+  if (attached.length) {
+    state.storing = true // storing takes a moment: a second Enter must not send the message again
+    try {
+      stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
+    } catch {
+      return say('This browser has no room for the attached files. Your message is still here. Delete old files on the Files page and send again.')
+    } finally {
+      state.storing = false
+    }
+  }
+  // Another chat may have been opened meanwhile; the message still goes to the chat it was written in.
+  const here = state.conv === conv && state.route.view === mode
   if (!conv) {
-    conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
-    state.conv = conv
-    history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    conv = state.store.create(mode, temporary ? { temporary: true } : {})
+    if (here) {
+      state.conv = conv
+      history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    }
   }
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (attached.length) {
-    const stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
     const texts = attached.filter(a => a.text != null).map(a => `[Attached file: ${a.file.name}]\n\`\`\`\n${a.text}\n\`\`\``)
     if (texts.length) message.context = texts.join('\n\n').slice(0, 60000)
@@ -859,13 +874,16 @@ async function send(text) {
   conv.messages.push(message)
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
-  state.attachments = []
-  promptSent(from)
-  renderAttachments()
-  openConversation(conv)
+  for (const a of attached) URL.revokeObjectURL(a.url)
+  state.attachments = state.attachments.filter(a => !attached.includes(a))
+  if (here) {
+    promptSent(from)
+    openConversation(conv)
+  } else state.store.setDraft(from, '')
   renderHistory()
   if (mode === 'online') await addPlace(message)
-  reply(conv)
+  // Asking for the place can take a while; a message sent meanwhile is answered together with this one.
+  if (!state.busy.has(conv.id)) reply(conv)
 }
 
 /** Writes the next assistant message, or extends `cont` when continuing a cut-off answer. */
@@ -947,6 +965,7 @@ async function reply(conv, cont) {
     scrollToEnd()
     if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
     else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(spoken(m.text))
+    ended()
   }
 }
 function stop() {
@@ -965,7 +984,6 @@ async function sendTask(goal) {
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
   const from = draftKey()
-    ended()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create('control', { deviceId })
