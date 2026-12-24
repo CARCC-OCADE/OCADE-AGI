@@ -2,12 +2,17 @@
 // agent edit blocks, the preview bundle and the templates. Kept pure so the page and the tests share one truth.
 
 const DB = 'ocade-madee'
-const open = () => new Promise((resolve, reject) => {
+// One connection for the page: a save made while the page closes has no time to open another.
+let connection
+const open = () => (connection ??= new Promise((resolve, reject) => {
   const req = indexedDB.open(DB, 1)
   req.onupgradeneeded = () => req.result.createObjectStore('projects', { keyPath: 'id' })
-  req.onsuccess = () => resolve(req.result)
-  req.onerror = () => reject(req.error)
-})
+  req.onsuccess = () => {
+    req.result.onclose = req.result.onversionchange = () => { req.result.close(); connection = undefined }
+    resolve(req.result)
+  }
+  req.onerror = () => { connection = undefined; reject(req.error) }
+}))
 const tx = async (mode, fn) => {
   const db = await open()
   return new Promise((resolve, reject) => {

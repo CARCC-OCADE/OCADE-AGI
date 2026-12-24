@@ -65,8 +65,40 @@ export async function codePage(root, ctx, query = '') {
     all = [first]
   }
   let project = upgrade(all.sort((a, b) => b.updated - a.updated)[0])
-  const save = () => core.projects.put(project)
+  const RESCUE = 'ocade.madee.rescue'
+  const rescued = JSON.parse(localStorage.getItem(RESCUE) || 'null')
+  if (rescued) {
+    const p = all.find(x => x.id === rescued.id)
+    if (p && rescued.at > p.updated) await core.projects.put(Object.assign(p, { files: rescued.files }))
+    localStorage.removeItem(RESCUE)
+  }
+  // Other tabs hear about each save, so a project open twice stays one project.
+  const tabs = new BroadcastChannel('ocade.madee')
   let saveTimer
+  const save = async () => {
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+    await core.projects.put(project)
+    tabs.postMessage(project.id)
+  }
+  tabs.onmessage = async e => {
+    if (!shell.isConnected) return tabs.close()
+    if (e.data !== project.id || saveTimer) return
+    const theirs = (await core.projects.all()).find(p => p.id === e.data)
+    if (!theirs || saveTimer || theirs.id !== project.id) return
+    Object.assign(project, upgrade(theirs))
+    redraw()
+  }
+  // What was typed since the last autosave survives a reload, a closed tab or another page of the app.
+  const leave = e => {
+    if (saveTimer) {
+      if (e.type === 'pagehide') try { localStorage.setItem(RESCUE, JSON.stringify({ id: project.id, files: project.files, at: Date.now() })) } catch { /* too large: the save below is the only chance */ }
+      save()
+    }
+    if (shell.isConnected) return
+    for (const type of ['pagehide', 'hashchange']) removeEventListener(type, leave)
+  }
+  for (const type of ['pagehide', 'hashchange']) addEventListener(type, leave)
   const saveSoon = () => { clearTimeout(saveTimer); status.saving.textContent = '●'; saveTimer = setTimeout(async () => { await save(); status.saving.textContent = '' }, opts.autosave) }
 
   // ---------- layout ----------
@@ -385,7 +417,8 @@ export async function codePage(root, ctx, query = '') {
   const at = (s, p) => p.startsWith('/') ? p.slice(1) : (s.cwd ? s.cwd + '/' : '') + p
   const exists = path => path in project.files
   const isDir = path => !path || Object.keys(project.files).some(p => p.startsWith(path + '/'))
-  const changed = () => { saveSoon(); drawSide(); drawTabs(); lint(); previewSoon(); for (const [g, e] of editors.entries()) if (view.active[g] && view.active[g] in project.files) e.set(project.files[view.active[g]]); else if (view.active[g]) closeTab(view.active[g], g) }
+  const changed = () => { saveSoon(); redraw() }
+  const redraw = () => { drawSide(); drawTabs(); lint(); previewSoon(); for (const [g, e] of editors.entries()) if (view.active[g] && view.active[g] in project.files) e.set(project.files[view.active[g]]); else if (view.active[g]) closeTab(view.active[g], g) }
   const SHELL = {
     help: (_, out) => out(['Files: ls [dir] · tree · cd DIR · pwd · cat F · head F · tail F · wc F · touch F · mkdir D · rm F|D · mv A B · cp A B · echo TEXT > F · grep TEXT · find NAME · open F',
       'Run:   run F.js · node F.js · node -e CODE · preview · npm run NAME (package.json scripts) · js (REPL: js 1+2)',
