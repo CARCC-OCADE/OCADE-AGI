@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 // Playwright's WebKit loses the body of a request once a service worker is active, so the stand-in server would see empty
 // messages. Safari itself does not; the worker is tested in Chrome (app/pwa.spec.js).
 const quirks = { webkit: { serviceWorkers: 'block' } }
+const ORIGIN = `http://127.0.0.1:${process.env.PORT || 4173}` // several people can test on one computer, each on a port
 export default defineConfig({
   testDir: '.',
   testMatch: ['story/*.spec.js', 'app/*.spec.js'],
@@ -11,9 +12,9 @@ export default defineConfig({
   workers: 1,
   webServer: process.env.PRODUCTION
     ? undefined
-    : { command: 'node story/serve.mjs', url: 'http://127.0.0.1:4173' },
+    : { command: 'node story/serve.mjs', url: ORIGIN },
   use: {
-    baseURL: process.env.PRODUCTION ? 'https://ocade.in' : 'http://127.0.0.1:4173',
+    baseURL: process.env.PRODUCTION ? 'https://ocade.in' : ORIGIN,
     screenshot: 'only-on-failure',
     launchOptions: {
       // A machine that brings its own Chromium names it here instead of downloading Playwright's.

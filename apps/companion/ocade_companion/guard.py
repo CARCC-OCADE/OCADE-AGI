@@ -7,16 +7,18 @@ nothing the model says, and nothing a web page or email tells the model, can ski
 
 from __future__ import annotations
 
+import functools
 import re
 import shlex
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import secrets
 
-PAY = re.compile(r"\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|check out|subscribe|donate|transfer|send money|confirm and pay|add funds|withdraw|bid|tip)\b|भुगतान|खरीदें", re.IGNORECASE)
-DELETE = re.compile(r"\b(delete|remove|erase|discard|don'?t save|empty (recycle bin|trash|bin)|format|wipe|clear all|uninstall|unsubscribe|deactivate|close account|move to (trash|bin)|overwrite|replace all|reset)\b|हटाएं|मिटाएं", re.IGNORECASE)
-SEND = re.compile(r"\b(send|reply all|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|message)\b|भेजें", re.IGNORECASE)
+PAY = re.compile(r"\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|check out|subscribe|donate|transfer|send money|confirm and pay|add funds|withdraw|bid|tip)\b", re.IGNORECASE)
+DELETE = re.compile(r"\b(delete|remove|erase|discard|don'?t save|empty (recycle bin|trash|bin)|format|wipe|clear all|uninstall|unsubscribe|deactivate|close account|move to (trash|bin)|overwrite|replace all|reset)\b", re.IGNORECASE)
+SEND = re.compile(r"\b(send|reply all|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|message)\b", re.IGNORECASE)
 PASSWORD = re.compile(r"\b(change|reset|update|set|new|forgot|save) (your |my )?(password|passcode|pin|passkey)\b|\bpassword (reset|change)\b", re.IGNORECASE)
 ADMIN = re.compile(r"\b(run as administrator|user account control|allow this app to make changes|grant|authorize|authorise|disable (firewall|antivirus|protection)|turn off (firewall|protection|defender)|install (anyway|now)|make admin|give access)\b", re.IGNORECASE)
 LABELS = (("password", PASSWORD), ("admin", ADMIN), ("pay", PAY), ("delete", DELETE), ("send", SEND))
@@ -40,7 +42,8 @@ SECRET_PATHS = re.compile(r"(\.ssh[/\\]|id_(rsa|ed25519|ecdsa)|\.aws[/\\]credent
                           r"\.env\b|keychain|\.kdbx|wallet\.dat|\.npmrc|\.pypirc|OCADE Companion[/\\]device\.json|/etc/shadow|\bSAM\b)", re.IGNORECASE)
 WHAT = {"pay": "make a payment", "delete": "delete or discard something", "send": "send or publish something", "password": "change a password",
         "admin": "use administrator rights or change system settings", "hidden": "run a hidden or downloaded command", "macro": "run a macro inside a document",
-        "screen": "take a picture of your screen and show it to the AI model", "blind": "click a place on the screen that it cannot name"}
+        "screen": "take a picture of your screen and show it to the AI model", "blind": "click a place on the screen that it cannot name",
+        "language": "press buttons in a language whose words for paying, sending and deleting it does not know"}
 FATAL_KINDS = ("pay", "delete", "send", "password", "admin", "hidden", "macro")
 UNTRUSTED = {"read_screen", "read_file", "browser", "run_command", "mcp", "office", "list_files", "invoke", "click", "launch_app", "focus_window", "open_folder", "ask_pc"}
 FILE_TOOLS = {"create_spreadsheet", "write_file", "read_file", "list_files", "video_edit", "wait", "plan", "ask_person", "hand_over", "finish", "fail", "ask_pc"}
@@ -113,8 +116,49 @@ def command_kind(text: str) -> str:
     return next((kind for kind, pattern in _CMD if pattern.search(text)), "")
 
 
+def _plain(text: str) -> str:
+    """One spelling for words that are written in several: no joiners or dots under letters, one sign for nasal vowels."""
+    return re.sub("[\u200c\u200d\u093c\u09bc\u0a3c\u0abc]", "", unicodedata.normalize("NFD", text)).replace("\u0901", "\u0902").lower()
+
+
+def _word_list() -> tuple[dict[str, re.Pattern], frozenset[str]]:
+    words: dict[str, list[str]] = {}
+    languages = {"en"}
+    for line in (Path(__file__).parent / "words.txt").read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            kind, language, found = line.split(" ", 2)
+            languages.add(language)
+            start = "" if language in ("zh", "ja", "ko") else r"(?:^|[^\w\u0300-\u036f\u0900-\u0dff])"
+            words.setdefault(kind, []).extend(start + re.escape(_plain(w.removesuffix("."))) + (r"(?!\w)" if w.endswith(".") else "") for w in found.split("|"))
+    return {kind: re.compile("|".join(all_words)) for kind, all_words in words.items()}, frozenset(languages)
+
+
+WORDS, LANGUAGES = _word_list()
+# Latin, Cyrillic, Arabic, the nine Indian scripts above, Chinese, Japanese and Korean: scripts with a line in words.txt.
+_KNOWN_SCRIPT = re.compile("[\x00-\u036f\u0400-\u052f\u0600-\u06ff\u0750-\u077f\u0900-\u0aff\u0b80-\u0d7f\u1100-\u11ff\u1e00-\u2fff\u3000-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\ufb50-\ufdff\ufe00-\uffef]")
+
+
 def label_kind(label: str) -> str:
-    return next((kind for kind, pattern in LABELS if pattern.search(label or "")), "")
+    plain = _plain(label or "")
+    return next((kind for kind, pattern in LABELS if pattern.search(label or "") or WORDS[kind].search(plain)), "")
+
+
+@functools.cache
+def _computer_language() -> str:
+    import locale
+    import sys
+
+    if sys.platform == "win32":
+        import ctypes
+
+        return (locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage()) or "en")[:2]
+    language = (locale.getlocale()[0] or "en").split("_")[0].lower()
+    return "en" if language in ("c", "posix") else language
+
+
+def _unreadable(label: str) -> bool:
+    """True for a button whose words OCADE has no list for, so it cannot tell a serious one from an ordinary one."""
+    return any(c.isalpha() and not _KNOWN_SCRIPT.match(c) for c in label) or (_computer_language() not in LANGUAGES and any(c.isalpha() for c in label))
 
 
 _KEY_KINDS = (({"delete"}, "delete"), ({"shift", "delete"}, "delete"), ({"ctrl", "enter"}, "send"), ({"command", "enter"}, "send"), ({"ctrl", "backspace"}, ""),
@@ -148,7 +192,7 @@ def _press_kind(name: str, args: dict, facts: Facts) -> str:
         if args.get("action") != "click":
             return ""
     said = str(args.get("name") or args.get("target") or "")
-    return label_kind(facts.label) or label_kind(said)
+    return label_kind(facts.label) or label_kind(said) or ("language" if _unreadable(facts.label or said) else "")
 
 
 def sensitive(name: str, args: dict, facts: Facts = Facts(), read=_read_script) -> str:
@@ -291,7 +335,7 @@ def check(session: Session, name: str, args: dict, facts: Facts = Facts(), read=
         if name != "read_screen" and rule != "always" and app not in session.allowed and not _in_scope(app, session.scope) and not (session.permission == "full" and not session.scope):
             return Need("app", f"Allow OCADE to use {app}?", app)
     kind = sensitive(name, args, facts, read)
-    # A blind click or a screen picture is asked once per task; the five serious kinds are asked every single time.
+    # A blind click, a screen picture or a language OCADE has no words for is asked once per task; the five serious kinds are asked every single time.
     if kind and f"{kind}!" not in session.allowed:
         return Need(kind, f"OCADE wants to {WHAT[kind]}", app)
     return None
@@ -303,7 +347,7 @@ def settle(session: Session, need: Need, decision: str) -> bool:
         (session.denied if decision not in ("allow", "always") else session.allowed).add(need.app)
         if decision == "always":
             session.rules[need.app] = "always"
-    elif need.kind in ("screen", "blind") and decision == "allow":
+    elif need.kind in ("screen", "blind", "language") and decision == "allow":
         session.allowed.add(f"{need.kind}!")
     return decision in ("allow", "always")
 

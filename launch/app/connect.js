@@ -36,13 +36,13 @@ export function connectFlow(ctx, { api, route }) {
     const sha = el('code', { className: 'sha', textContent: 'Loading…' })
     if (get.file) checksum(get.file).then(v => { sha.textContent = v || 'Not published yet. Wait for it before you open the file.' })
     $('#connect-get').replaceChildren(
-      el('h2', { textContent: os === 'android' ? 'Add OCADE to this phone' : `OCADE Companion for ${get.name}` }),
-      el('p', { className: 'muted', textContent: os === 'android' ? 'Download the app, open it, and it signs in through this browser. The app then guides you through one Android setting.'
+      el('h2', { textContent: os === 'android' ? 'Let OCADE control this phone' : `OCADE Companion for ${get.name}` }),
+      el('p', { className: 'muted', textContent: os === 'android' ? 'Download OCADE Control and open it. It signs in by itself and guides you through one Android setting.'
         : 'Download it once and open it. It sits in the tray and connects to this account by itself.' }),
       WARNINGS[os] ? el('p', { className: 'banner', textContent: WARNINGS[os] }) : '',
       get.file ? el('div', { className: 'stack' }, el('small', { textContent: 'SHA-256 of ' + get.file }), sha) : el('pre', { className: 'command' }, el('code', { textContent: LINUX })),
       el('div', { className: 'row end' }, get.href
-        ? el('button', { type: 'button', className: 'btn primary', textContent: os === 'android' ? 'Download OCADE app' : 'Download Companion', onclick: () => { location.href = get.href; phase('waiting') } })
+        ? el('button', { type: 'button', className: 'btn primary', textContent: os === 'android' ? 'Download OCADE Control' : 'Download Companion', onclick: () => { location.href = get.href; phase('waiting') } })
         : el('button', { type: 'button', className: 'btn primary', textContent: 'Copy command', onclick: () => { ctx.copy(LINUX); phase('waiting') } })))
     phase('install')
   }
@@ -53,23 +53,32 @@ export function connectFlow(ctx, { api, route }) {
     $('#connect-other').replaceChildren(
       el('h2', { textContent: 'Connect another device' }),
       el('p', { className: 'muted', textContent: `Sign in to ${account()} on that device. Signing in is the connection.` }),
-      el('h3', { textContent: 'Android phone' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Tap Connect a device, then Download OCADE app.'), step('Open the app and follow its steps.')),
-      el('h3', { textContent: 'iPhone or iPad' }), el('ol', { className: 'steps' }, step('Open ocade.in/app in Safari and sign in.'), step('Tap Share, then Add to Home Screen.')),
+      el('h3', { textContent: 'Android phone' }), el('ol', { className: 'steps' }, step('Open ocade.in and tap Install app.'), step('Open OCADE from your home screen and sign in once.')),
+      el('h3', { textContent: 'iPhone or iPad' }), el('ol', { className: 'steps' }, step('Open ocade.in in Safari and tap Install app.'), step('Follow the pictures, then sign in once.')),
       el('p', { className: 'muted fine', textContent: 'On iPhone you can chat and send tasks to your computer. Apple does not let any web app control other iPhone apps.' }),
-      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Select Connect a device.')),
-      el('div', { className: 'row end' }, el('a', { className: 'btn small', href: '#/usb', textContent: 'Use an Android phone by USB', onclick: () => d.close() })))
+      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Select Connect a device.')))
     phase('other')
   }
 
+  /** Connect a device. A phone itself is connected by signing in, so there this adds another one. */
   async function pair() {
+    if (here !== 'android') return pairThis()
+    if (!navigator.onLine) return say('Connect to the internet to add a device.')
+    drawOther()
+    d.showModal()
+    announce(await watcher(new Set(state.devices.map(x => x.id))))
+  }
+  const announce = dev => { if (dev) say(`${dev.name} is connected and ready for tasks.`) }
+  /** This computer through the Companion, or this Android phone through OCADE Control. */
+  async function pairThis() {
     if (!navigator.onLine) return say('Connect to the internet to add a device.')
     const known = new Set(state.devices.map(x => x.id))
     const link = $('#open-companion')
     link.setAttribute('aria-disabled', 'true')
     link.href = '#'
-    $('#connect-this').textContent = here === 'android' ? 'Connect this phone' : 'Connect this computer'
-    $('#connect-this-text').textContent = here === 'android' ? 'If the OCADE app is on this phone, open it. It joins your account by itself.' : 'If OCADE Companion is on this computer, open it. It joins your account by itself.'
-    link.textContent = here === 'android' ? 'Open OCADE app' : 'Open OCADE Companion'
+    $('#connect-this').textContent = here === 'android' ? 'Let OCADE control this phone' : 'Connect this computer'
+    $('#connect-this-text').textContent = here === 'android' ? 'If OCADE Control is on this phone, open it. It joins your account by itself.' : 'If OCADE Companion is on this computer, open it. It joins your account by itself.'
+    link.textContent = here === 'android' ? 'Open OCADE Control' : 'Open OCADE Companion'
     phase(here === 'ios' ? 'iphone' : 'opening')
     d.showModal()
     const wait = watcher(known)
@@ -82,8 +91,7 @@ export function connectFlow(ctx, { api, route }) {
         link.removeAttribute('aria-disabled')
       } else if (d.dataset.phase === 'opening') drawInstall(here)
     }
-    const dev = await wait
-    if (dev) say(`${dev.name} is connected and ready for tasks.`)
+    announce(await wait)
   }
   function watcher(known) {
     return new Promise(resolve => {
@@ -125,5 +133,5 @@ export function connectFlow(ctx, { api, route }) {
     phase('waiting')
   }
   $('[data-action=download-again]').onclick = () => drawInstall(here)
-  return { pair, approve }
+  return { pair, pairThis, approve }
 }
