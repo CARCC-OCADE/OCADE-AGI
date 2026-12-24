@@ -1581,10 +1581,38 @@ function showAttachments() {
   attachedIn = key
   renderAttachments()
 }
-async function attach(list) {
-  const here = state.attachments // checking a file takes a moment; another chat may be open by then
-  if (state.mode === 'control') return say('OCADE Control tasks take text only.')
-  if (!flagOn('attachments')) return say('Attachments are turned off right now.')
+// "Updated, reload" promises that the draft is kept, so its files wait in this browser's storage until the app is back.
+const PARKED = 'ocade.parked'
+async function parkAttachments() {
+  attachedTo.set(attachedIn, state.attachments)
+  try {
+    const parked = []
+    for (const [key, list] of attachedTo) for (const a of list) parked.push({ key, id: (await files.add(state.account.id, a.file)).id })
+    if (parked.length) sessionStorage.setItem(PARKED, JSON.stringify(parked))
+  } catch {
+    say('This browser has no room to keep the attached files. Send or remove them, then reload.')
+    return false
+  }
+  attachedTo.clear()
+  state.attachments = []
+  return true
+}
+async function unparkAttachments() {
+  const parked = JSON.parse(sessionStorage.getItem(PARKED) || '[]')
+  sessionStorage.removeItem(PARKED)
+  for (const { key, id } of parked) {
+    const record = await files.get(id)
+    if (!record) continue
+    await files.remove(id)
+    const here = key === attachedIn ? state.attachments : attachedTo.get(key) || attachedTo.set(key, []).get(key)
+    await attachTo(here, [record.blob], key)
+  }
+}
+const attach = list => state.mode === 'control' ? say('OCADE Control tasks take text only.')
+  : !flagOn('attachments') ? say('Attachments are turned off right now.') : attachTo(state.attachments, list)
+async function attachTo(here, list, key = attachedIn) {
+  // Checking a file takes a moment; another chat may be open by then, so `here` is the list of the chat it belongs to.
+  const offline = key === attachedIn && state.mode === 'offline'
   for (let file of list) {
     if (here.length >= LIMITS.count) {
       say(`Attach up to ${LIMITS.count} files at a time.`)
@@ -1597,7 +1625,7 @@ async function attach(list) {
     }
     if (seen.cleaned) say(`${file.name}: ${seen.cleaned}. Attached safely.`)
     if (seen.file) file = seen.file
-    if (seen.kind === 'pdf' && state.mode === 'offline') {
+    if (seen.kind === 'pdf' && offline) {
       say('Offline chat reads text and pictures. PDFs work in online chat.')
       continue
     }
@@ -1917,7 +1945,7 @@ $('#bell').onclick = e => {
 // ---------- live updates (release.js): never while something unsaved is open ----------
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
 watchCrashes(BASE, KEY, MY_VERSION || '')
-watchRelease({ version: MY_VERSION, el, beforeReload: () => flushDraft(),
+watchRelease({ version: MY_VERSION, el, beforeReload: () => { flushDraft(); return parkAttachments() },
   busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || typed || document.querySelector('dialog[open], #messages .edit-box') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
@@ -2039,6 +2067,7 @@ function openShell() {
   $('#meter').hidden = !state.session || !navigator.onLine
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
   route()
+  unparkAttachments().catch(() => {})
 }
 /** Only staff and the owner get the dashboard link and the cookie the server checks before /admin exists for them. */
 async function staffGate(s) {

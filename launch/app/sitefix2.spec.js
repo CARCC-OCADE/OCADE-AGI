@@ -464,6 +464,22 @@ test.describe('round 3', () => {
     await page.evaluate(async () => { const c = await caches.open('share-inbox'); await c.put('/share-inbox/text', new Response(JSON.stringify({ text: 'https://example.com/news', files: [] }))); location.hash = '#/shared' })
     await expect(page.locator('#prompt')).toHaveValue('A long message I was writing\n\nhttps://example.com/news')
   })
+  test('r3-21 Updated, reload keeps the text and the files of the draft', async ({ page }) => {
+    const asked = []
+    page.on('dialog', d => { asked.push(d.type()); d.accept() })
+    await open(page, '#/online')
+    await page.setInputFiles('#file', { name: 'plan.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+    await expect(page.locator('.attachment')).toBeVisible()
+    await page.fill('#prompt', 'Read my plan')
+    await release(page); await page.evaluate(() => dispatchEvent(new Event('focus')))
+    await page.getByRole('button', { name: 'Updated, reload' }).click()
+    await page.waitForEvent('load')
+    await expect(page.locator('#prompt')).toHaveValue('Read my plan')
+    await expect(page.locator('.attachment')).toContainText('plan.txt')
+    expect(asked).toEqual([])
+    await page.evaluate(() => { location.hash = '#/files' })
+    await expect(page.getByText('No files yet')).toBeVisible() // the kept copy is gone again
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
