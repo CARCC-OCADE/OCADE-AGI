@@ -1217,7 +1217,7 @@ async function cancelTask(t) {
   loadTasks()
 }
 function retryTask(conv, m) {
-  const goal = conv.messages[conv.messages.indexOf(m) - 1]?.text
+  const goal = m.part || conv.messages[conv.messages.indexOf(m) - 1]?.text // a part of a shared task repeats itself
   if (!goal) return
   $('#device').value = m.deviceId
   sendTask(goal)
