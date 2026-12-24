@@ -374,6 +374,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.locator('#device').selectOption({ label: 'All my devices together' })
       await page.fill('#prompt', 'Prepare the meeting')
       await page.locator('#send').click()
+      await page.click('#ask-ok') // the phone is one of them
       await expect(page.locator('#send .spinner')).toBeVisible()
       await page.evaluate(() => { location.hash = '#/online' })
       await expect(page.locator('#prompt')).toHaveAttribute('placeholder', 'Message OCADE')
