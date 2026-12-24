@@ -222,3 +222,40 @@ test('a browser that was closed in the middle of an answer leaves a way to get i
   await expect(page.locator('#messages .msg.user').getByRole('button', { name: 'Retry' })).toHaveCount(0)
   await expect(page.locator('#messages .msg')).toHaveCount(2)
 })
+
+test('sending an edited question with a double click while OCADE answers asks once', async ({ page }) => {
+  const backend = await mockBackend(page)
+  let asked = 0
+  await page.route('**/ocade-app/chat', async route => {
+    if (route.request().method() === 'POST') asked++
+    await new Promise(r => setTimeout(r, 800))
+    await route.fallback().catch(() => {}) // the page may have stopped waiting for it
+  })
+  await open(page, '#/online')
+  await page.fill('#prompt', 'First wording')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .live-line')).toBeVisible()
+  await expect.poll(() => asked).toBe(1)
+  await page.locator('#messages .msg.user').hover()
+  await page.locator('#messages .msg.user').getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('textbox', { name: 'Edit message' }).fill('Better wording')
+  await page.locator('.edit-box .primary').evaluate(b => { b.click(); b.click() })
+  await expect(answers(page)).toHaveCount(1)
+  await page.waitForTimeout(1200)
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+  expect(asked).toBe(2)
+  expect(backend.calls.chat.length).toBeLessThanOrEqual(2)
+})
+
+test('Retry while OCADE still asks for the place gives one answer, not two', async ({ page }) => {
+  await mockBackend(page)
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, fail) => setTimeout(() => fail({}), 3000) })
+  await open(page, '#/online')
+  await page.fill('#prompt', 'Good cafes near me')
+  await page.keyboard.press('Enter')
+  await page.locator('#messages .msg.user').hover()
+  await page.locator('#messages .msg.user').getByRole('button', { name: 'Retry' }).click()
+  await expect(answers(page)).toHaveCount(1)
+  await page.waitForTimeout(3500)
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+})
