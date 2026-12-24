@@ -554,6 +554,7 @@ function openConversation(conv) {
   const open = conv && conv === state.conv
   flushDraft()
   state.conv = conv
+  showAttachments()
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
   $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
@@ -929,8 +930,9 @@ async function send(text) {
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
   for (const a of attached) URL.revokeObjectURL(a.url)
-  state.attachments = state.attachments.filter(a => !attached.includes(a))
+  for (const list of [state.attachments, ...attachedTo.values()]) for (const a of attached) if (list.includes(a)) list.splice(list.indexOf(a), 1)
   if (here) {
+    attachedIn = conv.id // a file added while this message was sent goes on with the chat
     promptSent(from)
     pinned = true // the sent message is what the person wants to see
     openConversation(conv)
@@ -1515,11 +1517,23 @@ for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.da
 
 // Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
 // into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
+// Files wait with the chat they were attached in, as its text does.
+const attachedTo = new Map()
+let attachedIn
+function showAttachments() {
+  const key = draftKey()
+  if (key === attachedIn) return
+  attachedTo.set(attachedIn, state.attachments)
+  state.attachments = attachedTo.get(key) || []
+  attachedIn = key
+  renderAttachments()
+}
 async function attach(list) {
+  const here = state.attachments // checking a file takes a moment; another chat may be open by then
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
   if (!flagOn('attachments')) return say('Attachments are turned off right now.')
   for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) {
+    if (here.length >= LIMITS.count) {
       say(`Attach up to ${LIMITS.count} files at a time.`)
       break
     }
@@ -1534,7 +1548,7 @@ async function attach(list) {
       say('Offline chat reads text and pictures. PDFs work in online chat.')
       continue
     }
-    state.attachments.push({ file, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null,
+    here.push({ file, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null,
       url: seen.kind === 'image' ? URL.createObjectURL(file) : '' })
   }
   renderAttachments()
@@ -1954,6 +1968,8 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
+  attachedTo.clear()
+  state.attachments = []
   $('#who').textContent = state.store.settings().name || a.email
   $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
 }
