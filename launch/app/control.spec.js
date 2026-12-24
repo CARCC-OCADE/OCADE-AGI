@@ -467,7 +467,12 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await fits(page, touch)
       await page.getByRole('button', { name: 'Run skill' }).click()
       await expect(toast(page)).toContainText('Ran with {"week":"51"}')
-      await page.getByRole('button', { name: 'Share by link' }).click()
+      const share = page.getByRole('button', { name: 'Share by link' })
+      if (await share.isVisible()) await share.click()
+      else { // on a phone it is in the menu beside the main button
+        await page.getByRole('button', { name: 'More actions' }).click()
+        await page.getByRole('menuitem', { name: 'Share by link' }).click()
+      }
       await expect(page.locator('#ask-dialog')).toContainText('Create or change files in your OCADE folder')
       await page.getByRole('button', { name: 'Create link' }).click()
       await expect(toast(page)).toContainText('/app#/skills/abcdefghijklmnop12345678')
