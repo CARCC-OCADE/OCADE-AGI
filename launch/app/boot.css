@@ -1,0 +1,56 @@
+/* The first screen of /app, inside the HTML itself (build.mjs puts the colours of app.css before it): the frame of the
+   app as shapes, painted before any script or stylesheet arrives. app/loading.spec.js measures it against the real frame. */
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: var(--fs)/1.55 var(--font); }
+.boot { position: fixed; inset: 0; z-index: 90; background: var(--bg); display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); transition: opacity 200ms, visibility 200ms; }
+.boot *, .boot *::before { box-sizing: border-box; }
+.boot.done { opacity: 0; visibility: hidden; }
+.boot i { display: block; background: var(--skeleton); border-radius: var(--r-sm); height: 12px; flex: none; }
+.boot .b-pulse { animation: sk-pulse 1.6s ease-in-out infinite; }
+@keyframes sk-pulse { 50% { opacity: .5; } }
+.b-side { background: var(--side); border-inline-end: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; }
+.b-logo { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 0 6px 6px; font-size: var(--fs); font-weight: 650; letter-spacing: .06em; }
+.boot .mark { width: 26px; height: 26px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0; }
+.boot .b-new { height: 36px; padding: 0; border-radius: var(--r); margin-bottom: 10px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-nav > .b-new::before { display: none !important; }
+.b-nav > i { height: 32px; background: none; padding: 10px 11px; }
+.b-nav > i::before { content: ''; display: block; height: 12px; width: var(--w, 60%); background: var(--skeleton); border-radius: var(--r-sm); }
+.b-me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 8px 6px; height: 44px; }
+.b-me i:first-child { width: 28px; height: 28px; border-radius: 50%; }
+.b-main { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.b-top { display: flex; align-items: center; height: 52px; padding: 8px 12px 8px 24px; gap: 16px; }
+.b-menu, .b-in, .boot.intro > *, .boot[data-late] .b-in > i { display: none !important; }
+.b-dock { margin-top: auto; padding: 0 16px 34px; }
+.boot .b-box { height: 94px; max-width: 768px; margin: 0 auto; border-radius: var(--r-xl); background: var(--control); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-say { position: absolute; inset: 0 16px 0; display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0; text-align: center; color: var(--muted); font-size: .9rem; pointer-events: none; }
+.b-say button { pointer-events: auto; font: 500 .9rem var(--font); min-height: 44px; padding: 0 18px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--ink); cursor: pointer; }
+/* The side bar folded to icons. */
+html[data-side=off] .boot { grid-template-columns: 57px minmax(0, 1fr); }
+html[data-side=off] .b-side { overflow: hidden; } html[data-side=off] .b-logo { visibility: hidden; }
+html[data-side=off] .b-nav > i::before { width: 18px; } html[data-side=off] .b-me i + i { display: none; }
+html[data-start=page] .b-dock { display: none; }
+/* Signed out: the sign-in card instead of the frame. */
+html[data-start=out] .boot { grid-template-columns: 1fr; }
+html[data-start=out] .boot :is(.b-side, .b-top, .b-dock) { display: none; }
+html[data-start=out] .b-in { display: block !important; width: min(380px, calc(100% - 48px)); height: 461px; margin: auto; padding-top: 63px; }
+.b-in i + i { margin-top: 18px; }
+.boot .b-field { height: 36px; border-radius: var(--r); }
+.b-in i + .b-field { margin-top: 43px; }
+.b-in .b-field + .b-field { margin-top: 74px; }
+.b-in .b-field + .b-field ~ .b-field { margin-top: 8px; }
+html[data-start=out] .b-say { inset: auto 16px 24px; }
+/* The opening animation of the installed app: only the mark, once per device. */
+.boot.intro .b-mark { display: grid !important; position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; border-radius: 12px; font-size: 1.2rem; animation: intro-mark 1.1s cubic-bezier(.22, 1, .36, 1) both; }
+.boot .b-mark { display: none; }
+@keyframes intro-mark { 0% { opacity: 0; transform: scale(.6) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.12) rotate(0); } 100% { opacity: 1; transform: scale(1); } }
+@media (max-width: 900px) {
+  html .boot { grid-template-columns: minmax(0, 1fr) !important; }
+  .b-side { display: none; }
+  .b-top { padding-left: 12px; }
+  .b-menu { display: block !important; width: 20px; margin: 0 0 0 4px; }
+}
+@media (max-width: 560px) { .b-dock { padding: 0 8px 10px; } .boot .b-box { height: 98px; } }
+@media (pointer: coarse) { .boot .b-new, .b-nav > i { height: 44px; } .b-nav > i { padding-block: 16px; } .b-top { height: 60px; } .b-logo { height: 50px; } .boot .b-box { height: 102px; }
+  html[data-start=out] .b-in { height: 496px; } .boot .b-field:not(:nth-of-type(4)) { height: 44px; } }
+@media (pointer: coarse) and (max-width: 560px) { .boot .b-box { height: 106px; } }
+@media (prefers-reduced-motion: reduce) { .boot, .boot * { animation: none !important; transition: none !important; } }
