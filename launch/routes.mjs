@@ -57,6 +57,7 @@ const webManifest = JSON.stringify({
   start_url: '/app',
   scope: '/',
   display: 'standalone',
+  display_override: ['window-controls-overlay'], // the top bar may use the title bar's room; app.css keeps the window's buttons clear
   launch_handler: { client_mode: 'navigate-existing' },
   categories: ['productivity'],
   shortcuts: [

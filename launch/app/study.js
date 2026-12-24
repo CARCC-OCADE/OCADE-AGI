@@ -1,6 +1,7 @@
 // Study (Beta): a notebook for students. Add sources (files, pasted notes, PDFs), then ask questions answered
 // only from them with [S1]-style citations, research the web, keep notes, and make a study guide, flashcards or
 // a quiz. Notebooks live in this browser; sources are sent to the model only with a question.
+import { actions, promptBox } from './ui.js'
 import { inspect, base64 } from './intake.js'
 
 const KEY = 'ocade.study'
@@ -26,7 +27,6 @@ export async function studyPage(root, ctx) {
   const answer = el('div', { className: 'study-answer', ariaLive: 'polite' })
   const notes = el('ul', { className: 'study-notes', ariaLabel: 'Notes' })
   const deck = el('div', { className: 'study-deck' })
-  const question = el('textarea', { rows: 2, placeholder: 'Ask about your sources…', ariaLabel: 'Ask your sources' })
   const picker = el('select', { ariaLabel: 'Notebook' })
 
   const drawSources = () => sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
@@ -57,16 +57,16 @@ export async function studyPage(root, ctx) {
     save(); drawAll()
   }
 
-  const files = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => {
-    for (const file of files.files) {
+  const addFiles = async list => {
+    for (const file of list) {
       const seen = await inspect(file)
       if (seen.kind === 'text') book().sources.push({ name: file.name, text: seen.text.slice(0, MAX_TEXT) })
       else if (seen.kind === 'pdf' && file.size < 8_000_000) book().sources.push({ name: file.name, pdf: await base64(seen.file || file) })
       else say(`${file.name} cannot be used as a source here.`)
     }
-    files.value = ''
     save(); drawSources()
-  } })
+  }
+  const files = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => { await addFiles([...files.files]); files.value = '' } })
   const paste = async () => {
     const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source' })
     if (text) { book().sources.push({ name: text.slice(0, 40) + (text.length > 40 ? '…' : ''), text: text.slice(0, MAX_TEXT) }); save(); drawSources() }
@@ -91,8 +91,12 @@ export async function studyPage(root, ctx) {
       return null
     }
   }
-  const asked = () => { const q = question.value.trim(); if (q) { question.value = ''; ground('Question: ' + q) } }
-  question.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); asked() } }
+  const box = promptBox(ctx, { label: 'Ask your sources', placeholder: 'Ask about your sources', attach: addFiles, send: async q => (await ground('Question: ' + q)) !== null })
+  const research = async () => {
+    const q = box.area.value.trim()
+    if (!q) { box.area.focus(); return say('Type what to research first.') }
+    if ((await ground('Research this and explain it for a student, citing sources: ' + q, { search: true })) !== null) box.area.value = ''
+  }
   const makeCards = async () => {
     const out = await ground('Write 12 flashcards that cover the most important ideas. Format each exactly as:\nQ: question\nA: short answer')
     const list = out ? cards(out) : []
@@ -110,13 +114,14 @@ export async function studyPage(root, ctx) {
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Add files', onclick: () => files.click() }), files,
         el('button', { type: 'button', className: 'btn small', textContent: 'Paste text', onclick: paste }))),
     el('section', { className: 'study-mid' },
-      el('div', { className: 'row wrap' },
-        el('button', { type: 'button', className: 'btn small', textContent: 'Study guide', onclick: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Summarise', onclick: () => ground('Summarise the sources in 8 bullet points with citations.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Quiz me', onclick: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Flashcards', onclick: makeCards }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Research the web', onclick: () => { const q = question.value.trim(); if (!q) return say('Type what to research first.'); question.value = ''; ground('Research this and explain it for a student, citing sources: ' + q, { search: true }) } })),
-      el('div', { className: 'study-ask' }, question, el('button', { type: 'button', className: 'btn primary', textContent: 'Ask', onclick: asked })),
+      actions(ctx, [
+        { text: 'Quiz me', run: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
+        { text: 'Flashcards', run: makeCards },
+        { text: 'Summarise', icon: 'list', run: () => ground('Summarise the sources in 8 bullet points with citations.') },
+        { text: 'Study guide', icon: 'file', run: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
+        { text: 'Research the web', icon: 'search', run: research }
+      ]),
+      box,
       answer),
     el('aside', { className: 'study-right' }, el('h3', { textContent: 'Flashcards' }), deck, el('h3', { textContent: 'Notes' }), notes)))
   drawAll()

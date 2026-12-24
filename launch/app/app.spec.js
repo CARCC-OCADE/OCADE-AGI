@@ -1,7 +1,7 @@
 // The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, USER, moreTools } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -170,6 +170,7 @@ test('a Swarm task shows plain agent lanes, no stage box and no Take over', asyn
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Temporary chat' }).click()
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
   await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
@@ -210,6 +211,7 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
 test('web search answers cite their sources', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Search the web' }).click()
   await page.fill('#prompt', 'What happened today?')
   await page.keyboard.press('Enter')
@@ -292,6 +294,7 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   const talk = page.getByRole('button', { name: 'Voice conversation' })
   await talk.click()
   await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
@@ -509,6 +512,7 @@ test('usage shows as a percentage of the window and the magic pen rewrites a rou
     await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
   }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Enhance prompt' }).click()
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
   expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
@@ -975,6 +979,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Voice conversation' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')

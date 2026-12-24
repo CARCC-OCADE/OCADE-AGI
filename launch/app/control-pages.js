@@ -1,6 +1,7 @@
 // The pages around OCADE Control: Permissions, Activity (with the time machine), and Skills (saved skills, teaching,
 // automations, Ask my PC). They read and change the person's own data through row-level security, or ask one of
 // their computers to act (device-actions.js).
+import { actions } from './ui.js'
 import { icon } from './icons.js'
 import { computers, run } from './device-actions.js'
 import { isInstalled, platform } from './install.js'
@@ -261,18 +262,20 @@ export async function skillsPage(root, ctx, id) {
 }
 function skillList(box, device) {
   const skills = device?.state?.skills || []
-  const run_ = (s, fields) => working('Run skill', async () => {
-    const values = Object.fromEntries(fields.map(([name, input]) => [name, input.value.trim()]).filter(([, v]) => v))
-    c.say(await run(c, device.id, 'skill', { id: s.id, values }, { wait: 15 * 60_000 }))
-  }, 'btn small primary')
   box.append(teachBox(device), skills.length ? split(skills, s => [s.name, `${s.steps} ${s.steps === 1 ? 'step' : 'steps'}${s.params.length ? ` · ${s.params.length} to fill in` : ''}`], s => {
     const fields = s.params.map(p => [p.name, h('input', { id: 'sk-' + p.name, value: p.default || '', maxLength: 200 }), p.label || p.name])
     return [h('h2', { textContent: s.name }), ...fields.map(([name, input, label]) => h('div', { className: 'stack' }, h('label', { htmlFor: 'sk-' + name, textContent: label }), input)),
-      h('div', { className: 'row' }, run_(s, fields), working('Share by link', () => shareSkill(device, s)),
-        working('Delete skill', async () => {
+      actions(c, [
+        { text: 'Run skill', main: true, run: async () => {
+          const values = Object.fromEntries(fields.map(([name, input]) => [name, input.value.trim()]).filter(([, v]) => v))
+          c.say(await run(c, device.id, 'skill', { id: s.id, values }, { wait: 15 * 60_000 }))
+        } },
+        { text: 'Share by link', run: () => shareSkill(device, s) },
+        { text: 'Delete skill', icon: 'trash', danger: true, run: async () => {
           if (!(await c.ask({ title: `Delete “${s.name}”?`, text: 'OCADE will use the AI model again for this job.', ok: 'Delete skill', danger: true }))) return
           c.say(await run(c, device.id, 'forget', { id: s.id }))
-        }, 'btn small danger')),
+        } }
+      ]),
       h('p', { className: 'muted fine', textContent: 'If an app changed, OCADE looks for the button by its name and corrects the skill. If that fails, the AI model finishes the job from that step.' })]
   }) : empty('No saved skills yet', 'Finish a task once and OCADE saves how it was done. Or teach it yourself above.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' })))
 }

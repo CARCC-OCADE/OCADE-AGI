@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { detectDevice, MOBILE_PLATFORMS } from './detect.js'
 import * as offline from './offline.js'
 import { icon } from './icons.js'
+import { contextMenu, keyLabel } from './ui.js'
 import { render as markdown } from './markdown.js'
 import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
@@ -85,6 +86,8 @@ function applyPrefs() {
   root.toggleAttribute('data-contrast', p.contrast)
   root.toggleAttribute('data-underline', p.underlineLinks)
   $('#app').classList.toggle('collapsed', !p.sidebar)
+  // Folded to icons, each one says its name.
+  for (const n of $$('.side-nav > :not(.side-group), .side-new, .side-link')) n.title = p.sidebar ? '' : n.textContent.replace(/(Ctrl|Beta|Not set up).*/s, '').trim()
   const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
   const toggle = $('#theme-toggle')
   toggle.replaceChildren(icon(dark ? 'sun' : 'moon', 18))
@@ -146,7 +149,7 @@ function ask({ title, text = '', ok = 'Continue', input, value = '', danger = fa
 }
 
 /** A menu anchored to a button; arrow keys move, Escape closes and returns focus. */
-function openMenu(anchor, items) {
+function openMenu(anchor, items, at) {
   const menu = $('#menu')
   menu.replaceChildren(
     ...items.filter(Boolean).map(item =>
@@ -154,10 +157,11 @@ function openMenu(anchor, items) {
         : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'menuitem', className: item.danger ? 'danger' : '', href: item.href || undefined,
           disabled: Boolean(item.disabled), title: item.hint || '', tabIndex: -1,
           onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '',
-          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
+          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text,
+          item.keys ? el('kbd', { textContent: keyLabel(item.keys) }) : ''))
   )
   menu.hidden = false
-  const box = anchor.getBoundingClientRect()
+  const box = at ? new DOMRect(at.x, at.y) : anchor.getBoundingClientRect() // a right click opens at the pointer
   const { width, height } = menu.getBoundingClientRect()
   menu.style.left = Math.max(8, Math.min(box.left, innerWidth - width - 8)) + 'px'
   menu.style.top = (box.bottom + height + 8 > innerHeight ? Math.max(8, box.top - height - 4) : box.bottom + 4) + 'px'
@@ -179,6 +183,9 @@ $('#menu').onkeydown = e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
     items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    items.at(e.key === 'Home' ? 0 : -1)?.focus()
   } else if (e.key === 'Escape' || e.key === 'Tab') {
     e.preventDefault()
     closeMenu()
@@ -392,6 +399,7 @@ $('#sidebar').addEventListener('click', e => {
   if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
 })
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
+$('#tools').onclick = e => e.currentTarget.setAttribute('aria-expanded', String($('#composer').classList.toggle('tools')))
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#history-filter').oninput = () => renderHistory()
@@ -448,7 +456,7 @@ function historyRow(c) {
   const row = el('div', { className: 'convo' + (c.id === state.conv?.id ? ' current' : '') },
     el('a', { href: `#/${c.mode}/${c.id}`, title: c.title }, c.pinned ? icon('pin', 13) : '', el('span', { textContent: c.title }), running ? el('span', { className: 'pill run', textContent: 'Working' }) : ''),
     iconButton('more', 'Options for ' + c.title, e => openMenu(e.currentTarget, conversationMenu(c)), { ariaHasPopup: 'menu' }))
-  return row
+  return contextMenu(ctx, row, () => conversationMenu(c))
 }
 export function conversationMenu(c) {
   const s = state.store
