@@ -6,7 +6,7 @@ name: Device tests
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/**']
+    branches: ['claude/**', 'device-test/**']
     paths: ['apps/companion/**', 'apps/android/**', 'launch/**', 'supabase/**', '.github/workflows/device-tests.yml']
 
 concurrency:
@@ -126,7 +126,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36]
+        # Android 8 (the oldest the app installs on) to the newest, and the smallest and largest screens.
+        include:
+          - { api: 26, profile: pixel }
+          - { api: 28, profile: pixel }
+          - { api: 29, profile: pixel }
+          - { api: 30, profile: pixel }
+          - { api: 31, profile: pixel }
+          - { api: 33, profile: pixel }
+          - { api: 34, profile: pixel }
+          - { api: 35, profile: pixel }
+          - { api: 36, profile: pixel }
+          - { api: 36, profile: small_phone }
+          - { api: 36, profile: pixel_9_pro_xl }
+          - { api: 36, profile: pixel_tablet }
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
@@ -160,6 +173,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: ${{ matrix.api }}
+          profile: ${{ matrix.profile }}
           arch: x86_64
           target: google_apis
           disable-animations: true
