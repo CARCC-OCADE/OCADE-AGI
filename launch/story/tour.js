@@ -80,8 +80,13 @@ export function createTour(sections, ticker) {
   }
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, input, { passive: true })
   addEventListener('resize', measure)
+  // On a phone the control lies over the text, so it steps aside while the page rests and returns with the next scroll.
+  let rest
   addEventListener('scroll', () => {
     progress()
+    button.classList.remove('resting')
+    clearTimeout(rest)
+    rest = setTimeout(() => button.classList.add('resting'), 2500)
     if (!playing) show()
   }, { passive: true })
   // Only a visitor still on the untouched first screen gets the automatic start.

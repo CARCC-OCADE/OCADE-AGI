@@ -258,8 +258,10 @@ export async function render(art, room, pointer) {
   // Same-origin images load without CORS so the request matches the one the
   // stylesheet already made instead of downloading the image a second time.
   const loader = new TextureLoader().setCrossOrigin(undefined)
+  // The stylesheet has already fetched the artwork as AVIF; drawing from the same file saves a second download.
   async function texture(name) {
-    const t = await loader.loadAsync('/investor-assets/' + name + '.webp')
+    const seen = getComputedStyle(name === 'world' ? art : room).backgroundImage.match(/"([^"]+\.avif[^"]*)"/)?.[1]
+    const t = await loader.loadAsync(seen ?? '/investor-assets/' + name + '.webp').catch(() => loader.loadAsync('/investor-assets/' + name + '.webp'))
     // Decode off the main thread, then upload once, before the first frame needs it.
     await t.image.decode?.().catch(() => {})
     t.colorSpace = SRGBColorSpace
@@ -338,7 +340,7 @@ export async function render(art, room, pointer) {
     if (!target && night) {
       const box = room.getBoundingClientRect()
       if (box.top < innerHeight && box.bottom > 0) target = room
-      covered = box.top <= 0 && box.bottom >= innerHeight
+      covered = box.top <= 0 && box.bottom >= innerHeight && !(room.style.opacity < 1)
     }
     uniforms.time.value = time
     // Behind the page: every frame, except that a phone or a slow computer draws half of them while the scene only drifts.
@@ -369,7 +371,7 @@ export async function render(art, room, pointer) {
     yaw += ((pointer.x - 0.5) * 0.11 - yaw) * 0.055
     pitch += ((pointer.y - 0.5) * 0.06 - pitch) * 0.055
     if (target === art) {
-      art.style.opacity = 1
+      art.style.opacity = art.dataset.fade ?? 1
       uniforms.pointer.value = [
         ((pointer.x * innerWidth - rect.left) * W) / rect.width,
         (-(pointer.y * innerHeight - rect.top) * H) / rect.height

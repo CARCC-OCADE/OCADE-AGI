@@ -18,7 +18,7 @@ export const legalLinks = [
 
 const columns = [
   ['Product', [['/app', 'OCADE Preview'], ['/docs/', 'Documentation']]],
-  ['Company', [['/#research', 'Research'], ['/#roadmap', 'Roadmap'], ['/#team', 'Team'], ['/#invest', 'Investors']]],
+  ['Company', [['/#research', 'Research'], ['/#roadmap', 'Roadmap'], ['/#team', 'Team'], ['/#invest', 'Invest']]],
   ['Legal', legalLinks]
 ]
 const list = links => `<ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>`

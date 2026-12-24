@@ -125,14 +125,21 @@ const shapes = {
     }
     return [(t - 0.5) * 15, Math.cos(a) * 1.4 + spread(0.1), Math.sin(a) * 1.4 - 1.5 + spread(0.1)]
   },
-  // Five rising columns.
-  funds(i) {
-    const bar = i % 5,
-      top = 1.5 + bar * 0.75,
+  // A core inside three crossed rings, one for each safety principle.
+  safety(i) {
+    if (i % 4 === 0) {
+      const up = spread(2),
+        flat = Math.sqrt(1 - up * up),
+        a = rand() * TAU
+      return [Math.cos(a) * flat * 0.8, up * 0.8, Math.sin(a) * flat * 0.8]
+    }
+    const ring = i % 4,
       a = rand() * TAU,
-      cap = rand() < 0.2,
-      r = cap ? Math.sqrt(rand()) * 0.55 : 0.55
-    return [(bar - 2) * 2.4 + Math.cos(a) * r, cap ? top - 2.7 : rand() * top - 2.7, Math.sin(a) * r - 2]
+      r = 1.35 + ring * 0.42 + spread(0.07),
+      tilt = ring * 1.05
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r * Math.cos(tilt)
+    return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt), Math.sin(a) * r * Math.sin(tilt)]
   },
   // A globe of people and links.
   team(i, n) {
@@ -162,8 +169,8 @@ const poses = {
   research: [0, 0, 1, 1, 0],
   roadmap: [0, 0.1, 1, 0.5, 0.1],
   today: [0, 0, 1, 0.8, 0],
-  milestones: [0, -2.65, 0.92, 0.75, 0],
-  funds: [0, 0, 1, 0.42, 0.25],
+  milestones: [0, -3.05, 0.85, 0.75, 0],
+  safety: [2.9, 0, 1.05, 0.95, 1.2],
   team: [3, 0, 1, 0.75, 1.2],
   studio: [0, 0, 1, 0.6, 0.1],
   invest: [3.3, 0.1, 1, 0.9, 0.55],
@@ -177,7 +184,6 @@ const motions = {
   roadmap: [1, 0, 0, 0],
   today: [0, 0, 1, 0],
   milestones: [0, 1, 0, 0],
-  funds: [0, 0, 0.2, 0],
   signal: [0, 0, 0, 1],
   studio: [0, 0, 0, 1],
   continue: [0, 0, 0, 1]
@@ -344,13 +350,17 @@ function planets(detail) {
      lights=vec3(.25,.12,.5)*band;air=vec3(.72,.56,1.);`,
     `float heat=fbm(q*2.6+vec3(0.,time*.12,time*.08));float vein=1.-smoothstep(0.,.1,abs(heat-.47));
      base=mix(vec3(.02,.2,.15),vec3(.24,.85,.6),smoothstep(.25,.75,heat))+vein*vec3(.7,1.,.8);
-     lights=base*.75;air=vec3(.42,1.,.74);`
+     lights=base*.75;air=vec3(.42,1.,.74);`,
+    // The planet of the hero, whole again at the end of the page.
+    `float land=smoothstep(.4,.68,fbm(q*2.3));
+     base=mix(vec3(.008,.07,.055),vec3(.2,.82,.6),land*(.55+.45*noise3(q*19.)));
+     lights=vec3(.01,.06,.045);air=vec3(.36,1.,.74);`
   ]
   const sphere = new IcosahedronGeometry(1, detail),
     halo = new PlaneGeometry(3.4, 3.4),
     ring = new TorusGeometry(1.55, 0.012, 6, 96)
   return looks.map((look, i) => {
-    const uniforms = { time: { value: 0 }, air: { value: new Color(...[[0.3, 0.72, 1], [0.72, 0.56, 1], [0.42, 1, 0.74]][i]) } }
+    const uniforms = { time: { value: 0 }, air: { value: new Color(...[[0.3, 0.72, 1], [0.72, 0.56, 1], [0.42, 1, 0.74], [0.36, 1, 0.74]][i]) } }
     const body = new Mesh(
       sphere,
       new ShaderMaterial({
@@ -497,7 +507,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
       uniforms.burst.value = [poses[ids[chapter]][0], poses[ids[chapter]][1]]
       burstAt = time
     }
-    signal.update(time, { from: a, to: b, raw, eased, pointer })
+    signal.update(time, { from: a, to: b, eased, pointer, gap: (0.5 - (sections[i + 1].offsetTop - y) / innerHeight) * view.h, view })
     let [px, py, scale] = pose
     const narrow = Math.min(1, camera.aspect / 1.5)
     px *= narrow
@@ -507,7 +517,8 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     if (loop > 0) {
       const box = ringNode.getBoundingClientRect()
       const [rx, ry] = toWorld(box.left + box.width / 2, box.top + box.height / 2)
-      const size = ((box.width / innerWidth) * view.w) / 4.6
+      // The untransformed width: the box of a turning square grows and shrinks.
+      const size = (((ringNode.offsetWidth * (ringNode.dataset.zoom ?? 1)) / innerWidth) * view.w) / 4.6
       px += (rx - px) * loop
       py += (ry - py) * loop
       scale += (size - scale) * loop
@@ -529,7 +540,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     uniforms.tint.value.setRGB(...t1.map((v, k) => v + (t2[k] - v) * eased))
     uniforms.time.value = time
     uniforms.mixer.value = mixer
-    uniforms.bright.value = pose[3] * (0.35 + 0.65 * narrow)
+    uniforms.bright.value = pose[3] * (0.2 + 0.8 * narrow)
     uniforms.travel.value = at * 1.6
     uniforms.warp.value = Math.min(1.4, Math.abs(speed) * 0.35)
     uniforms.burstAge.value = time - burstAt
@@ -550,7 +561,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
 
     orbs.forEach((orb, k) => {
       orb.group.visible = false
-      if (!near) return
+      if (k < 3 ? !near : i < centres.length - 2) return
       const box = orbNodes[k].getBoundingClientRect()
       if (box.bottom < -80 || box.top > innerHeight + 80) return
       orb.group.visible = true

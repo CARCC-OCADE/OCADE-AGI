@@ -25,6 +25,19 @@ The screenshot loop is an ordinary look, think, act loop with perfect eyes; it a
 ran in these tests: both sides follow the same script, so the numbers show the hands and the number of AI calls, not
 how well a model plans.
 
+## Since the full run (24 December 2026)
+
+- New landing page: animated from start to end, no fundraising text, Invest is one mail link, Install app is first on phones.
+  Chrome on Linux, phone and desktop size: 21 passed, 7 skipped. Not measured: a real phone, Safari, Firefox, Lighthouse.
+- Phones: Install app on ocade.in, pictures for iPhone, "Let OCADE control this phone" only inside the installed app.
+- Android by cable is gone from the website, the Companion and the tests.
+- Pay, send, delete, install and password buttons are asked about in 21 more languages; in a language without words OCADE
+  asks once in each task. The words need a native speaker's review.
+- Chats: two open tabs no longer erase each other's chats, and sent text no longer comes back.
+- OPEN: the Android tests on versions 8 to 16 are not green. Run `51532988367`: 6 of 12 passed; Android 8, 9, 10, 12, 13 and one
+  of the four Android 16 runs had failing tests, one Android 16 run had no such screen in the emulator. Whether the app, the
+  tests or the emulators are the cause is not settled.
+
 ## Built and tested
 
 | Item | State | Evidence |
