@@ -247,6 +247,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 
 @media (max-width: 700px) {
   .composer-bar { flex-wrap: wrap; row-gap: 4px; }
+  .composer-bar .send { margin-left: auto; }
   .composer-bar .status { order: 9; flex-basis: 100%; }
 }
 
@@ -303,6 +304,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; color: var(--ink-2); }
+.install-steps { gap: 14px; } .install-steps svg { display: block; max-width: 100%; margin-top: 8px; }
 .skeleton { height: 52px; background: linear-gradient(90deg, var(--sunken), var(--hover), var(--sunken)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--r); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -1535,13 +1537,6 @@ button.side-link { width: 100%; text-align: start; }
 .task-part { margin: 0 0 6px; font-size: .9rem; color: var(--ink-2); }
 .stop-all { width: 100%; }
 .ff-change { align-items: flex-start; overflow-wrap: anywhere; }
-.control-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); border-radius: var(--r-lg); background: var(--sunken); position: sticky; top: 0; z-index: 3; }
-.control-bar strong { flex: 1; min-width: 0; }
-.phone-stage { display: grid; grid-template-columns: minmax(200px, 340px) 1fr; gap: 20px; align-items: start; }
-.phone-screen { width: 100%; height: auto; aspect-ratio: 9 / 19; background: #000; border-radius: 18px; border: 1px solid var(--line-2); touch-action: none; display: block; }
-.phone-screen:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.phone-keys { justify-content: center; margin-top: 10px; }
-.phone-elements { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden auto; max-height: 60vh; }
 @media (max-width: 720px) {
   .split { grid-template-columns: 1fr; border: 0; border-radius: 0; min-height: 0; }
   .split-list { border: 1px solid var(--line); border-radius: var(--r-lg); max-height: none; }
@@ -1549,8 +1544,7 @@ button.side-link { width: 100%; text-align: start; }
   .split.open .split-list { display: none; }
   .split.open .split-detail { display: grid; }
   .split-back { display: inline-flex; }
-  .before-after, .phone-stage { grid-template-columns: 1fr; }
-  .phone-stage > :first-child { max-width: 300px; margin: 0 auto; width: 100%; }
+  .before-after { grid-template-columns: 1fr; }
   .permission { flex-wrap: wrap; }
   .permission .grow { flex-basis: calc(100% - 40px); }
   .page-head .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }

@@ -29,7 +29,6 @@ import { watchRelease } from './release.js'
 import { activityPage, permissionsPage, skillsPage, speedCard } from './control-pages.js'
 import { isAction } from './device-actions.js'
 import { startSync, syncOn } from './sync.js'
-import { usbPage } from './usb.js'
 import { watchCrashes } from './crash.js'
 import { mountVoice, spoken } from './voice.js'
 import { addPlace, placeOf } from './nearby.js'
@@ -105,7 +104,7 @@ if (intro) {
   $('#boot').classList.add('intro')
 }
 const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
-mountInstallButton(ctx, $('#install-app'))
+for (const node of document.querySelectorAll('[data-install]')) mountInstallButton(node, say)
 
 // Safari sends the Enter that only accepts a Hindi, Japanese or Chinese suggestion as a plain Enter (key code 229).
 addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.stopImmediatePropagation() }, true)
@@ -333,7 +332,7 @@ $('#code-form').onsubmit = async e => {
 
 // Full-page workspaces beside the chats, each its own module.
 // Full-page views around OCADE Control: (page, ctx, id).
-const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage, usb: usbPage }
+const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
 // Links that do something once instead of showing a page: app shortcuts, shares and notifications.
 const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
 const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
@@ -1323,8 +1322,8 @@ function taskFinished(t) {
   // Phones (iPhone and Android) allow notifications only through the service worker.
   navigator.serviceWorker?.ready.then(r => r.showNotification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/investor-assets/icon-192.png', tag: t.id, data: { task: t.id } })).catch(() => {})
 }
-const { pair, approve } = connectFlow(ctx, { api, route })
-Object.assign(ctx, { pair, approveConnect: approve })
+const { pair, pairThis, approve } = connectFlow(ctx, { api, route })
+Object.assign(ctx, { pair, controlPhone: pairThis, approveConnect: approve })
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
 addEventListener('keydown', e => {
@@ -1676,7 +1675,7 @@ const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
-  ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Android phone by USB', () => go('#/usb'), 'phone'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
+  ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],

@@ -1,12 +1,14 @@
-# OCADE for Android
+# OCADE Control for Android
 
-One icon, one app. It opens [ocade.in/app](https://ocade.in/app) full screen as a Trusted Web Activity, so the screens
+Optional. People use OCADE on a phone as the web app: open ocade.in, tap **Install app**, sign in once. A web app cannot
+control other apps, so this small app adds that part. It opens [ocade.in/app](https://ocade.in/app) full screen as a Trusted Web Activity, so the screens
 update with the website and Google sign-in works. Only the small control part (reading the screen as text and pressing
 buttons through Accessibility) is in this app and needs an app update.
 
 ## How a phone connects
 
-1. In ocade.in/app on the phone: **Connect a device**, **Download OCADE app**, open it.
+1. In the installed web app: **Connected devices**, **Let OCADE control this phone**, **Download OCADE Control**, open it.
+   The button is not shown before the web app is installed.
 2. The app opens the web app. Signing in there connects the phone. No code is shown or typed.
 3. The app shows the remaining steps with pictures, opens the right settings page for each and ticks it off when Android
    says it is done: restricted settings (Android 13 and later, for apps from outside the Play Store) and Accessibility.
@@ -55,7 +57,7 @@ passwords, Stop, a restart, removal and speed. Without a phone it skips and says
 
 ```bash
 gradle -p apps/android assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
-DENO=$(which deno) COMPANION_PYTHON=$(which python3) node --test apps/android/emulator.test.mjs
+DENO=$(which deno) node --test apps/android/emulator.test.mjs
 ```
 
 The phone reaches the server through `adb reverse`, which the test sets up. `ANDROID_SERIAL` picks one of several phones, and

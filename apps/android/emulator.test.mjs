@@ -3,8 +3,8 @@
 //   DENO=/path/to/deno node --test apps/android/emulator.test.mjs
 // The phone reaches this computer through `adb reverse`, so 127.0.0.1 is the server on both sides. 10.0.2.2 would only
 // work on an emulator, and not for the instant channel: the server gives its own address, 127.0.0.1, for that.
-// ADB (default adb), ANDROID_SERIAL (which phone), APK, COMPANION_PYTHON (adds the cable test), SLOW=4 (waits four times
-// as long, for an emulator without KVM; the limit for Stop never changes). The phone's language must be English.
+// ADB (default adb), ANDROID_SERIAL (which phone), APK, SLOW=4 (waits four times as long, for an emulator without KVM; the
+// limit for Stop never changes). The phone's language must be English.
 // It clears the debug app's data, and at the end puts the phone's Accessibility and screen settings back.
 //
 // `uiautomator dump` makes Android switch every accessibility service off for a moment. So it reads OCADE's own setup
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const PORT = 54621, APP = 'in.ocade.bubble', SERVICE = `${APP}/${APP}.OcadeService`
-const ADB = process.env.ADB || 'adb', SLOW = Number(process.env.SLOW || 1), PYTHON = process.env.COMPANION_PYTHON
+const ADB = process.env.ADB || 'adb', SLOW = Number(process.env.SLOW || 1)
 const APK = process.env.APK || fileURLToPath(new URL('app/build/outputs/apk/debug/app-debug.apk', import.meta.url))
 const BUILD = `gradle -p apps/android assembleDebug -Papi=http://127.0.0.1:${PORT}/functions/v1/ocade-app/`
 
@@ -207,7 +207,7 @@ test('an expired link and a used one both say what to do next', { skip }, async 
   for (const claim of [late, used]) {
     await sh(`am force-stop ${APP}`)
     await openLink(claim)
-    await until(async () => /That link has expired or was already used\. In OCADE, tap Connect a device again\./.test(words(await dump())), 'the message about the link')
+    await until(async () => /That link has expired or was already used\. In OCADE, open Connected devices and tap Let OCADE control this phone again\./.test(words(await dump())), 'the message about the link')
     assert.equal(await stored(), '')
   }
 })
@@ -222,7 +222,7 @@ test('the setup screen ticks what is done, and says that OCADE is not an accessi
   const off = await setupScreen()
   assert.match(off, /^Set up phone control$/m)
   assert.match(off, /^Sign in, done$/m)
-  assert.match(off, /^Turn on OCADE in Accessibility, not done yet$/m)
+  assert.match(off, /^Turn on OCADE Control in Accessibility, not done yet$/m)
   assert.match(off, /It is not an accessibility tool\./)
   assert.match(off, /^Open Accessibility$/m)
   assert.match(off, /^Notifications \(optional\), (done|not done yet)$/m)
@@ -231,7 +231,7 @@ test('the setup screen ticks what is done, and says that OCADE is not an accessi
   await accessibility(true)
   const on = await setupScreen()
   assert.match(on, /^This phone is ready$/m)
-  assert.match(on, /^Turn on OCADE in Accessibility, done$/m)
+  assert.match(on, /^Turn on OCADE Control in Accessibility, done$/m)
   assert.doesNotMatch(on, /not an accessibility tool|^Open Accessibility$/m)
   await until(async () => s.psql(`select state->'permissions'->>'accessibility' from public.ocade_app_devices where id = '${phone.id}'`) === 'allowed', 'the permission on the website', 90000)
 })
@@ -382,39 +382,6 @@ test('speed: 20 times tap, then read the next screen', { skip }, async () => {
   took.sort((a, b) => a - b)
   assert.equal(took.length, 20)
   console.log(`SPEED tap and read_screen on the phone: median ${((took[9] + took[10]) / 2).toFixed(0)} ms, slowest ${took[19]} ms, 20 runs, no model time`)
-})
-
-// ---------- the cable ----------
-const CABLE = `
-import json, sys, time
-from ocade_companion.android import ADB, tools_for
-serial, path, limit, page = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4].split("|")
-adb = ADB(serial, path)
-adb.start()
-run = tools_for(adb)
-def look(wanted):
-    end = time.monotonic() + limit
-    while time.monotonic() < end:
-        ok, out = run("read_screen", {})
-        index = next((i for i, item in enumerate(adb.items) if item["label"] in wanted), None) if ok else None
-        if index is not None:
-            return index, len(adb.items)
-    sys.exit("never saw " + str(wanted) + ": " + out)
-opened = run("open_app", {"name": "settings"})
-index, elements = look(page)
-tapped = run("tap", {"index": index})
-look(["Navigate up", "Back"])
-print(json.dumps({"opened": opened, "elements": elements, "tapped": tapped}))
-`
-test("the Companion's cable path reads and taps the same phone", { skip: skip || (!PYTHON && 'COMPANION_PYTHON is not set') }, async () => {
-  await cleanSettings()
-  const serial = (await adb('get-serialno')).trim()
-  const env = { ...process.env, PYTHONPATH: fileURLToPath(new URL('../companion', import.meta.url)) }
-  const { stdout } = await run(PYTHON, ['-c', CABLE, serial, ADB, String(90 * SLOW), PAGE], { env, timeout: 300000 * SLOW })
-  const got = JSON.parse(stdout.trim().split('\n').at(-1))
-  assert.deepEqual(got.opened, [true, 'opened com.android.settings'])
-  assert.ok(got.elements > 3)
-  assert.equal(got.tapped[0], true)
 })
 
 // ---------- leaving ----------

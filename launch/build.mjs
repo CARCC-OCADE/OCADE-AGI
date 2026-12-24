@@ -26,8 +26,6 @@ const appBundle = await build({
 const engineBundle = await build({ entryPoints: ['app/engine.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 // PDF tools (pdf-lib) load only when the Business studio opens.
 const pdfBundle = await build({ entryPoints: ['app/pdf-tools.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
-// Phone control over USB (Tango, ya-webadb, MIT) loads only when a phone is connected by cable.
-const usbBundle = await build({ entryPoints: ['app/usb-adb.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 // MADEE's editor (CodeMirror) loads only when MADEE opens; three.js only when a MADEE project imports it. The
 // preview sandbox has no network, so these libraries are handed to it as text and mapped with an import map.
 const codeBundle = await build({ entryPoints: ['app/code-editor.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
@@ -38,7 +36,7 @@ const libs = {
 }
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
-const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(usbBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -88,15 +86,6 @@ add('favicon.ico', 'image/x-icon', Buffer.concat([ico, favicon32]))
 add('apple-touch-icon.png', 'image/png', await png(touchIcon, 180))
 add('icon-192.png', 'image/png', await png(touchIcon, 192))
 add('icon-512.png', 'image/png', await png(touchIcon, 512))
-add('site.webmanifest', 'application/manifest+json', JSON.stringify({
-  name: 'OCADE', short_name: 'OCADE', start_url: '/app', scope: '/', display: 'standalone',
-  background_color: '#070b0a', theme_color: '#070b0a',
-  icons: [
-    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
-  ]
-}))
 add('release.txt', 'text/plain', release)
 add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
 // Headings: Instrument Serif (21 KB a style, preloaded). Handwritten notes: Caveat, fetched only when shown.
@@ -184,8 +173,6 @@ writeFileSync(
     JSON.stringify(pdfBundle.outputFiles[0].text) +
     ',codeJs=' +
     JSON.stringify(codeBundle.outputFiles[0].text) +
-    ',usbJs=' +
-    JSON.stringify(usbBundle.outputFiles[0].text) +
     ',libJs=' +
     JSON.stringify(libs) +
     ',appVersion=' +

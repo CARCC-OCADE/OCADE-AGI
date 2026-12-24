@@ -1,10 +1,9 @@
-"""ocade-companion [--workspace DIR] [--iphone [WDA_URL] | --android [SERIAL]] [tray | connect [LINK] | once | serve | skill NAME | stop | ci [--swarm] GOAL_FILE]
+"""ocade-companion [--workspace DIR] [--iphone [WDA_URL]] [tray | connect [LINK] | once | serve | skill NAME | stop | ci [--swarm] GOAL_FILE]
 
 connect with no LINK opens ocade.in to connect this computer; with an ocade://connect link (what the
 browser passes) it connects at once. Then the tray starts, unless it is already running.
 skill runs a saved skill with no internet and no model. stop halts everything the tray is doing.
 
---android drives an Android phone over adb (USB debugging; SERIAL picks one of several).
 --iphone drives an iPhone attached to this computer through WebDriverAgent (default http://127.0.0.1:8100);
 it is connected as its own phone device and `serve` keeps it answering tasks."""
 
@@ -22,9 +21,6 @@ from . import screen, tools
 from .agent import run_task
 from .client import ApiError, Device, call
 from .wake import Wake
-
-
-COMMANDS = {"tray", "connect", "once", "serve", "skill", "stop", "ci"}
 
 
 def github_oidc() -> str:
@@ -147,19 +143,6 @@ def main() -> int:
             wda = WDA(url)
             wda.start()
             runner = tools_for(wda)
-        args = args or ["serve"]
-    elif args[:1] == ["--android"]:
-        serial = args[1] if len(args) > 1 and args[1] not in COMMANDS else ""
-        args = args[2:] if serial else args[1:]
-        from .android import ADB
-        from .android import tools_for as android_tools
-        from .client import config_dir
-
-        device = Device(config_dir() / "android.json")
-        if args[:1] != ["connect"]:
-            adb = ADB(serial)
-            adb.start()
-            runner = android_tools(adb)
         args = args or ["serve"]
     args = args or ["tray"]
     if args[0] == "tray":
