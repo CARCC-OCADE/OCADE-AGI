@@ -86,8 +86,11 @@ function applyPrefs() {
   root.toggleAttribute('data-contrast', p.contrast)
   root.toggleAttribute('data-underline', p.underlineLinks)
   $('#app').classList.toggle('collapsed', !p.sidebar)
-  // Folded to icons, each one says its name.
+  // Folded to icons, each one says its name, and the one button that folds the side bar opens it again.
   for (const n of $$('.side-nav > :not(.side-group), .side-new, .side-link')) n.title = p.sidebar ? '' : n.textContent.replace(/(Ctrl|Beta|Not set up).*/s, '').trim()
+  const fold = $('.side-head [data-action=toggle-sidebar]')
+  fold.ariaLabel = p.sidebar ? 'Close sidebar' : 'Open sidebar'
+  fold.title = fold.ariaLabel + ' (Ctrl+Shift+S)'
   const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
   const toggle = $('#theme-toggle')
   toggle.replaceChildren(icon(dark ? 'sun' : 'moon', 18))
@@ -400,6 +403,17 @@ $('#sidebar').addEventListener('click', e => {
 })
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
 $('#tools').onclick = e => e.currentTarget.setAttribute('aria-expanded', String($('#composer').classList.toggle('tools')))
+// Folded to icons, each group is one button that opens its list beside it.
+for (const title of $$('.side-group')) {
+  const name = title.querySelector('span')?.textContent || title.textContent
+  const links = []
+  for (let n = title.nextElementSibling; n && !n.matches('.side-group'); n = n.nextElementSibling) links.push(n)
+  const { icon: glyph } = links.find(n => n.dataset.icon).dataset
+  title.append(iconButton({ library: 'folder', code: 'apps', devices: 'plug', chart: 'shield' }[glyph] || glyph, name, e => {
+    const box = e.currentTarget.getBoundingClientRect()
+    openMenu(e.currentTarget, [{ label: name }, ...links.map(a => ({ text: a.firstElementChild.nextSibling.textContent.trim(), icon: a.dataset.icon, href: a.getAttribute('href') }))], { x: box.right + 8, y: box.top - 4 })
+  }, { ariaHasPopup: 'menu', className: 'icon-btn side-fly' }))
+}
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#history-filter').oninput = () => renderHistory()

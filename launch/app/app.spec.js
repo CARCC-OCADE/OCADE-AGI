@@ -906,7 +906,6 @@ test('an answer downloads as Markdown or Word, and a chat continues as a Control
 test('Study: sources answer with citations, flashcards turn over, notes are kept', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/study')
-  await page.getByRole('button', { name: 'Add files' }).click()
   await page.locator('.study input[type=file]').setInputFiles({ name: 'plants.txt', mimeType: 'text/plain', buffer: Buffer.from('Photosynthesis happens in chloroplasts and makes glucose and oxygen.') })
   await expect(page.getByRole('list', { name: 'Sources' })).toContainText('S1 · plants.txt')
   await page.getByLabel('Ask your sources').fill('Where does photosynthesis happen?')

@@ -1061,6 +1061,8 @@ export default {
   "More actions": "और काम",
   "Ask about your sources": "अपने स्रोतों के बारे में पूछें",
   "Type what to research first.": "पहले लिखें कि किस पर शोध करना है।",
+  "Add your notes or PDFs, then ask": "अपने नोट्स या PDF जोड़ें, फिर पूछें",
+  "No sources yet.": "अभी कोई स्रोत नहीं है।",
   "More tools": "और साधन",
   "Tick all": "सब चुनें",
   "Untick all": "सब हटाएँ",

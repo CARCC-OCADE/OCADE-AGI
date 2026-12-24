@@ -410,7 +410,7 @@ export function revokeSection(ctx) {
       const { error } = await c.sb.rpc('ocade_app_revoke_all')
       if (error) return c.say('Nothing was changed. Check your connection and try again.')
       await c.signOutEverywhere()
-    }, 'btn small danger', { disabled: !c.state.session || !navigator.onLine }))))
+    }, 'btn small danger grave', { disabled: !c.state.session || !navigator.onLine }))))
 }
 
 // ---------- the finished task's card ----------

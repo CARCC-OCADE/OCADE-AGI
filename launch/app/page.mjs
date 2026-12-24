@@ -38,6 +38,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <button class="icon-btn" data-action="toggle-sidebar" aria-label="Close sidebar" title="Close sidebar (Ctrl+Shift+S)" data-icon="sidebar"></button>
     </div>
     <button id="new-chat" class="side-new" type="button" data-icon="plus"><span>New chat</span><kbd>Ctrl Shift O</kbd></button>
+    <div class="side-scroll">
     <nav class="side-nav" aria-label="Main">
       <a href="#/online" data-nav="online" data-icon="chat">Online chat</a>
       <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a>
@@ -73,6 +74,7 @@ export const appHtml = (key, v) => `<!doctype html>
         <input id="history-filter" type="search" placeholder="Filter" autocomplete="off"></div>
       <div id="history" class="history-list"></div>
     </section>
+    </div>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <button id="install-app" class="side-link" type="button" data-icon="download" data-install hidden>Install app</button>

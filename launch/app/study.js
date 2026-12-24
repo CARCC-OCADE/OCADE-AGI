@@ -27,18 +27,22 @@ export async function studyPage(root, ctx) {
   const answer = el('div', { className: 'study-answer', ariaLive: 'polite' })
   const notes = el('ul', { className: 'study-notes', ariaLabel: 'Notes' })
   const deck = el('div', { className: 'study-deck' })
+  const deckTitle = el('h3', { textContent: 'Flashcards' })
+  const notesTitle = el('h3', { textContent: 'Notes' })
+  const bar = el('div')
   const picker = el('select', { ariaLabel: 'Notebook' })
 
-  const drawSources = () => sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
+  const drawSources = () => { drawTools(); sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
     el('label', {}, el('input', { type: 'checkbox', checked: s.on !== false, onchange: e => { s.on = e.target.checked; save() } }), el('span', { textContent: `S${i + 1} · ${s.name}` })),
     el('button', { type: 'button', className: 'link-btn', textContent: 'Remove', onclick: () => { book().sources.splice(i, 1); save(); drawSources() } }))),
-  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet. Add files or paste notes.' })]))
-  const drawNotes = () => notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
-    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } }))))
+  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet.' })])) }
+  const drawNotes = () => { notesTitle.hidden = notes.hidden = !book().notes.length; notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
+    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } })))) }
   let flip = 0
   const drawDeck = () => {
     const list = book().cards
-    if (!list.length) return deck.replaceChildren(el('p', { className: 'muted', textContent: 'Make flashcards from your sources to practise.' }))
+    deckTitle.hidden = deck.hidden = !list.length
+    if (!list.length) return
     flip = Math.min(flip, list.length - 1)
     const card = list[flip]
     const face = el('button', { type: 'button', className: 'study-card', textContent: card.q, ariaLabel: 'Flashcard: press to turn', onclick: () => { face.textContent = face.textContent === card.q ? card.a : card.q; face.classList.toggle('back') } })
@@ -66,7 +70,6 @@ export async function studyPage(root, ctx) {
     }
     save(); drawSources()
   }
-  const files = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => { await addFiles([...files.files]); files.value = '' } })
   const paste = async () => {
     const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source' })
     if (text) { book().sources.push({ name: text.slice(0, 40) + (text.length > 40 ? '…' : ''), text: text.slice(0, MAX_TEXT) }); save(); drawSources() }
@@ -91,7 +94,7 @@ export async function studyPage(root, ctx) {
       return null
     }
   }
-  const box = promptBox(ctx, { label: 'Ask your sources', placeholder: 'Ask about your sources', attach: addFiles, send: async q => (await ground('Question: ' + q)) !== null })
+  const box = promptBox(ctx, { label: 'Ask your sources', placeholder: 'Ask about your sources', action: 'Ask', attach: addFiles, send: async q => (await ground('Question: ' + q)) !== null })
   const research = async () => {
     const q = box.area.value.trim()
     if (!q) { box.area.focus(); return say('Type what to research first.') }
@@ -107,22 +110,28 @@ export async function studyPage(root, ctx) {
     say(`${list.length} flashcards ready.`)
   }
 
+  // What needs a source is offered once there is one.
+  const drawTools = () => {
+    const some = book().sources.length > 0
+    box.area.placeholder = some ? 'Ask about your sources' : 'Add your notes or PDFs, then ask'
+    bar.replaceChildren(actions(ctx, [
+      some && { text: 'Quiz me', run: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
+      some && { text: 'Flashcards', run: makeCards },
+      some && { text: 'Summarise', icon: 'list', run: () => ground('Summarise the sources in 8 bullet points with citations.') },
+      some && { text: 'Study guide', icon: 'file', run: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
+      { text: 'Paste text', icon: 'plus', run: paste },
+      { text: 'Research the web', icon: 'search', run: research }
+    ]))
+  }
+
   root.append(el('div', { className: 'study' },
     el('aside', { className: 'study-left' },
       el('div', { className: 'row' }, picker),
-      el('h3', { textContent: 'Sources' }), sourceList,
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Add files', onclick: () => files.click() }), files,
-        el('button', { type: 'button', className: 'btn small', textContent: 'Paste text', onclick: paste }))),
+      el('h3', { textContent: 'Sources' }), sourceList),
     el('section', { className: 'study-mid' },
-      actions(ctx, [
-        { text: 'Quiz me', run: () => ground('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
-        { text: 'Flashcards', run: makeCards },
-        { text: 'Summarise', icon: 'list', run: () => ground('Summarise the sources in 8 bullet points with citations.') },
-        { text: 'Study guide', icon: 'file', run: () => ground('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
-        { text: 'Research the web', icon: 'search', run: research }
-      ]),
+      bar,
       box,
       answer),
-    el('aside', { className: 'study-right' }, el('h3', { textContent: 'Flashcards' }), deck, el('h3', { textContent: 'Notes' }), notes)))
+    el('aside', { className: 'study-right' }, deckTitle, deck, notesTitle, notes)))
   drawAll()
 }

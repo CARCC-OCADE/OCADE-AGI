@@ -64,7 +64,7 @@ export function contextMenu(ctx, node, list) {
 
 /** The message box of a section: one text field, attach on the left, send on the right.
     `send(text, files)` runs with the box busy; it is emptied unless that returns false. Give `attach(files)` to take files at once. */
-export function promptBox(ctx, { label, placeholder, send, attach, accept, tools = [] }) {
+export function promptBox(ctx, { label, placeholder, send, attach, accept, tools = [], action = 'Send' }) {
   const { el, iconButton } = ctx
   const files = []
   const chips = el('div', { className: 'attachments' })
@@ -73,7 +73,7 @@ export function promptBox(ctx, { label, placeholder, send, attach, accept, tools
     iconButton('close', 'Remove ' + f.name, () => { files.splice(files.indexOf(f), 1); drawChips(); ready() }))))
   const take = list => { if (attach) attach([...list]); else { files.push(...list); drawChips(); ready() } }
   const pick = el('input', { type: 'file', multiple: true, accept: accept || '', hidden: true, ariaLabel: 'Attach files', onchange: () => { take(pick.files); pick.value = '' } })
-  const go = el('button', { type: 'submit', className: 'send', ariaLabel: 'Send', title: 'Send (Enter)', disabled: true }, icon('send', 18))
+  const go = el('button', { type: 'submit', className: 'send', ariaLabel: action, title: action + ' (Enter)', disabled: true }, icon('send', 18))
   const ready = () => { go.disabled = form.ariaBusy === 'true' || !(area.value.trim() || files.length) }
   const form = el('form', { className: 'composer prompt-box' }, chips, area,
     el('div', { className: 'composer-bar' }, iconButton('attach', 'Attach files', () => pick.click()), pick, ...tools, el('span', { className: 'grow' }), go))
