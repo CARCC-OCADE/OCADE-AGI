@@ -18,36 +18,56 @@ import urllib.request
 from pathlib import Path
 
 ACTIONS = ("open", "look", "click", "fill", "read", "back")
-START_LIMIT = 20.0  # seconds to wait for the browser to start
+START_LIMIT = 45.0  # seconds to wait for the browser to start
 LOAD_LIMIT = 20.0  # seconds to wait for a page to load
 MAX_TEXT = 6000
+FRESH = 600.0  # seconds a page left open still says something about the next task
 MAX_ITEMS = 80
 
 _lock = threading.Lock()
-_state: dict = {"process": None, "port": 0, "tabs": {}}
+_state: dict = {"process": None, "shown": None, "port": 0, "tabs": {}}
 
 # Finds an element by selector or by what a person sees, scrolls it into view and returns it.
 _FIND = """
-(target) => {
+(target, typing) => {
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  try { const hit = document.querySelector(target); if (hit) return hit; } catch (e) {}
+  // A plain word is what a person sees, not a tag: "Title" is a field, never <title>.
+  if (/[^a-z ]/i.test(target.trim())) try { const hit = document.querySelector(target); if (hit) return hit; } catch (e) {}
   const want = target.trim().toLowerCase();
   const words = (el) => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('placeholder'),
     el.getAttribute('title'), el.getAttribute('name'), el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.innerText]
     .filter(Boolean).map((w) => String(w).trim().toLowerCase());
-  const all = [...document.querySelectorAll('a,button,input,textarea,select,[role],[onclick],label,summary,[contenteditable]')].filter(seen);
-  const hit = all.find((el) => words(el).includes(want)) || all.find((el) => words(el).some((w) => w.includes(want)));
+  const all = [...document.querySelectorAll(typing ? 'input,textarea,select,[role=textbox],[role=searchbox],[role=combobox],label,[contenteditable]'
+    : 'a,button,input,textarea,select,[role],[onclick],label,summary,[contenteditable]')].filter(seen);
+  const hit = all.find((el) => words(el).includes(want)) || all.find((el) => words(el).some((w) => w.includes(want)))
+    || (/^[a-z]+[0-9]?$/.test(target.trim()) ? document.querySelector(target.trim()) : null);
   return hit && hit.tagName === 'LABEL' && hit.control ? hit.control : hit || null;
 }
 """
 
+# What the page itself says about an element: its words, whether it takes a secret, and whether its form sends.
+_FACTS = """
+const secret = (el) => el.type === 'password' || /cc-|one-time-code|password/.test(el.autocomplete || '')
+  || /passw|passcode|\\botp\\b|one.?time|verification code|cvv|cvc|card.?number/i.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' '));
+"""
+_PEEK = _FACTS + """
+  const form = el.form || el.closest('form');
+  const sends = !!form && (form.method || 'get').toLowerCase() !== 'get';
+  const search = !!form && (form.getAttribute('role') === 'search' || !!form.querySelector('input[type=search]'));
+  const submits = !!form && (el.type === 'submit' || el.tagName === 'BUTTON' && el.type !== 'button');
+  return { label: [el.innerText || el.value || '', el.getAttribute('aria-label') || '', el.title || '', el.querySelector?.('img[alt]')?.alt || '', el.querySelector?.('svg title')?.textContent || '', submits ? (form.getAttribute('aria-label') || '') : '',
+      (el.href || '').startsWith('mailto:') ? 'send' : ''].join(' ').trim().slice(0, 300),
+    secret: secret(el), posts: search ? false : form ? sends || !form.getAttribute('action') : true };
+"""
+
 _LOOK = """
 (() => {
+  FACTS
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const items = [...document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[contenteditable]')]
     .filter(seen).slice(0, LIMIT).map((el) => {
       const kind = el.tagName.toLowerCase() + (el.type ? `[${el.type}]` : '');
-      const name = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.value || '').trim().slice(0, 60);
+      const name = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || (secret(el) ? '' : el.value) || '').trim().slice(0, 60);
       return `${kind} ${JSON.stringify(name)}`;
     });
   return `${document.title} - ${location.href}\\n` + items.join('\\n');
@@ -86,17 +106,26 @@ def _start() -> int:
     process = _state["process"]
     if process is not None and process.poll() is None:
         return _state["port"]
+    _state["tabs"] = {}
+    _state["port"] = _launch("browser")
+    return _state["port"]
+
+
+def _launch(profile_name: str, headless: bool = True) -> int:
     from .client import config_dir
 
-    profile = config_dir() / "browser"
+    profile = config_dir() / profile_name
     profile.mkdir(parents=True, exist_ok=True)
     marker = profile / "DevToolsActivePort"
     _remove(marker)
-    args = [find_browser(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
+    args = [find_browser(), "--remote-debugging-port=0", f"--user-data-dir={profile}",
             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1366,900"]
+    if headless:
+        args.append("--headless=new")
     if getattr(os, "geteuid", lambda: 1)() == 0:
         args.append("--no-sandbox")  # Chromium refuses to start as root (containers, CI) with its sandbox
-    _state["process"] = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _state["process" if headless else "shown"] = process
     deadline = time.monotonic() + START_LIMIT
     while time.monotonic() < deadline:
         try:
@@ -104,11 +133,10 @@ def _start() -> int:
         except OSError:  # Windows: Chromium is still writing it
             lines = []
         if lines and lines[0].isdigit() and _answers(int(lines[0])):
-            _state["port"], _state["tabs"] = int(lines[0]), {}
-            return _state["port"]
+            return int(lines[0])
         time.sleep(0.05)
-    stop()
-    raise TimeoutError("the background browser did not start")
+    process.kill()
+    raise TimeoutError("the browser did not start")
 
 
 def _answers(port: int) -> bool:
@@ -147,7 +175,9 @@ def stop() -> None:
             process.wait(5)
         except subprocess.TimeoutExpired:
             process.kill()
-    _state.update(process=None, port=0, tabs={})
+    if _state["shown"] is not None and _state["shown"].poll() is None:
+        _state["shown"].terminate()  # the window opened for teaching
+    _state.update(process=None, shown=None, port=0, tabs={})
 
 
 def _http(port: int, path: str, method: str = "GET") -> dict:
@@ -162,9 +192,13 @@ class Tab:
     def __init__(self, socket_url: str) -> None:
         import websocket
 
+        self.address = socket_url
         self.socket = websocket.create_connection(socket_url, timeout=30, suppress_origin=True)
         self.next = 0
+        self.target = ""
         self.notes: list[str] = []
+        self.used = time.monotonic()
+        self.asked = ("", "")  # the element that brought up a confirm() box, and its question
         self.confirm = False  # how the next confirm() or prompt() dialog is answered
 
     def _post(self, method: str, **params) -> int:
@@ -173,9 +207,21 @@ class Tab:
         return self.next
 
     def send(self, method: str, **params) -> dict:
+        import websocket
+
+        from . import stop as halt
+
         want = self._post(method, **params)
+        self.socket.settimeout(0.25)
+        deadline = time.monotonic() + 30
         while True:
-            message = json.loads(self.socket.recv())
+            try:
+                message = json.loads(self.socket.recv())
+            except websocket.WebSocketTimeoutException:
+                halt.check()  # the panic stop does not wait for a slow page
+                if time.monotonic() > deadline:
+                    raise TimeoutError("the page did not answer") from None
+                continue
             if message.get("method") == "Page.javascriptDialogOpening":
                 self._answer(message["params"])
             if message.get("id") == want:
@@ -189,6 +235,8 @@ class Tab:
         the planner is told what was asked."""
         kind, text = dialog.get("type", ""), dialog.get("message", "")[:200]
         accept = kind in ("alert", "beforeunload") or self.confirm
+        if not accept:
+            self.asked = (self.target, text)
         self._post("Page.handleJavaScriptDialog", accept=accept)
         self.notes.append(f" [the page showed a {kind} {text!r}; OCADE answered {'OK' if accept else 'Cancel'}"
                           + ("" if accept else "; to answer OK, repeat the action with confirm true") + "]")
@@ -208,7 +256,13 @@ class Tab:
                     return
             except RuntimeError:
                 pass  # the page is mid-navigation
-            time.sleep(0.05)
+            _pause()
+
+
+def _pause() -> None:
+    from . import stop as halt
+
+    halt.sleep(0.05)
 
 
 def _tab(role: str) -> Tab:
@@ -222,10 +276,20 @@ def _tab(role: str) -> Tab:
         return tab
 
 
-def _element(tab: Tab, target: str, then: str):
+def visible_tab(url: str) -> Tab:
+    """A normal, visible browser window for teaching, separate from the hidden one."""
+    port = _launch("teach", headless=False)
+    target = next(t for t in _http(port, "/json/list") if t["type"] == "page")
+    tab = Tab(target["webSocketDebuggerUrl"])
+    tab.send("Page.enable")
+    _open(tab, url)
+    return tab
+
+
+def _element(tab: Tab, target: str, then: str, typing: bool = False):
     if not target.strip():
         raise ValueError("say which element: a CSS selector or the words on it")
-    found = tab.run(f"(() => {{ const el = ({_FIND})({json.dumps(target)}); if (!el) return null; "
+    found = tab.run(f"(() => {{ const el = ({_FIND})({json.dumps(target)}, {json.dumps(typing)}); if (!el) return null; "
                     f"el.scrollIntoView({{block: 'center'}}); {then} }})()")
     if found is None:
         raise LookupError(f"nothing on the page matches {target!r}; use look to see what is there")
@@ -277,7 +341,7 @@ def _open(tab: Tab, url: str, **_) -> str:
 
 
 def _look(tab: Tab, **_) -> str:
-    return tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)))[:MAX_TEXT]
+    return tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)).replace("FACTS", _FACTS))[:MAX_TEXT]
 
 
 def _click(tab: Tab, target: str = "", **_) -> str:
@@ -290,11 +354,14 @@ def _click(tab: Tab, target: str = "", **_) -> str:
 def _fill(tab: Tab, target: str = "", text: str = "", submit: bool = False, **_) -> str:
     setter = ("const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; "
               "if (el.isContentEditable) el.innerText = TEXT; "
+              "else if (el.tagName === 'SELECT') { const want = TEXT.trim().toLowerCase(); const all = [...el.options]; "
+              "const hit = all.find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want) || all.find((o) => o.text.toLowerCase().includes(want)); "
+              "if (!hit) throw new Error('no choice named ' + TEXT + '; choices: ' + all.map((o) => o.text).join(', ')); el.value = hit.value; } "
               "else Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, TEXT); "
               "el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); "
               "if (SUBMIT) { if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit(); } "
               "return el.name || el.id || el.tagName;").replace("TEXT", json.dumps(text)).replace("SUBMIT", json.dumps(submit))
-    name = _element(tab, target, setter)
+    name = _element(tab, target, setter, typing=True)
     if submit:
         time.sleep(0.05)
         tab.settle()
@@ -303,7 +370,7 @@ def _fill(tab: Tab, target: str = "", text: str = "", submit: bool = False, **_)
 
 def _read(tab: Tab, target: str = "", **_) -> str:
     if target:
-        return str(_element(tab, target, "return el.innerText || el.value || '';"))[:MAX_TEXT]
+        return str(_element(tab, target, _FACTS + "return el.innerText || (secret(el) ? '[hidden password]' : el.value) || '';"))[:MAX_TEXT]
     return str(tab.run("document.body ? document.body.innerText : ''"))[:MAX_TEXT]
 
 
@@ -312,6 +379,55 @@ def _back(tab: Tab, **_) -> str:
     time.sleep(0.05)
     tab.settle()
     return f"back at {tab.run('location.href')}"
+
+
+def facts(action: str, target: str = "", **_) -> dict:
+    """What the open page says about the element an action would touch: its label, site and whether it is a secret field."""
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    if tab is None or action == "open":
+        return {}
+    try:
+        found = _element(tab, target, _PEEK, typing=action == "fill") if action in ("click", "fill") and target.strip() else {}
+        if found and tab.asked[0] == target and tab.asked[1]:  # OK on "Delete everything?" is judged by that question
+            found["label"] = f"{found['label']} {tab.asked[1]}".strip()
+        return {**found, "url": tab.run("location.href")}
+    except (LookupError, RuntimeError):
+        return {}
+
+
+def text() -> str | None:
+    """Every word on this agent's page, None when it cannot be read. What is typed in a field is not among them."""
+    from . import stop as halt
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    try:
+        return str(tab.run("document.body ? document.body.innerText : ''")) if tab else None
+    except halt.Stopped:
+        raise
+    except Exception:  # health: allow BLE001 -- None says it: whoever asked must look again
+        return None
+
+
+def left_open() -> bool:
+    """True while this agent's page from the last few minutes is still there."""
+    from .tools import agent_role
+
+    tab, process = _state["tabs"].get(agent_role() or "OCADE"), _state["process"]
+    return tab is not None and process is not None and process.poll() is None and time.monotonic() - tab.used < FRESH
+
+
+def controls() -> list[tuple[str, str]]:
+    """(role, words) of every control on this agent's page, for finding one that moved or was renamed."""
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    if tab is None:
+        return []
+    lines = tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)).replace("FACTS", _FACTS)).split("\n")[1:]
+    return [(kind, json.loads(name)) for kind, name in (line.split(" ", 1) for line in lines if " " in line)]
 
 
 DO = {"open": _open, "look": _look, "click": _click, "fill": _fill, "read": _read, "back": _back}
@@ -328,7 +444,9 @@ def browser(action: str, url: str = "", target: str = "", text: str = "", submit
     from .tools import agent_role
 
     tab = _tab(agent_role() or "OCADE")
-    tab.confirm, tab.notes = confirm, []
+    tab.confirm, tab.notes, tab.target = confirm, [], target
+    if action != "look":
+        tab.used = time.monotonic()
     result = DO[action](tab, url=url, target=target, text=text, submit=submit)
     if action in ("open", "click", "fill", "back"):
         result += _clear_nags(tab)

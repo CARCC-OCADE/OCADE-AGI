@@ -24,9 +24,9 @@ CONNECTOR_FILE_MAX_BYTES = 20 * 1024 * 1024
 # account; a value outside this set is a contract break and fails validation.
 ConnectionStatus = Literal["pending", "active", "failed", "expired", "revoked", "inactive"]
 # Where the vendor's done page sends the browser after consent; the dev desktop registers ocade-dev://.
-ConnectorReturnTarget = Literal["ocade-desktop", "ocade-desktop-dev", "portal"]
+ConnectorReturnTarget = Literal["ocade-desktop", "ocade-desktop-dev"]
 # Who asked for a connect, so the gateway can attribute each minted link. The gateway sets
-# ``execute_link`` and ``portal`` itself; an older gateway ignores the field.
+# ``execute_link`` itself; an older gateway ignores the field.
 ConnectorInitiator = Literal["agent_tool", "desktop_page", "card_retry"]
 
 # Any string: a gateway newer than this client may add codes, and an unknown code still renders.
@@ -310,16 +310,6 @@ class ConnectorAccount(_Wire):
     disabled: bool = False
     created_at: str = Field(alias="createdAt")
     updated_at: str = Field(alias="updatedAt")
-
-
-class ConnectorAccountsResponse(_Wire):
-    accounts: list[ConnectorAccount]
-
-
-class RemovedConnectorAccount(_Wire):
-    connection_id: str = Field(alias="connectionId")
-    connector: str
-    status: Literal["removed"]
 
 
 class ConnectorConnectionsSummary(_Wire):

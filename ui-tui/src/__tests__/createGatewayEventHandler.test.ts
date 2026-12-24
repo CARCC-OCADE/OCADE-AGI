@@ -331,32 +331,6 @@ describe('createGatewayEventHandler', () => {
     expect(getTurnState().todos).toEqual([])
   })
 
-  it('opens a billing confirm dialog routing Nous to /topup', () => {
-    const appended: Msg[] = []
-    const ctx = buildCtx(appended)
-    const onEvent = createGatewayEventHandler(ctx)
-
-    onEvent({
-      payload: {
-        billing: {
-          billing_url: null,
-          is_nous: true,
-          message: 'out of credits',
-          model: 'm',
-          provider: 'nous',
-          provider_label: 'Nous Portal'
-        },
-        text: 'Billing or credits exhausted: ...'
-      },
-      type: 'message.complete'
-    } as any)
-
-    const { confirm } = getOverlayState()
-
-    confirm!.onConfirm()
-    expect(ctx.submission.submitRef.current).toHaveBeenCalledWith('/billing topup')
-  })
-
   it('deep-links a third-party provider billing page from the confirm dialog', () => {
     const appended: Msg[] = []
     const ctx = buildCtx(appended)
@@ -367,7 +341,6 @@ describe('createGatewayEventHandler', () => {
       payload: {
         billing: {
           billing_url: 'https://openrouter.ai/settings/credits',
-          is_nous: false,
           message: 'out of credits',
           model: 'm',
           provider: 'openrouter',
@@ -2363,20 +2336,20 @@ describe('createGatewayEventHandler', () => {
         const { handled } = serverRequest(
           'vault.save_login',
           {
-            origin: 'https://www.linkedin.com',
+            origin: 'https://www.example.com',
             session_id: 'sess',
-            site: 'www.linkedin.com'
+            site: 'www.example.com'
           },
           'save-9'
         )
 
         expect(handled).toBe(true)
         expect(getOverlayState().vaultSaveLogin).toEqual({
-          origin: 'https://www.linkedin.com',
+          origin: 'https://www.example.com',
           requestId: 'save-9',
-          site: 'www.linkedin.com'
+          site: 'www.example.com'
         })
-        expect(getUiState().status).toBe('save login for www.linkedin.com')
+        expect(getUiState().status).toBe('save login for www.example.com')
       })
 
       it('tears the card down on request.cancel, but only for the matching request', () => {

@@ -67,15 +67,6 @@ def _run_switch(
         )
 
 
-def test_bare_mimo_stays_on_nous_when_xiaomi_credentials_missing():
-    result = _run_switch(raw_input="mimo-v2.5", current_provider="nous")
-
-    assert result.success is True, result.error_message
-    assert result.target_provider == "nous"
-    assert result.new_model == "xiaomi/mimo-v2.5"
-    assert result.api_key == "nous-token"
-
-
 def test_bare_mimo_stays_on_openrouter_when_xiaomi_credentials_missing():
     result = _run_switch(raw_input="mimo-v2.5", current_provider="openrouter")
 
@@ -88,7 +79,7 @@ def test_bare_mimo_stays_on_openrouter_when_xiaomi_credentials_missing():
 def test_explicit_xiaomi_still_reports_missing_credentials():
     result = _run_switch(
         raw_input="mimo-v2.5",
-        current_provider="nous",
+        current_provider="openrouter",
         explicit_provider="xiaomi",
     )
 
@@ -101,7 +92,7 @@ def test_explicit_xiaomi_still_reports_missing_credentials():
 def test_bare_mimo_uses_xiaomi_when_credentials_available():
     result = _run_switch(
         raw_input="mimo-v2.5",
-        current_provider="nous",
+        current_provider="openrouter",
         runtime_resolver=_runtime_resolver_with_xiaomi,
     )
 

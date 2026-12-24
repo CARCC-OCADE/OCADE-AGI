@@ -63,9 +63,7 @@ function accountLabel(account: RelayLinkedAccount): string {
 /**
  * Team Gateway setup for a platform the relay's shared bot carries (#141546). On such an instance a
  * bot of the user's own is switched off at every gateway start, so setup is linking the user's chat
- * account to the shared bot: mint a one-time code, send `/link <code>` to the bot, done. A
- * Portal-managed agent takes links only from the Portal (a code minted here would bind nothing), so
- * there the card lists the linked accounts and points to the Portal.
+ * account to the shared bot: mint a one-time code, send `/link <code>` to the bot, done.
  */
 export function RelayLinkSetup({
   platform,
@@ -83,7 +81,6 @@ export function RelayLinkSetup({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [portalUrl, setPortalUrl] = useState<null | string>(null)
   // Accounts linked when the code was minted: only an id not in this set proves a new link.
   const linkedBefore = useRef<Set<string>>(new Set())
 
@@ -91,7 +88,6 @@ export function RelayLinkSetup({
     try {
       const response = await getRelayLinks(scopeProfile)
       const row = response.platforms.find(entry => entry.platform === platform.id)
-      setPortalUrl(response.managed_by === 'portal' ? (response.portal_url ?? null) : null)
       setAccounts(row?.accounts ?? [])
       setBotUrl(row?.bot_url ?? null)
       setError('')
@@ -254,16 +250,10 @@ export function RelayLinkSetup({
             <Badge variant="success">{r.badge}</Badge>
           </div>
           <p className="mt-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
-            {portalUrl ? r.managedIntro : r.intro(platform.name)}
+            {r.intro(platform.name)}
           </p>
         </div>
-        {portalUrl && (
-          <Button onClick={() => openExternalLink(portalUrl)} size="sm">
-            <ExternalLink />
-            {r.openPortal}
-          </Button>
-        )}
-        {!portalUrl && !link && (
+        {!link && (
           <Button disabled={busy} onClick={() => void start()} size="sm">
             <QrCode />
             {accounts && accounts.length > 0 ? r.linkAnother(platform.name) : r.link(platform.name)}
@@ -277,11 +267,9 @@ export function RelayLinkSetup({
           {accounts.map(account => (
             <div className="flex items-center justify-between gap-2" key={account.platformUserId}>
               <span className="truncate text-sm">{accountLabel(account)}</span>
-              {!portalUrl && (
-                <Button onClick={() => void unlink(account)} size="sm" variant="ghost">
-                  {r.unlink}
-                </Button>
-              )}
+              <Button onClick={() => void unlink(account)} size="sm" variant="ghost">
+                {r.unlink}
+              </Button>
             </div>
           ))}
         </div>

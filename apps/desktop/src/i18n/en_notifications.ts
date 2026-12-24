@@ -30,10 +30,6 @@ export const enNotifications = {
       label: 'Scheduled job results',
       description: 'A scheduled job finished and its result is in the Inbox.'
     },
-    credits: {
-      label: 'Credit alerts',
-      description: 'Credit access is paused or restored.'
-    },
     plugin: {
       label: 'Plugin notifications',
       description: 'A desktop plugin sent a notification while OCADE was in the background.'

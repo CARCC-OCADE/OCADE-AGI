@@ -13,7 +13,7 @@ import pytest
 from gateway.config import GatewayConfig, Platform
 from gateway.session import SessionSource, SessionStore
 
-OVERRIDE = {"model": "nous/hermes-4", "provider": "nous"}
+OVERRIDE = {"model": "ocade/ocade-5", "provider": "openrouter"}
 
 
 @pytest.fixture

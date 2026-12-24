@@ -24,18 +24,9 @@ class TestAuxProbeMode:
         assert isinstance(client, aux._AuxProbeClientStub)
         assert client.api_key == "k"
 
-    def test_probe_stub_never_cached(self):
-        import agent.auxiliary_client as aux
-
-        stub = aux._AuxProbeClientStub()
-        key = ("probe-test", False, "", "", "", (), False, "", None, "m")
-        aux._store_cached_client(key, stub, "m")
-        with aux._client_cache_lock:
-            assert key not in aux._client_cache
-
     @pytest.mark.parametrize("wrap", [False, True], ids=["bare-stub", "adapter-wrapped-stub"])
     def test_repeat_probes_stay_resolvable_and_never_cache(self, wrap):
-        """Probes go through _get_cached_client's inline store, not _store_cached_client,
+        """Probes go through _get_cached_client's inline store,
         so the stub (bare, or wrapped in a Codex adapter whose leaf is the stub) used to
         land under the runtime key; the next probe then hit _compat_model() on the stub
         and check_vision_requirements() flipped to False for the process (#87654).
@@ -95,7 +86,7 @@ class TestVisionCheckUsesProbeMode:
 
         def fake_resolver(*a, **k):
             states.append(aux._aux_probe_active())
-            return ("nous", aux._AuxProbeClientStub(), "m")
+            return ("openrouter", aux._AuxProbeClientStub(), "m")
 
         with patch.object(aux, "resolve_vision_provider_client", fake_resolver):
             assert vision_tools.check_vision_requirements() is True

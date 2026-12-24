@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { EMPTY_POLICY, joinHostedConnectors, joinLocalServers } from './data/join'
-import { cardKey, deriveCards } from './derive'
+import { joinLocalServers } from './data/join'
+import { cardKey, deriveCards, hostedWay } from './derive'
+import type { HostedConnectorInput } from './types'
 
-const LINEAR = { category: 'work', description: 'Issues', name: 'Linear', slug: 'linear' }
+const LINEAR: HostedConnectorInput = { connected: false, enabled: true, slug: 'linear' }
 
 function cardsFor(localStatus: 'needs-auth' | 'ok') {
-  const hosted = joinHostedConnectors({ accounts: [], catalog: [LINEAR], list: [], policy: EMPTY_POLICY })
-
   const local = joinLocalServers({
     servers: { linear: { auth: 'oauth', url: 'https://mcp.linear.app/mcp' } },
     status: { linear: localStatus }
   })
 
-  return deriveCards({ hosted, local, titles: { linear: 'Linear' } })
+  return deriveCards({ hosted: [LINEAR], local })
 }
 
 describe('a configured server that shares a name with a hosted connector', () => {
@@ -40,5 +39,32 @@ describe('a configured server that shares a name with a hosted connector', () =>
     const local = cardsFor('ok').find(card => card.residency === 'local')
 
     expect(local).toMatchObject({ state: 'connected', stateWord: 'serverOn' })
+  })
+})
+
+describe('what a hosted app offers, from the state the gateway lists', () => {
+  const way = (row: Partial<HostedConnectorInput>) => {
+    const { state, verb } = hostedWay({ ...LINEAR, ...row })
+
+    return { state, verb }
+  }
+
+  it('connects a new app and repairs a lost connection', () => {
+    expect(way({})).toEqual({ state: 'available', verb: 'connect' })
+    expect(way({ connected: true, connectionStatus: 'active' })).toEqual({ state: 'connected', verb: undefined })
+
+    for (const connected of [true, false]) {
+      expect(way({ connected, connectionStatus: 'expired' })).toEqual({ state: 'expired', verb: 'reconnect' })
+      expect(way({ connected, connectionStatus: 'failed' })).toEqual({ state: 'broken', verb: 'tryAgain' })
+    }
+  })
+
+  it('waits only for a sign-in this window has open; one left pending elsewhere can be started again', () => {
+    expect(way({ connectionStatus: 'pending', signingIn: true })).toEqual({ state: 'connecting', verb: 'stopWaiting' })
+    expect(way({ connectionStatus: 'pending' })).toEqual({ state: 'available', verb: 'connect' })
+  })
+
+  it('offers nothing for an app the gateway turned off', () => {
+    expect(way({ connected: true, connectionStatus: 'active', enabled: false })).toEqual({ state: 'off', verb: undefined })
   })
 })

@@ -46,7 +46,7 @@ _HTTP_TIMEOUT_S = 15.0
 _PROVISION_RETRY_DELAYS_S = (5.0, 30.0, 120.0, 300.0)
 # A refusal the connector authored WITH a reason (identity not confirmed, binding owned
 # elsewhere, withheld secret) changes only when an operator acts, so it is retried
-# less often than a blip: bounded log noise and NAS introspection load, yet the
+# less often than a blip: bounded log noise and identity-provider load, yet the
 # gateway still heals on its own within minutes of the fix.
 _PROVISION_REFUSAL_RETRY_S = 600.0
 
@@ -67,7 +67,7 @@ def relay_provision_problem() -> Optional[str]:
 
 class ProvisionRefused(RuntimeError):
     """The connector refused ``/relay/provision`` with its own reason (a 4xx JSON
-    ``{"error"}``): definitive until something changes on the connector/NAS side."""
+    ``{"error"}``): definitive until something changes on the connector side."""
 
 # gateway.idp.* keys (and GATEWAY_RELAY_IDP_<KEY> env mirrors) read by the identity resolver.
 _IDP_KEYS = ("token_url", "client_id", "client_secret", "scope")
@@ -93,27 +93,8 @@ def _gateway_cfg() -> dict:
     return block if isinstance(block, dict) else {}
 
 
-def _launch_profile_scope():
-    """The launch profile's runtime scope once the gateway multiplexes, ``nullcontext`` before.
-
-    Self-provision runs at startup, before any turn binds a profile, and under multiplexing the
-    Nous Portal and inference routing overrides only resolve inside a profile scope. The scope is
-    built from the profile's files like a turn's (``gateway.run._profile_runtime_scope``), not via
-    ``launch_profile_scope_if_multiplexed``, whose first entry freezes the launch env snapshot
-    before startup has written ``GATEWAY_RELAY_*`` into ``os.environ``.
-    """
-    from agent.secret_scope import is_multiplex_active
-
-    if not is_multiplex_active():
-        return contextlib.nullcontext()
-    from gateway.run import _profile_runtime_scope  # late import to avoid cycle
-    from ocade_constants import get_process_ocade_home
-
-    return _profile_runtime_scope(get_process_ocade_home())
-
-
 def _env_or_cfg(env_var: str, cfg_key: str) -> str:
-    """Env var first (Docker/NAS stamp), then ``gateway.<cfg_key>``; stripped, ``""`` when unset."""
+    """Env var first (container stamp), then ``gateway.<cfg_key>``; stripped, ``""`` when unset."""
     value = os.environ.get(env_var, "").strip()
     return value or str(_gateway_cfg().get(cfg_key, "") or "").strip()
 
@@ -244,8 +225,7 @@ def relay_route_keys() -> list[str]:
 def relay_instance_id() -> Optional[str]:
     """Stable per-instance id forwarded at provision (``GATEWAY_RELAY_INSTANCE_ID`` /
     ``gateway.relay_instance_id``): binds the connector's ``gatewayId -> instanceId``
-    so inbound routes per-instance rather than tenant-broadcast (NAS stamps its
-    ``AgentInstance.id``). Tenant-scoped like ``relay_endpoint()``; absent -> null."""
+    so inbound routes per-instance rather than tenant-broadcast. Tenant-scoped like ``relay_endpoint()``; absent -> null."""
     return _env_or_cfg("GATEWAY_RELAY_INSTANCE_ID", "relay_instance_id") or None
 
 
@@ -394,7 +374,7 @@ def _post_provision(
     timeout: float = _HTTP_TIMEOUT_S,
 ) -> dict:
     """POST ``/relay/provision``; return ``{secret, deliveryKey, tenant, gatewayId,
-    routeKeys}`` (the connector validates ``access_token`` against NAS, derives the
+    routeKeys}`` (the connector validates ``access_token``, derives the
     tenant, mints the per-gateway secret and upserts route rows). Raises RuntimeError
     with a user-facing message on any non-2xx / transport failure."""
     body: dict = {
@@ -472,7 +452,6 @@ def _resolve_relay_identity_token() -> str:
           ``$DOMINO_API_PROXY/access-token``): a plain GET whose body IS the token,
           raw JWT or a JSON envelope with ``access_token``. Possession of the
           (typically loopback) endpoint is the credential.
-      2.  Nous Portal (default): ``resolve_nous_access_token()``.
 
     Raises on failure; callers decide whether that's fatal (enroll CLI) or a graceful
     boot no-op (self-provision).
@@ -488,12 +467,7 @@ def _resolve_relay_identity_token() -> str:
     token_url, client_id, client_secret, scope = (env[k] for k in _IDP_KEYS)
 
     if not token_url:
-        from ocade_cli.auth import resolve_nous_access_token
-
-        # Only the Nous refresh is scoped: the gateway config read above and the IdP modes below
-        # keep resolving ``${VAR}`` refs from the launch env, as they always have.
-        with _launch_profile_scope():
-            return resolve_nous_access_token()
+        raise RuntimeError("no identity provider is configured: set gateway.idp.token_url (GATEWAY_RELAY_IDP_TOKEN_URL)")
 
     if not client_id and not client_secret:
         # Mode 1b — plain GET; the body is the token, raw or JSON-enveloped.
@@ -559,7 +533,7 @@ def self_provision_relay() -> bool:
     ``register_relay_adapter()``. Creds live ONLY in process memory (never
     ``~/.ocade/.env``), so a hosted container re-provisions every boot; the
     connector's rotation window covers a still-connected prior instance. The trigger
-    is deliberately NOT ``is_managed()`` (False on a NAS-hosted Fly agent): "pointed
+    is deliberately NOT ``is_managed()`` (False on a hosted Fly agent): "pointed
     at a connector without a pinned secret" is the real signal and self-guards (an
     enrolled gateway has a PINNED secret -> skipped; no resolvable identity -> no-op).
     Returns True iff it provisioned. NEVER raises: a failure logs and returns False so

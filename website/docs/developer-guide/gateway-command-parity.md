@@ -26,7 +26,7 @@ narrower routes (`ocade_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-92 registry commands: 26 control, 18 read, 48 refused.
+90 registry commands: 25 control, 17 read, 48 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -36,7 +36,6 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/autoprune` | control | OcadeCLI._handle_autoprune_command | slash.exec | slash.exec | slash.exec |  |
 | `/backup` | refused | OcadeCLI._cmd_backup | slash.exec: refused | action: backup | slash.exec: refused | client-local (cli_only) |
 | `/bg` | refused | OcadeCLI._handle_background_command | prompt.background | action: background | slash.exec: refused |  |
-| `/billing` | read | OcadeCLI._handle_billing_command | local | slash.exec | slash.exec |  |
 | `/blueprint` (/bp) | control | OcadeCLI._handle_blueprint_command | slash.exec | slash.exec | slash.exec |  |
 | `/branch` (/fork) | refused | OcadeCLI._handle_branch_command | canonical route | action: branch | ACP fork_session |  |
 | `/browser` | refused | OcadeCLI._handle_browser_command | sidecar: browser.manage | action: browser | slash.exec: refused | client-local (cli_only) |
@@ -67,7 +66,6 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/journey` (/learning, /memory-graph) | refused | OcadeCLI._handle_journey_command | local | action: journey | slash.exec: refused | client-local (cli_only) |
 | `/kanban` | read (list/show/stats/assignees/context/runs/log/diagnostics) | OcadeCLI._handle_kanban_command | slash.exec | unavailable: advanced | slash.exec |  |
 | `/learn` | control | OcadeCLI._handle_learn_command | slash.exec | slash.exec | slash.exec |  |
-| `/login` | control | OcadeCLI._handle_login_command | slash.exec | unavailable: settings | slash.exec |  |
 | `/loop` | control | OcadeCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
 | `/memory` | read (bare / `pending`) | OcadeCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | OcadeCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |

@@ -9,7 +9,7 @@ export interface SshTerminalTarget {
   ssh: unknown
 }
 
-/** `missing`: the gateway was removed. `no-shell`: a URL/token or cloud
+/** `missing`: the gateway was removed. `no-shell`: a URL/token
  *  gateway, which has no shell transport; never answered with a local shell
  *  under the remote's name. `pending`: SSH gateway whose tunnel is not up yet. */
 export type TerminalGatewayTarget = 'local' | 'missing' | 'no-shell' | 'pending' | SshTerminalTarget

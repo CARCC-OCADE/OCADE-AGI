@@ -131,10 +131,10 @@ def test_provider_flag_uses_named_custom_default_model(monkeypatch):
     monkeypatch.setitem(
         cli.CLI_CONFIG,
         "model",
-        {"default": "tencent/hy3:free", "provider": "nous"},
+        {"default": "tencent/hy3:free", "provider": "kilocode"},
     )
     config = {
-        "model": {"default": "tencent/hy3:free", "provider": "nous"},
+        "model": {"default": "tencent/hy3:free", "provider": "kilocode"},
         "providers": {
             "gmk-lan": {
                 "name": "GMK Local",
@@ -159,10 +159,10 @@ def test_explicit_model_wins_over_provider_default_model(monkeypatch):
     monkeypatch.setitem(
         cli.CLI_CONFIG,
         "model",
-        {"default": "tencent/hy3:free", "provider": "nous"},
+        {"default": "tencent/hy3:free", "provider": "kilocode"},
     )
     config = {
-        "model": {"default": "tencent/hy3:free", "provider": "nous"},
+        "model": {"default": "tencent/hy3:free", "provider": "kilocode"},
         "providers": {
             "gmk-lan": {
                 "name": "GMK Local",
@@ -241,7 +241,7 @@ def test_provider_flag_logs_when_custom_default_model_cannot_resolve(monkeypatch
     monkeypatch.setitem(
         cli.CLI_CONFIG,
         "model",
-        {"default": "tencent/hy3:free", "provider": "nous"},
+        {"default": "tencent/hy3:free", "provider": "kilocode"},
     )
 
     def _boom(_name):
@@ -441,7 +441,7 @@ def test_ensure_runtime_credentials_records_quota_vs_bad_key(monkeypatch, tmp_pa
 
 
 
-def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeypatch):
+def test_model_flow_oauth_does_not_restore_stale_custom_api_key(tmp_path, monkeypatch):
     import ocade_yaml as yaml
 
     config_home = tmp_path / "ocade"
@@ -465,48 +465,24 @@ def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeyp
     )
 
     stale_config = yaml.safe_load(config_path.read_text()) or {}
-    selected_model = "deepseek/deepseek-v4-flash"
+    selected_model = "grok-4.5"
 
+    monkeypatch.setattr("ocade_cli.auth.get_xai_oauth_auth_status", lambda: {"logged_in": True})
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "1")  # use existing credentials
     monkeypatch.setattr(
-        "ocade_cli.auth.get_provider_auth_state",
-        lambda provider: {
-            "access_token": "nous-token",
-            "portal_base_url": "https://portal.example.com",
-        },
+        "ocade_cli.auth.resolve_xai_oauth_runtime_credentials",
+        lambda *args, **kwargs: {"base_url": "https://api.x.ai/v1", "api_key": "xai-token"},
     )
-    monkeypatch.setattr(
-        "ocade_cli.auth.resolve_nous_runtime_credentials",
-        lambda *args, **kwargs: {
-            "base_url": "https://inference-api.nousresearch.com/v1",
-            "api_key": "nous-key",
-        },
-    )
-    monkeypatch.setattr(
-        "ocade_cli.models.get_curated_nous_model_ids",
-        lambda: [selected_model],
-    )
-    monkeypatch.setattr("ocade_cli.models_pricing.get_pricing_for_provider", lambda provider: {})
-    monkeypatch.setattr("ocade_cli.models.check_nous_free_tier", lambda **kwargs: False)
-    monkeypatch.setattr(
-        "ocade_cli.models.union_with_portal_paid_recommendations",
-        lambda model_ids, pricing, portal_url: (model_ids, pricing),
-    )
-    monkeypatch.setattr(
-        "ocade_cli.auth._prompt_model_selection",
-        lambda *args, **kwargs: selected_model,
-    )
-    monkeypatch.setattr(
-        "ocade_cli.nous_subscription.prompt_enable_tool_gateway",
-        lambda config: None,
-    )
+    monkeypatch.setattr("ocade_cli.models.provider_model_ids", lambda provider: [selected_model])
+    monkeypatch.setattr("ocade_cli.auth._prompt_model_selection", lambda *args, **kwargs: selected_model)
 
-    ocade_main._model_flow_nous(stale_config, current_model="glm-5.2")
+    ocade_main._model_flow_xai_oauth(stale_config, current_model="glm-5.2")
 
     config = yaml.safe_load(config_path.read_text()) or {}
     model = config.get("model")
-    assert model["provider"] == "nous"
+    assert model["provider"] == "xai-oauth"
     assert model["default"] == selected_model
-    assert model["base_url"] == "https://inference-api.nousresearch.com/v1"
+    assert model["base_url"] == "https://api.x.ai/v1"
     assert "api_key" not in model
     assert "api_mode" not in model
 
@@ -749,57 +725,36 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
     assert saved_env[key_env] == "test-key"
 
 
-def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
+def test_cmd_model_forwards_oauth_login_options(monkeypatch):
     monkeypatch.setattr(ocade_main, "_require_tty", lambda *a: None)
     monkeypatch.setattr(
         "ocade_cli.config.load_config",
-        lambda: {"model": {"default": "gpt-5", "provider": "nous"}},
+        lambda: {"model": {"default": "gpt-5", "provider": "xai-oauth"}},
     )
     monkeypatch.setattr("ocade_cli.config.save_config", lambda cfg: None)
     monkeypatch.setattr("ocade_cli.config.get_env_value", lambda key: "")
     monkeypatch.setattr("ocade_cli.config.save_env_value", lambda key, value: None)
-    monkeypatch.setattr("ocade_cli.auth.resolve_provider", lambda requested, **kwargs: "nous")
+    monkeypatch.setattr("ocade_cli.auth.resolve_provider", lambda requested, **kwargs: "xai-oauth")
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider_id: None)
-    monkeypatch.setattr(ocade_main, "_prompt_provider_choice", lambda choices, **kwargs: 0)
-    monkeypatch.setattr(ocade_cli_main_provider_setup, "_prompt_provider_choice", lambda choices, **kwargs: 0)
 
+    def _pick_xai_oauth(choices, **_kwargs):
+        rows = [i for i, choice in enumerate(choices) if "xAI" in str(choice)]
+        return next((i for i in rows if "OAuth" in str(choices[i])), rows[0])
+
+    monkeypatch.setattr(ocade_main, "_prompt_provider_choice", _pick_xai_oauth)
+    monkeypatch.setattr(ocade_cli_main_provider_setup, "_prompt_provider_choice", _pick_xai_oauth)
+    monkeypatch.setattr("ocade_cli.auth.get_xai_oauth_auth_status", lambda: {"logged_in": False})
     captured = {}
 
-    def _fake_login(login_args, provider_config):
-        captured["portal_url"] = login_args.portal_url
-        captured["inference_url"] = login_args.inference_url
-        captured["client_id"] = login_args.client_id
-        captured["scope"] = login_args.scope
-        captured["no_browser"] = login_args.no_browser
-        captured["timeout"] = login_args.timeout
-        captured["ca_bundle"] = login_args.ca_bundle
-        captured["insecure"] = login_args.insecure
+    def _fake_login(login_args, provider_config, **_kwargs):
+        captured.update(no_browser=login_args.no_browser, timeout=login_args.timeout)
+        raise SystemExit(1)  # nothing to pick a model for
 
-    monkeypatch.setattr("ocade_cli.auth._login_nous", _fake_login)
+    monkeypatch.setattr("ocade_cli.auth._login_xai_oauth", _fake_login)
 
-    ocade_main.cmd_model(
-        SimpleNamespace(
-            portal_url="https://portal.nousresearch.com",
-            inference_url="https://inference.nousresearch.com/v1",
-            client_id="ocade-local",
-            scope="openid profile",
-            no_browser=True,
-            timeout=7.5,
-            ca_bundle="/tmp/local-ca.pem",
-            insecure=True,
-        )
-    )
+    ocade_main.cmd_model(SimpleNamespace(no_browser=True, timeout=7.5))
 
-    assert captured == {
-        "portal_url": "https://portal.nousresearch.com",
-        "inference_url": "https://inference.nousresearch.com/v1",
-        "client_id": "ocade-local",
-        "scope": "openid profile",
-        "no_browser": True,
-        "timeout": 7.5,
-        "ca_bundle": "/tmp/local-ca.pem",
-        "insecure": True,
-    }
+    assert captured == {"no_browser": True, "timeout": 7.5}
 
 
 # ---------------------------------------------------------------------------

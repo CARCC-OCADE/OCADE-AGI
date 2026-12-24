@@ -49,7 +49,7 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* OCADE — Nous DS with the black/white/blue glass palette applied
+/* OCADE — base design system with the black/white/blue glass palette applied
    statically as the default dashboard theme. */
 /* ------------------------------------------------------------------ */
 
@@ -304,16 +304,16 @@ code, kbd, pre, samp, .font-mono, .font-mono-ui {
   }
 }
 
-/* Nousnet's ocade layout bumps `small` and `code` to readable
+/* The ocade layout bumps `small` and `code` to readable
    dashboard sizes. Keep in sync. */
 small { font-size: 1.0625rem; }
 code { font-size: 0.875rem; }
 
 /* Shadcn-compat tokens.
-   The dashboard's page code predates the Nous DS and uses shadcn-style
+   The dashboard's page code predates the design system and uses shadcn-style
    utility classes (bg-card, text-muted-foreground, border-border, etc.)
    extensively. Rather than rewrite every call site, we expose those
-   tokens on top of the Nous palette so classes continue to resolve. */
+   tokens on top of its palette so classes continue to resolve. */
 @theme inline {
   /* Remap foreground to midground so `text-foreground` / `bg-foreground`
      stay visible — in LENS_0, `--foreground` itself has alpha 0. */

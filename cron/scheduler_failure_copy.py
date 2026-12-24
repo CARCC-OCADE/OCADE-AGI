@@ -59,7 +59,7 @@ _PROVIDER_FAILURE_ACTION: dict[str, str] = {
         "`ocade cron edit {job_id} --provider <name>`."
     ),
     "auth": (
-        "Sign in again with /login (or `{relogin}` in a terminal), or pin a "
+        "Sign in again with `{relogin}` in a terminal, or pin a "
         "working provider with `ocade cron edit {job_id} --provider <name>`, then "
         "`ocade cron run {job_id}` to retry."
     ),

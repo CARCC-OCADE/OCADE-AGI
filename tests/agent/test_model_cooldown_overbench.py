@@ -115,21 +115,6 @@ def test_replaced_env_key_drops_the_old_keys_model_bench(home, monkeypatch):
     assert load_pool("anthropic").select(model="claude-sonnet-4-5") is not None
 
 
-def test_monthly_usage_allowance_keeps_its_reset(home):
-    """A usage-window bench is a plan allowance that can be monthly: its reset stands; only 429 windows cap at 8 days."""
-    (home / "auth.json").write_text(json.dumps(
-        {"version": 1, "credential_pool": {"openai-codex": [_codex_row("tok-a", {})]}}))
-    from agent.credential_pool import load_pool
-    from agent.credential_pool_model_cooldowns import FAILURE_REASON_USAGE_WINDOW
-
-    reset = time.time() + 20 * 86400
-    pool = load_pool("openai-codex")
-    pool.mark_exhausted_and_rotate(status_code=402, failure_reason=FAILURE_REASON_USAGE_WINDOW, model=ENTITLED,
-                                   error_context={"message": "monthly allowance spent", "reset_at": reset})
-    assert pool.entries()[0].model_cooldowns[ENTITLED] == pytest.approx(reset, abs=5)
-    assert pool.select() is None  # still a window: a model-less caller honours it
-
-
 def test_stale_writer_keeps_a_replaced_keys_model_cooldown(home, monkeypatch):
     """Two pools on one store: B (the replaced env key) records a 429 model cooldown; A, loaded
     before the key changed, then only moves a row. A's write must not read B's newer fingerprint

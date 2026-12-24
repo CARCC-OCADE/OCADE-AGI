@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ocade_cli import memory_provider_migration as mig
+from tests.ocade_cli._shipped_catalog import ship
 
 
 @pytest.fixture
@@ -283,7 +284,7 @@ def test_startup_hint_installs_into_the_profile_that_printed_it(tmp_path, monkey
 def test_missing_catalog_provider_recovery_names_the_profile_install_command(tmp_path, monkeypatch, capsys):
     """Offline, lazy installs off, or a failed migration: every surface a user turns to (doctor,
     ``memory status``, ``memory setup honcho``, ``ocade honcho``) names the one command that installs
-    the catalog plugin into THIS profile. Real in-tree catalog, nothing installed."""
+    the catalog plugin into THIS profile. Nothing installed."""
     from types import SimpleNamespace
     from ocade_cli import doctor_state, memory_setup
     from ocade_cli._parser import build_top_level_parser
@@ -292,6 +293,7 @@ def test_missing_catalog_provider_recovery_names_the_profile_install_command(tmp
     home.mkdir(parents=True)
     (home / "config.yaml").write_text("memory:\n  provider: honcho\n", encoding="utf-8")
     monkeypatch.setenv("OCADE_HOME", str(home))
+    ship(monkeypatch, tmp_path, "honcho")
     want = "ocade -p work plugins install honcho"
 
     doctor_state._memory_provider_generic("honcho")
@@ -308,6 +310,7 @@ def test_recovery_copy_without_a_catalog_memory_entry_keeps_the_generic_hint(tmp
     from ocade_cli import doctor_state
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))  # not a profile home: no -p to add
+    ship(monkeypatch, tmp_path, "honcho")
     assert mig.catalog_install_hint("honcho", category="memory") == "ocade plugins install honcho"
     assert mig.catalog_install_hint("honcho", category="tools") is None
     assert mig.catalog_install_hint("no-such-provider") is None

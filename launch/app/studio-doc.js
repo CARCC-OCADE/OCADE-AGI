@@ -3,7 +3,7 @@
 //
 // Layers are copy-on-write: an edit first gives the layer a fresh copy of its canvas (`edit`), so a history entry
 // only has to keep references to the canvases it saw. Undo is then cheap and the history is bounded by memory.
-import { image, ADJUST } from './studio-pixels.js'
+import { image, gaussian, ADJUST } from './studio-pixels.js'
 
 export const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['darken', 'Darken'],
   ['lighten', 'Lighten'], ['color-dodge', 'Color Dodge'], ['color-burn', 'Color Burn'], ['hard-light', 'Hard Light'], ['soft-light', 'Soft Light'],
@@ -132,10 +132,7 @@ function tinted(src, color) {
 function bevel(g, base, { size = 6, depth = 100, angle = 120 } = {}) {
   const { width: w, height: h } = base
   const a = base.getContext('2d').getImageData(0, 0, w, h).data
-  const soft = canvas(w, h), sg = soft.getContext('2d')
-  sg.filter = `blur(${Math.max(1, size / 2)}px)`
-  sg.drawImage(base, 0, 0)
-  const hgt = sg.getImageData(0, 0, w, h).data
+  const hgt = gaussian({ width: w, height: h, data: a }, Math.max(1, size / 2)).data // Safari's canvas has no blur filter
   const lx = Math.cos((angle * Math.PI) / 180), ly = -Math.sin((angle * Math.PI) / 180), k = depth / 100
   const out = new ImageData(w, h), d = out.data
   const H = (x, y) => hgt[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4 + 3] / 255

@@ -625,7 +625,7 @@ export function slashStatusText(command: string, output: string): string {
  *   because it needs transcript replacement)
  * - `session.status`:   { output: "<multi-line plain text>" }
  * - `session.save`:     { file: "<absolute path>" }
- * - `session.usage`:    { calls, input, output, total, credits_lines? }
+ * - `session.usage`:    { calls, input, output, total }
  * - `session.steer`:    { status: 'queued' | 'rejected', text }
  * - `process.stop`:     { killed: boolean }
  * - `agents.list`:      { processes: [{ session_id, command, status, uptime }] }
@@ -684,26 +684,14 @@ export function renderRpcResult(response: unknown, name: string): string {
     return r.output
   }
 
-  // session.usage — { calls, input, output, total, credits_lines? }
+  // session.usage — { calls, input, output, total }
   if ('total' in r || 'input' in r || 'output' in r || 'calls' in r) {
     const calls = Number(r.calls ?? 0)
     const input = Number(r.input ?? 0)
     const output = Number(r.output ?? 0)
     const total = Number(r.total ?? 0)
 
-    const lines: string[] = [
-      `Usage: ${calls.toLocaleString()} calls · ${input.toLocaleString()} in / ${output.toLocaleString()} out · ${total.toLocaleString()} total`
-    ]
-
-    if (Array.isArray(r.credits_lines)) {
-      for (const line of r.credits_lines) {
-        if (typeof line === 'string' && line.trim()) {
-          lines.push(line.trim())
-        }
-      }
-    }
-
-    return lines.join('\n')
+    return `Usage: ${calls.toLocaleString()} calls · ${input.toLocaleString()} in / ${output.toLocaleString()} out · ${total.toLocaleString()} total`
   }
 
   // agents.list — { processes: [{ session_id, command, status, uptime }] }
@@ -770,12 +758,6 @@ export function isVisibleUserMessage(message: ChatMessage): boolean {
  */
 export function isFailedUserTurn(messages: readonly ChatMessage[], index: number): boolean {
   const next = messages[index + 1]
-  // A free-plan refusal comes AFTER admission. The receipt (live) or SQLite
-  // row id (hydrated) proves this particular prompt exists, even when an
-  // earlier turn has identical text. Rewind that row, don't append a duplicate.
-  if (next?.errorSurface?.code === 'free_plan_limit' && messages[index].rowId !== undefined) {
-    return false
-  }
 
   return next?.role === 'assistant' && Boolean(next.error)
 }

@@ -12,7 +12,6 @@ def task_model(task, config) -> tuple[str, bool]:
     server stay ``''`` for the turn to resolve, as the gateway does, before any catalog default, and a
     fallback chain answers an empty primary: nothing here probes a credential or a server."""
     from gateway.session_route_identity import profile_route_identity
-    from ocade_cli.anon_auth import trial_model
     from ocade_cli.fallback_config import get_fallback_chain
     from ocade_cli.models import get_default_model_for_provider
     from ocade_cli.runtime_provider_custom import _get_named_custom_provider
@@ -24,7 +23,7 @@ def task_model(task, config) -> tuple[str, bool]:
         return block.strip(), False
     held = dict(block) if isinstance(block, dict) else {}
     model = held.get('default') or held.get('model')
-    model = (model.strip() if isinstance(model, str) else '') or trial_model()
+    model = (model.strip() if isinstance(model, str) else '')
     if model:
         return model, False
     identity = profile_route_identity(dict(config, model=held))
@@ -54,8 +53,7 @@ def _turn_provider(held, identity) -> str:
 
 
 # Overrides the runtime reads in a provider's own resolver rather than through its registry ``base_url_env_var``.
-_RUNTIME_BASE_URL_ENV = {'openai-codex': 'OCADE_CODEX_BASE_URL', 'nous': 'NOUS_INFERENCE_BASE_URL',
-                         'qwen-oauth': 'OCADE_QWEN_BASE_URL'}
+_RUNTIME_BASE_URL_ENV = {'openai-codex': 'OCADE_CODEX_BASE_URL', 'qwen-oauth': 'OCADE_QWEN_BASE_URL'}
 
 
 def _route_base_url(identity, held, entry) -> str:

@@ -12,142 +12,65 @@ import { previewInterfaceMode } from '@/store/interface-mode'
 import { stubMenuDomApis } from '@/test/jsdom'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'
+import { $accountOperations, type AccountOperation } from '../data/account-operations'
 import { type WriteOutcome } from '../data/mutations'
-import type { HostedConnectorsView } from '../data/queries'
 import { asConnectorError } from '../data/rpc'
-import type { AccountRow, ConnectorCardModel } from '../types'
+import type { ConnectorCardModel } from '../types'
 
 import { ConnectionSheet, type ConnectionSheetProps } from './connection-sheet'
 import { ConnectionToolsPage, type ConnectionToolsPageProps } from './connection-tools-page'
 import { ConnectionsView, type ConnectionsViewProps } from './connections-view'
-
-const { TOOLS } = vi.hoisted(() => ({
-  TOOLS: [
-    {
-      categories: ['Issues'],
-      deprecated: false,
-      description: 'List every issue.',
-      facet: 'read',
-      hints: [],
-      name: 'list_issues',
-      slug: 'list_issues'
-    },
-    {
-      categories: ['Issues'],
-      deprecated: false,
-      description: 'Create an issue.',
-      facet: 'write',
-      hints: [],
-      name: 'create_issue',
-      slug: 'create_issue'
-    },
-    {
-      categories: ['Issues'],
-      deprecated: false,
-      description: 'Delete an issue.',
-      facet: 'destructive',
-      hints: [],
-      name: 'delete_issue',
-      slug: 'delete_issue'
-    },
-    {
-      categories: ['Admin'],
-      deprecated: false,
-      description: 'Old admin tool.',
-      facet: 'read',
-      hints: [],
-      name: 'old_tool',
-      slug: 'old_tool'
-    }
-  ]
-}))
-
-vi.mock('../data/queries', () => ({
-  useConnectorTools: () => ({
-    refresh: () => undefined,
-    retry: () => undefined,
-    signedOut: false,
-    status: null,
-    tools: TOOLS
-  })
-}))
 
 const ok = (): Promise<WriteOutcome> => Promise.resolve({ ok: true })
 const fail = (): Promise<WriteOutcome> => Promise.resolve({ ok: false, error: asConnectorError(new Error('nope')) })
 
 const CONTROLLER = {
   authenticate: vi.fn(async () => undefined),
-  probes: {},
+  probes: {
+    tracker: {
+      ok: true,
+      tools: [
+        { annotations: { readOnlyHint: true }, description: 'List every issue.', name: 'list_issues' },
+        { annotations: { readOnlyHint: false }, description: 'Create an issue.', name: 'create_issue' },
+        { annotations: { destructiveHint: true }, description: 'Delete an issue.', name: 'delete_issue' },
+        { annotations: { readOnlyHint: true }, description: 'Old admin tool.', name: 'old_tool' }
+      ]
+    }
+  },
   runProbe: vi.fn(async () => undefined),
-  servers: {},
+  servers: { tracker: { command: 'tracker-mcp', tools: { exclude: ['old_tool'] } } },
   setServerEnabled: vi.fn(async () => undefined),
   setServerTools: vi.fn(async () => true)
 } as unknown as McpServersController
 
-const WORK: AccountRow = {
-  active: true,
-  alias: 'Work',
-  connection_id: 'ca_work',
-  connector: 'gmail',
-  created_at: '2026-10-05T00:00:00Z',
-  label: 'Gmail account',
-  status: 'active',
-  updated_at: '2026-10-05T00:00:00Z'
-}
+function hostedCard(name: string, slug: string, { connected = false }: { connected?: boolean } = {}): ConnectorCardModel {
+  const state = connected ? 'connected' : 'available'
+  const verb = connected ? undefined : 'connect'
 
-function hostedView(overrides: Partial<HostedConnectorsView> = {}): HostedConnectorsView {
   return {
-    accounts: [],
-    accountsLoaded: true,
-    listSlugs: new Set(),
-    phase: 'ready',
-    policy: {
-      member: {
-        allowed: null,
-        denied: new Set(),
-        revision: 'rev-1',
-        tags: { disable: [], enable: [] },
-        tools: {}
-      },
-      others: []
-    },
-    refetch: vi.fn(),
-    retryRules: vi.fn(),
-    rows: [],
-    rulesFailed: false,
-    rulesSignedOut: false,
-    titles: {},
-    ...overrides
-  }
-}
-
-function hostedCard(
-  name: string,
-  slug: string,
-  { accounts = [], connected = false }: { accounts?: AccountRow[]; connected?: boolean } = {}
-): ConnectorCardModel {
-  return {
-    inCatalog: true,
     name,
     residency: 'hosted',
     slug,
-    state: connected ? 'connected' : 'available',
-    stateWord: connected ? 'connected' : 'available',
-    verb: connected ? undefined : 'connect',
-    ways: {
-      hosted: {
-        accounts,
-        connected,
-        retiredAccounts: [],
-        state: connected ? 'connected' : 'available',
-        verb: connected ? undefined : 'connect'
-      },
-      local: null
-    }
+    state,
+    stateWord: state,
+    verb,
+    ways: { hosted: { connected, state, verb }, local: null }
   }
 }
 
-const SLACK = hostedCard('Slack', 'slack', { connected: true, accounts: [WORK] })
+const TRACKER: ConnectorCardModel = {
+  name: 'Tracker',
+  residency: 'local',
+  slug: 'tracker',
+  state: 'connected',
+  stateWord: 'serverOn',
+  ways: {
+    hosted: null,
+    local: { serverEnabled: true, serverName: 'tracker', state: 'connected', target: 'tracker-mcp' }
+  }
+}
+
+const SLACK = hostedCard('Slack', 'slack', { connected: true })
 const NOTION = hostedCard('Notion', 'notion')
 const LINEAR = hostedCard('Linear', 'linear')
 const CANVA = hostedCard('Canva', 'canva')
@@ -163,16 +86,11 @@ function baseViewProps(overrides: Partial<ConnectionsViewProps> = {}): Connectio
     agentControls: true,
     cards: DIRECTORY_CARDS,
     controller: CONTROLLER,
-    hosted: hostedView(),
     onCloseCard: vi.fn(),
     onConnect: vi.fn(ok),
-    onDisconnectApp: vi.fn(ok),
     onGiveUp: vi.fn(),
     onOpenCard: vi.fn(),
-    onReconnect: vi.fn(),
-    onRemoveAccount: vi.fn(ok),
     onRemoveLocalServer: vi.fn(),
-    onRenameAccount: vi.fn(ok),
     onVerb: vi.fn(),
     openCard: null,
     profile: 'default',
@@ -180,20 +98,12 @@ function baseViewProps(overrides: Partial<ConnectionsViewProps> = {}): Connectio
   }
 }
 
-function DirectoryHarness({
-  cards = DIRECTORY_CARDS,
-  onSubviewChange,
-  hosted = hostedView()
-}: {
-  cards?: readonly ConnectorCardModel[]
-  hosted?: HostedConnectorsView
-  onSubviewChange?: (inSubview: boolean) => void
-}) {
+function DirectoryHarness(overrides: Partial<ConnectionsViewProps>) {
   const [open, setOpen] = useState<ConnectorCardModel | null>(null)
 
   return (
     <ConnectionsView
-      {...baseViewProps({ cards, hosted, onSubviewChange })}
+      {...baseViewProps(overrides)}
       onCloseCard={() => setOpen(null)}
       onOpenCard={setOpen}
       openCard={open}
@@ -201,7 +111,7 @@ function DirectoryHarness({
   )
 }
 
-function renderDirectory(props: Parameters<typeof DirectoryHarness>[0] = {}) {
+function renderDirectory(props: Partial<ConnectionsViewProps> = {}) {
   return render(
     <I18nProvider>
       <DirectoryHarness {...props} />
@@ -223,6 +133,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   previewInterfaceMode(null)
+  $accountOperations.set({})
   vi.clearAllMocks()
 })
 
@@ -288,26 +199,26 @@ describe('ConnectionsView directory', () => {
     expect(screen.getByRole('dialog', { name: 'Slack' })).toBeTruthy()
   })
 
-  it('stays on the tools page when its Disconnect confirmation is canceled', async () => {
-    renderDirectory()
+  it('opens a local server’s Tools page from its drawer and comes back', () => {
+    renderDirectory({ cards: [...DIRECTORY_CARDS, TRACKER] })
 
-    fireEvent.click(within(sectionFor('Connected')).getByRole('button', { name: 'Manage' }))
+    fireEvent.click(screen.getByText('Tracker'))
     fireEvent.click(screen.getByRole('button', { name: 'Review all 4' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Slack Tools' })).toBeTruthy()
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'More options' }), {
-      button: 0,
-      ctrlKey: false,
-      pointerType: 'mouse'
-    })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Disconnect/ }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Tracker Tools' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Tracker' })).toBeNull()
 
-    const confirm = await screen.findByRole('alertdialog', { name: 'Disconnect Slack?' })
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tracker' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Connected' })).toBeTruthy()
+  })
 
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    expect(screen.getByRole('heading', { level: 1, name: 'Slack Tools' })).toBeTruthy()
-    expect(screen.queryByRole('dialog', { name: 'Slack' })).toBeNull()
+  it('asks for a first server, without a filter to clear or a warning, when nothing is configured', () => {
+    renderDirectory({ cards: [], onAddServer: vi.fn() })
+
+    expect(screen.getByText('No apps here yet. Add a server on this computer to get started.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add MCP server' })).toBeTruthy()
+    expect(screen.queryByText('No connections match')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('filters by status and category, shows the matching count, and clears chips', async () => {
@@ -355,21 +266,14 @@ const SHEET_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'co
 function baseSheetProps(overrides: Partial<ConnectionSheetProps> = {}): ConnectionSheetProps {
   return {
     agentControls: true,
-    card: hostedCard('Gmail', 'gmail', { accounts: [WORK], connected: true }),
+    card: TRACKER,
     controller: CONTROLLER,
-    hosted: hostedView({ accounts: [WORK], listSlugs: new Set(['gmail']) }),
     onClose: vi.fn(),
     onConnect: vi.fn(ok),
-    onDisconnectApp: vi.fn(ok),
     onGiveUp: vi.fn(),
     onOpenToolsPage: vi.fn(),
-    onReconnect: vi.fn(),
-    onRemoveAccount: vi.fn(ok),
     onRemoveLocalServer: vi.fn(),
-    onRenameAccount: vi.fn(ok),
-    onToggleForMe: vi.fn(),
     profile: 'default',
-    togglePending: false,
     ...overrides
   }
 }
@@ -382,28 +286,51 @@ function renderSheet(overrides: Partial<ConnectionSheetProps> = {}) {
   )
 }
 
-async function openAccountMenu(): Promise<void> {
-  const heading = screen.getByRole('heading', { level: 3, name: 'Account' })
-  const accountCard = heading.closest('section') as HTMLElement
-  const trigger = within(accountCard).getByRole('button', { name: 'More options' })
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }))
+const signIn: AccountOperation = {
+  connectors: ['gmail'],
+  deadlineAt: 1_800_000_000,
+  opId: 'op_1',
+  reconnect: false,
+  scope: 'default',
+  seq: 1,
+  settled: false,
+  settledBy: null,
+  targets: [
+    {
+      action: 'connect',
+      connectUrl: 'https://example.com/sign-in',
+      connectionId: 'ca_1',
+      detail: '',
+      discoveryError: null,
+      instructions: null,
+      kind: 'connector',
+      name: 'gmail',
+      requiredEnv: [],
+      state: 'initiated',
+      tools: []
+    }
+  ]
 }
 
 describe('ConnectionSheet', () => {
-  it('shows the connected state, its availability switch and the account row', () => {
-    const onToggleForMe = vi.fn()
-    renderSheet({ onToggleForMe })
+  it('shows a local server connected, with its availability switch and tool permissions', () => {
+    renderSheet()
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Gmail' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Tracker' })).toBeTruthy()
     expect(screen.getByText('Connected')).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 3, name: 'Available to agents' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 3, name: 'Account' })).toBeTruthy()
-    expect(screen.getByText('Work')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Review all 4' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('switch', { name: 'Available to agents' }))
-    expect(onToggleForMe).toHaveBeenCalledWith(false)
+    expect(CONTROLLER.setServerEnabled).toHaveBeenCalledWith('tracker', false)
+  })
+
+  it('turns one facet off without touching the tools already off', async () => {
+    renderSheet()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Write' }))
+
+    await waitFor(() => expect(CONTROLLER.setServerTools).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(CONTROLLER.setServerTools).mock.calls[0]?.[1]).toEqual(['create_issue', 'old_tool'])
   })
 
   it('portals out of the covered layout, holding only its own header actions', () => {
@@ -415,7 +342,7 @@ describe('ConnectionSheet', () => {
       </I18nProvider>
     )
 
-    const drawer = screen.getByRole('dialog', { name: 'Gmail' })
+    const drawer = screen.getByRole('dialog', { name: 'Tracker' })
     const cover = document.querySelector('[data-slot="layout-cover"]') as HTMLElement
 
     // A body portal: the layout tree's `isolation: isolate` cannot trap the drawer under the
@@ -446,6 +373,7 @@ describe('ConnectionSheet', () => {
       setTimeout(tick.resolve, 10)
       await tick.promise
     }
+
     const onClose = vi.fn()
     renderSheet({ onClose })
 
@@ -476,96 +404,48 @@ describe('ConnectionSheet', () => {
     )
   })
 
-  it('removes an account inline and reports success in a banner', async () => {
-    const onRemoveAccount = vi.fn(ok)
-    renderSheet({ onRemoveAccount })
-
-    await openAccountMenu()
-    const confirm = screen.getByRole('alertdialog', { name: 'Remove “Work”?' })
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove' }))
-
-    expect(onRemoveAccount).toHaveBeenCalledWith(WORK)
-    expect((await screen.findByRole('status')).textContent).toContain('Removed “Work” successfully')
-  })
-
-  it('reports a failed account removal with a retry action', async () => {
-    renderSheet({ onRemoveAccount: vi.fn(fail) })
-
-    await openAccountMenu()
-    fireEvent.click(
-      within(screen.getByRole('alertdialog', { name: 'Remove “Work”?' })).getByRole('button', {
-        name: 'Remove'
-      })
-    )
-
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('Couldn’t remove “Work”. Check your connection and')
-    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeTruthy()
-  })
-
-  it('opens the disconnect confirmation from the header menu', async () => {
-    const onDisconnectApp = vi.fn(ok)
-    renderSheet({ onDisconnectApp })
-
-    const dialog = screen.getByRole('dialog', { name: 'Gmail' })
-    fireEvent.pointerDown(within(dialog).getAllByRole('button', { name: 'More options' })[0], {
-      button: 0,
-      ctrlKey: false,
-      pointerType: 'mouse'
-    })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Disconnect/ }))
-
-    const confirm = screen.getByRole('alertdialog', { name: 'Disconnect Gmail?' })
-    expect(confirm).toBeTruthy()
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }))
-    await waitFor(() => expect(onDisconnectApp).toHaveBeenCalledTimes(1))
-  })
-
-  it('asks the parent to clear its disconnect state when the confirmation is canceled', () => {
-    const onDisconnectDismiss = vi.fn()
-    renderSheet({ initialDisconnect: true, onDisconnectDismiss })
-
-    const confirm = screen.getByRole('alertdialog', { name: 'Disconnect Gmail?' })
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
-
-    expect(onDisconnectDismiss).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('alertdialog', { name: 'Disconnect Gmail?' })).toBeNull()
-  })
-
-  it('shows the not-connected offer, its preview count, and the starting permissions', () => {
-    renderSheet({
-      card: hostedCard('Gmail', 'gmail'),
-      hosted: hostedView({ listSlugs: new Set(['gmail']) })
-    })
+  it('offers to connect a new hosted app, and shows a refused start with a retry', async () => {
+    const onConnect = vi.fn(fail)
+    renderSheet({ card: hostedCard('Gmail', 'gmail'), onConnect })
 
     expect(screen.getByRole('heading', { level: 3, name: 'Sign in with Gmail' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Preview all 4' })).toBeTruthy()
-    expect(screen.getByText('Starts off')).toBeTruthy()
-    expect(screen.getAllByText('Starts on').length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy()
+    expect(screen.queryByText('Connected')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+
+    expect(onConnect).toHaveBeenLastCalledWith(false)
+    const alert = await screen.findByRole('alert')
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(onConnect).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers Reconnect on a connected hosted app, and none on one the gateway turned off', () => {
+    const onConnect = vi.fn(ok)
+    const gmail = hostedCard('Gmail', 'gmail', { connected: true })
+    const { unmount } = renderSheet({ card: gmail, onConnect })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
+    expect(onConnect).toHaveBeenCalledWith(true)
+    unmount()
+
+    renderSheet({
+      card: { ...gmail, state: 'off', stateWord: 'serverOff', ways: { hosted: { connected: true, state: 'off' }, local: null } }
+    })
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull()
+  })
+
+  it('waits on an open sign-in and can stop waiting', () => {
+    const onGiveUp = vi.fn()
+    $accountOperations.set({ op_1: signIn })
+    renderSheet({ card: hostedCard('Gmail', 'gmail'), onGiveUp })
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Finish signing in' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel connection' }))
+    expect(onGiveUp).toHaveBeenCalledWith('op_1')
   })
 })
 
 function baseToolsProps(overrides: Partial<ConnectionToolsPageProps> = {}): ConnectionToolsPageProps {
-  const member = hostedView().policy.member
-
-  return {
-    agentControls: true,
-    card: hostedCard('Gmail', 'gmail', { accounts: [WORK], connected: true }),
-    controller: CONTROLLER,
-    hosted: {
-      ...hostedView({ accounts: [WORK], listSlugs: new Set(['gmail']) }),
-      policy: {
-        member: member === null ? null : { ...member, tools: { gmail: ['old_tool'] } },
-        others: []
-      }
-    },
-    onBack: vi.fn(),
-    onDisconnect: vi.fn(),
-    onReconnect: vi.fn(),
-    profile: 'default',
-    ...overrides
-  }
+  return { agentControls: true, card: TRACKER, controller: CONTROLLER, onBack: vi.fn(), ...overrides }
 }
 
 function renderTools(overrides: Partial<ConnectionToolsPageProps> = {}) {
@@ -577,12 +457,11 @@ function renderTools(overrides: Partial<ConnectionToolsPageProps> = {}) {
 }
 
 describe('ConnectionToolsPage', () => {
-  it('lists areas, tool names, facets and the Off state, and expands a tool', () => {
+  it('lists tool names, facets and the Off state, and expands a tool', () => {
     renderTools()
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Gmail Tools' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 2, name: 'Issues (3)' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 2, name: 'Admin (1)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Tracker Tools' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'All tools (4)' })).toBeTruthy()
     expect(screen.getAllByText(/Read/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Write/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Destructive/).length).toBeGreaterThan(0)
@@ -615,7 +494,7 @@ describe('ConnectionToolsPage', () => {
   it('raises the dirty Save/Discard bar and discards cleanly', () => {
     renderTools()
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Turn list_issues off' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn List issues off' }))
 
     const bar = screen.getByRole('region', { name: '1 unsaved changes' })
     expect(within(bar).getByRole('button', { name: 'Save' })).toBeTruthy()
@@ -625,37 +504,11 @@ describe('ConnectionToolsPage', () => {
     expect(screen.queryByRole('region', { name: '1 unsaved changes' })).toBeNull()
   })
 
-  it('keeps a paused connected app editable on the tools page', () => {
-    const connected = hostedCard('Gmail', 'gmail', { accounts: [WORK], connected: true })
-
-    renderTools({
-      card: {
-        ...connected,
-        state: 'off',
-        stateWord: 'offForYou',
-        ways: {
-          hosted: {
-            accounts: [WORK],
-            connected: true,
-            offBy: 'me',
-            retiredAccounts: [],
-            state: 'off'
-          },
-          local: null
-        }
-      }
-    })
-
-    expect(screen.getByText('Connected')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'More options' })).toBeTruthy()
-    expect(screen.getByRole('switch', { name: 'Turn list_issues off' }).hasAttribute('disabled')).toBe(false)
-  })
-
   it('goes back to the app from the tools page', () => {
     const onBack = vi.fn()
     renderTools({ onBack })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gmail' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tracker' }))
 
     expect(onBack).toHaveBeenCalledTimes(1)
   })

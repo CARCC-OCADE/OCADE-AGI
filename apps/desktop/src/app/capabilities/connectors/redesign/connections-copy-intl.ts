@@ -13,17 +13,11 @@ export const ja: ConnectionsCopy = {
     add: '追加',
     connect: '接続',
     connected: '接続済み',
-    disconnect: '切断',
     manage: '管理',
     menu: 'その他のオプション',
-    notConnected: '未接続',
     reconnect: '再接続',
     refreshTools: 'ツール一覧を更新',
     remove: '削除',
-    rename: '名前を変更',
-    toolsOff: count => `ツール ${count} 件がオフ`,
-    toolsOn: count => `ツール ${count} 件がオン`,
-    toolsSomeOn: (on, total) => `ツール ${on}/${total} 件がオン`,
     waiting: 'サインイン待ち'
   },
   categories: {
@@ -60,38 +54,21 @@ export const ja: ConnectionsCopy = {
       subtitle: '書類、プロジェクト、会議、チームのアプリ。'
     }
   },
-  disconnect: {
-    body: name => `再接続するまで、${name} はチャットで使えなくなります。`,
-    cancel: 'キャンセル',
-    confirm: '切断',
-    title: name => `${name} を切断しますか？`
-  },
   errors: {
     connectBody: 'サインインを完了したか確認して、もう一度お試しください。',
-    connectTitle: name => `${name} に接続できませんでした`,
-    dismiss: '閉じる',
     loadBody: 'アプリを確認できませんでした。以前に読み込まれた内容はそのまま表示されています。',
     loadTitle: '接続を読み込めませんでした',
     tryAgain: '再試行'
   },
-  facetTooltips: {
-    destructive: '破壊的：データを削除したり、作業を取り消したりできます。',
-    read: '読み取り：データを見るだけで、変更はできません。',
-    write: '書き込み：データを作成・変更できます。'
-  },
   filters: {
-    activeFilters: count => `${count} 個のフィルター`,
     addMcpServer: 'MCP サーバーを追加',
-    all: 'すべて',
     allCategories: 'すべてのカテゴリ',
-    apply: '結果を表示',
     backToConnections: '接続',
     button: 'フィルター',
     categories: 'カテゴリ',
     categoryChipLabel: 'カテゴリ',
     chooseOne: '1つ選択',
     clear: 'すべてクリア',
-    close: '閉じる',
     findCategory: 'カテゴリを検索',
     noResultsBody: 'このフィルターに一致するものはありません。クリアするとすべてのアプリが表示されます。',
     noResultsQuery: query => `「${query}」に一致するものはありません。別の検索語を試すか、フィルターをクリアしてください。`,
@@ -112,12 +89,6 @@ export const ja: ConnectionsCopy = {
     subtitle: 'Ocade があなたの代わりに使えるアプリとツール。',
     title: '接続'
   },
-  removeAccount: {
-    body: name => `${name} はこの接続から削除されます。アプリは他のアカウントで接続されたままです。`,
-    cancel: 'キャンセル',
-    confirm: '削除',
-    title: 'このアカウントを削除しますか？'
-  },
   search: { clear: '検索をクリア', placeholder: '接続を検索' },
   sections: {
     connected: '接続済み',
@@ -126,18 +97,11 @@ export const ja: ConnectionsCopy = {
     suggested: 'おすすめ'
   },
   sheet: {
-    account: 'アカウント',
-    accounts: 'アカウント',
-    addAnAccount: '＋ アカウントを追加',
-    addAnotherAccount: '＋ 別のアカウントを追加',
     availableSubtitle: 'すべてのエージェントで一時停止します。サインインは維持されます。',
     availableToAgents: 'エージェントで利用可能',
     cancelConnection: '接続をキャンセル',
-    changeAfterConnect: '接続後に変更できます。',
     close: '閉じる',
     connected: '接続済み',
-    connectedOn: date => `${date} に接続`,
-    disconnectFailed: app => `${app} を切断できませんでした。接続を確認して、`,
     facetDescriptions: {
       destructive: '完全削除',
       read: '閲覧のみ',
@@ -146,27 +110,14 @@ export const ja: ConnectionsCopy = {
     finishSignIn: 'サインインを完了',
     finishSignInBody: app =>
       `ブラウザで ${app} のページのアクセスを承認してから、ここに戻ってください。`,
-    notConnected: '未接続',
     permissionsTooltip: app =>
       `${app} が各ツールを読み取り・書き込み・破壊的のどれにするかを決めます。オンにするものはあなたが選びます。`,
-    previewAll: count => `すべてプレビュー（${count}）`,
-    removeAccountBody: app =>
-      `エージェントはこの ${app} アカウントを使えなくなります。他のアカウントは接続されたままです。`,
-    removeAccountTitle: alias => `「${alias}」を削除しますか？`,
-    removeFailed: alias => `「${alias}」を削除できませんでした。接続を確認して、`,
-    removedSuccess: alias => `「${alias}」を削除しました`,
-    renamePlaceholder: 'アカウント名',
     reopenSignIn: 'サインインページを再度開く',
     reviewAll: count => `すべて確認（${count}）`,
-    reviewTools: 'すべてのツールを確認',
     signInBody: app => `${app} をブラウザで開きます。Ocade がパスワードを見ることはありません。`,
     signInWith: app => `${app} でサインイン`,
-    startsOff: '最初からオフ',
-    startsOn: '最初からオン',
     toolPermissions: 'ツールの権限',
-    tools: 'ツール',
     toolsCount: count => `${count} 個のツール`,
-    waiting: 'サインイン待ち',
     waitingFor: app => `${app} を待機中…`
   },
   subgroups: {
@@ -193,35 +144,18 @@ export const ja: ConnectionsCopy = {
     travel: '旅行',
     'websites-assets': 'ウェブサイトと素材'
   },
-  toast: {
-    connected: name => `${name} を接続しました。`,
-    disconnected: name => `${name} を切断しました。`,
-    removed: name => `${name} を削除しました。`,
-    renamed: name => `${name} に名前を変更しました。`
-  },
   toolFilters: {
     all: 'すべて',
-    apply: '結果を表示',
-    areas: '領域',
-    behavior: '動作',
     clear: 'すべてクリア',
-    close: '閉じる',
-    status: 'ステータス',
-    title: 'ツールを絞り込む',
-    uncategorised: '未分類'
+    status: 'ステータス'
   },
   tools: {
-    allAreas: 'すべての領域',
-    areaChipLabel: '領域',
-    back: '接続に戻る',
     emptyBody: 'このアプリはツールを公開していません。',
     emptyTitle: 'ツールはまだありません',
     errorBody: 'ツール一覧を読み取れませんでした。もう一度お試しください。',
     errorTitle: 'ツールを読み込めませんでした',
     filter: 'フィルター',
-    findArea: '領域を検索',
     loading: 'ツールを読み込み中',
-    lockedByOrg: '組織によってオフ',
     noResultsBody: 'この検索やフィルターに一致するものはありません。',
     noResultsTitle: '一致するツールがありません',
     off: 'オフ',
@@ -231,10 +165,8 @@ export const ja: ConnectionsCopy = {
     pageTitle: app => `${app} のツール`,
     permissionChipLabel: '権限',
     searchAppTools: app => `${app} のツールを検索`,
-    searchPlaceholder: 'ツールを検索',
     showTools: count => `${count} 個のツールを表示`,
     subtitle: name => `${name} にできることを選びます。`,
-    summary: (on, total) => `${on}/${total} 件オン`,
     title: 'すべてのツール',
     toolNamePrefix: 'ツール名:',
     unsavedChanges: count => `${count} 件の未保存の変更`,
@@ -257,17 +189,11 @@ export const zh: ConnectionsCopy = {
     add: '添加',
     connect: '连接',
     connected: '已连接',
-    disconnect: '断开连接',
     manage: '管理',
     menu: '更多选项',
-    notConnected: '未连接',
     reconnect: '重新连接',
     refreshTools: '刷新工具列表',
     remove: '移除',
-    rename: '重命名',
-    toolsOff: count => `${count} 个工具已关闭`,
-    toolsOn: count => `${count} 个工具已开启`,
-    toolsSomeOn: (on, total) => `${total} 个工具中有 ${on} 个已开启`,
     waiting: '等待登录'
   },
   categories: {
@@ -304,38 +230,21 @@ export const zh: ConnectionsCopy = {
       subtitle: '文档、项目、会议，以及团队日常使用的应用。'
     }
   },
-  disconnect: {
-    body: name => `在你重新连接之前，${name} 将无法在对话中使用。`,
-    cancel: '取消',
-    confirm: '断开连接',
-    title: name => `断开 ${name}？`
-  },
   errors: {
     connectBody: '请确认已完成登录，然后重试。',
-    connectTitle: name => `无法连接 ${name}`,
-    dismiss: '关闭',
     loadBody: '无法检查你的应用。之前加载的内容仍会保留。',
     loadTitle: '无法加载连接',
     tryAgain: '重试'
   },
-  facetTooltips: {
-    destructive: '破坏性：可以删除数据或撤销操作。',
-    read: '读取：可以查看你的数据，但不能更改。',
-    write: '写入：可以创建和更改数据。'
-  },
   filters: {
-    activeFilters: count => `${count} 个筛选条件`,
     addMcpServer: '添加 MCP 服务器',
-    all: '全部',
     allCategories: '所有类别',
-    apply: '显示结果',
     backToConnections: '连接',
     button: '筛选',
     categories: '类别',
     categoryChipLabel: '类别',
     chooseOne: '选择一项',
     clear: '清除全部',
-    close: '关闭',
     findCategory: '查找类别',
     noResultsBody: '没有符合这些筛选条件的内容。清除筛选即可查看所有应用。',
     noResultsQuery: query => `没有与“${query}”匹配的内容。请尝试其他搜索，或清除筛选条件。`,
@@ -356,12 +265,6 @@ export const zh: ConnectionsCopy = {
     subtitle: 'Ocade 可以为你使用的应用和工具。',
     title: '连接'
   },
-  removeAccount: {
-    body: name => `${name} 将从此连接中移除。应用会继续通过你的其他账户保持连接。`,
-    cancel: '取消',
-    confirm: '移除',
-    title: '移除此账户？'
-  },
   search: { clear: '清除搜索', placeholder: '搜索连接' },
   sections: {
     connected: '已连接',
@@ -370,18 +273,11 @@ export const zh: ConnectionsCopy = {
     suggested: '为你推荐'
   },
   sheet: {
-    account: '账户',
-    accounts: '账户',
-    addAnAccount: '+ 添加账户',
-    addAnotherAccount: '+ 添加其他账户',
     availableSubtitle: '对所有智能体暂停；保持登录状态。',
     availableToAgents: '可供所有智能体使用',
     cancelConnection: '取消连接',
-    changeAfterConnect: '连接后可以更改这些设置。',
     close: '关闭',
     connected: '已连接',
-    connectedOn: date => `连接于 ${date}`,
-    disconnectFailed: app => `无法断开 ${app}。请检查连接并 `,
     facetDescriptions: {
       destructive: '永久删除',
       read: '仅查看',
@@ -389,26 +285,14 @@ export const zh: ConnectionsCopy = {
     },
     finishSignIn: '完成登录',
     finishSignInBody: app => `在浏览器中的 ${app} 页面批准访问，然后回到这里。`,
-    notConnected: '未连接',
     permissionsTooltip: app =>
       `${app} 决定每个工具是读取、写入还是破坏性。你选择开启哪些。`,
-    previewAll: count => `预览全部 ${count} 个`,
-    removeAccountBody: app => `智能体将无法再使用此 ${app} 账户。其他账户仍保持连接。`,
-    removeAccountTitle: alias => `移除“${alias}”？`,
-    removeFailed: alias => `无法移除“${alias}”。请检查连接并 `,
-    removedSuccess: alias => `“${alias}”已成功移除`,
-    renamePlaceholder: '账户名称',
     reopenSignIn: '重新打开登录页面',
     reviewAll: count => `查看全部 ${count} 个`,
-    reviewTools: '查看所有工具',
     signInBody: app => `在浏览器中打开 ${app}。Ocade 永远不会看到你的密码。`,
     signInWith: app => `使用 ${app} 登录`,
-    startsOff: '默认关闭',
-    startsOn: '默认开启',
     toolPermissions: '工具权限',
-    tools: '工具',
     toolsCount: count => `${count} 个工具`,
-    waiting: '等待登录',
     waitingFor: app => `正在等待 ${app}…`
   },
   subgroups: {
@@ -435,35 +319,18 @@ export const zh: ConnectionsCopy = {
     travel: '旅行',
     'websites-assets': '网站与素材'
   },
-  toast: {
-    connected: name => `${name} 已连接。`,
-    disconnected: name => `${name} 已断开连接。`,
-    removed: name => `已移除 ${name}。`,
-    renamed: name => `已重命名为 ${name}。`
-  },
   toolFilters: {
     all: '全部',
-    apply: '显示结果',
-    areas: '领域',
-    behavior: '行为',
     clear: '清除全部',
-    close: '关闭',
-    status: '状态',
-    title: '筛选工具',
-    uncategorised: '未分类'
+    status: '状态'
   },
   tools: {
-    allAreas: '所有领域',
-    areaChipLabel: '领域',
-    back: '返回连接',
     emptyBody: '此应用尚未提供任何工具。',
     emptyTitle: '还没有工具',
     errorBody: '无法读取工具列表。请重试。',
     errorTitle: '无法加载工具',
     filter: '筛选',
-    findArea: '查找领域',
     loading: '正在加载工具',
-    lockedByOrg: '已被你的组织关闭',
     noResultsBody: '没有符合此搜索或筛选条件的内容。',
     noResultsTitle: '没有匹配的工具',
     off: '已关闭',
@@ -473,10 +340,8 @@ export const zh: ConnectionsCopy = {
     pageTitle: app => `${app} 工具`,
     permissionChipLabel: '权限',
     searchAppTools: app => `搜索 ${app} 工具`,
-    searchPlaceholder: '搜索工具',
     showTools: count => `显示 ${count} 个工具`,
     subtitle: name => `选择 ${name} 可以做什么。`,
-    summary: (on, total) => `${total} 个中有 ${on} 个已开启`,
     title: '所有工具',
     toolNamePrefix: '工具名称：',
     unsavedChanges: count => `${count} 项未保存的更改`,
@@ -499,17 +364,11 @@ export const zhHant: ConnectionsCopy = {
     add: '新增',
     connect: '連線',
     connected: '已連線',
-    disconnect: '中斷連線',
     manage: '管理',
     menu: '更多選項',
-    notConnected: '未連線',
     reconnect: '重新連線',
     refreshTools: '重新整理工具清單',
     remove: '移除',
-    rename: '重新命名',
-    toolsOff: count => `${count} 個工具已關閉`,
-    toolsOn: count => `${count} 個工具已開啟`,
-    toolsSomeOn: (on, total) => `${total} 個工具中有 ${on} 個已開啟`,
     waiting: '等待登入'
   },
   categories: {
@@ -546,38 +405,21 @@ export const zhHant: ConnectionsCopy = {
       subtitle: '文件、專案、會議，以及團隊日常使用的應用程式。'
     }
   },
-  disconnect: {
-    body: name => `在你重新連線之前，${name} 將無法在對話中使用。`,
-    cancel: '取消',
-    confirm: '中斷連線',
-    title: name => `中斷 ${name} 的連線？`
-  },
   errors: {
     connectBody: '請確認已完成登入，然後再試一次。',
-    connectTitle: name => `無法連線至 ${name}`,
-    dismiss: '關閉',
     loadBody: '無法檢查你的應用程式。先前載入的內容仍會保留。',
     loadTitle: '無法載入連線',
     tryAgain: '重試'
   },
-  facetTooltips: {
-    destructive: '破壞性：可以刪除資料或復原操作。',
-    read: '讀取：可以查看你的資料，但不能變更。',
-    write: '寫入：可以建立與變更資料。'
-  },
   filters: {
-    activeFilters: count => `${count} 個篩選條件`,
     addMcpServer: '新增 MCP 伺服器',
-    all: '全部',
     allCategories: '所有類別',
-    apply: '顯示結果',
     backToConnections: '連線',
     button: '篩選',
     categories: '類別',
     categoryChipLabel: '類別',
     chooseOne: '選擇一項',
     clear: '清除全部',
-    close: '關閉',
     findCategory: '尋找類別',
     noResultsBody: '沒有符合這些篩選條件的內容。清除篩選即可查看所有應用程式。',
     noResultsQuery: query => `沒有符合「${query}」的內容。請嘗試其他搜尋，或清除篩選條件。`,
@@ -598,12 +440,6 @@ export const zhHant: ConnectionsCopy = {
     subtitle: 'Ocade 可以為你使用的應用程式與工具。',
     title: '連線'
   },
-  removeAccount: {
-    body: name => `${name} 將從此連線中移除。應用程式會繼續透過你的其他帳戶保持連線。`,
-    cancel: '取消',
-    confirm: '移除',
-    title: '移除此帳戶？'
-  },
   search: { clear: '清除搜尋', placeholder: '搜尋連線' },
   sections: {
     connected: '已連線',
@@ -612,18 +448,11 @@ export const zhHant: ConnectionsCopy = {
     suggested: '為你推薦'
   },
   sheet: {
-    account: '帳戶',
-    accounts: '帳戶',
-    addAnAccount: '＋ 新增帳戶',
-    addAnotherAccount: '＋ 新增其他帳戶',
     availableSubtitle: '對所有智慧代理暫停；保持登入狀態。',
     availableToAgents: '可供所有智慧代理使用',
     cancelConnection: '取消連線',
-    changeAfterConnect: '連線後可以變更這些設定。',
     close: '關閉',
     connected: '已連線',
-    connectedOn: date => `已於 ${date} 連線`,
-    disconnectFailed: app => `無法中斷 ${app} 的連線。請檢查你的連線並 `,
     facetDescriptions: {
       destructive: '永久刪除',
       read: '僅檢視',
@@ -631,26 +460,14 @@ export const zhHant: ConnectionsCopy = {
     },
     finishSignIn: '完成登入',
     finishSignInBody: app => `在瀏覽器中的 ${app} 頁面核准存取，然後回到這裡。`,
-    notConnected: '未連線',
     permissionsTooltip: app =>
       `${app} 決定每個工具是讀取、寫入還是破壞性。你選擇要開啟哪些。`,
-    previewAll: count => `預覽全部 ${count} 個`,
-    removeAccountBody: app => `智慧代理將無法再使用此 ${app} 帳戶。其他帳戶仍保持連線。`,
-    removeAccountTitle: alias => `移除「${alias}」？`,
-    removeFailed: alias => `無法移除「${alias}」。請檢查你的連線並 `,
-    removedSuccess: alias => `已成功移除「${alias}」`,
-    renamePlaceholder: '帳戶名稱',
     reopenSignIn: '重新開啟登入頁面',
     reviewAll: count => `檢視全部 ${count} 個`,
-    reviewTools: '檢視所有工具',
     signInBody: app => `在瀏覽器中開啟 ${app}。Ocade 永遠不會看到你的密碼。`,
     signInWith: app => `使用 ${app} 登入`,
-    startsOff: '預設關閉',
-    startsOn: '預設開啟',
     toolPermissions: '工具權限',
-    tools: '工具',
     toolsCount: count => `${count} 個工具`,
-    waiting: '等待登入',
     waitingFor: app => `正在等待 ${app}…`
   },
   subgroups: {
@@ -677,35 +494,18 @@ export const zhHant: ConnectionsCopy = {
     travel: '旅行',
     'websites-assets': '網站與素材'
   },
-  toast: {
-    connected: name => `${name} 已連線。`,
-    disconnected: name => `${name} 已中斷連線。`,
-    removed: name => `已移除 ${name}。`,
-    renamed: name => `已重新命名為 ${name}。`
-  },
   toolFilters: {
     all: '全部',
-    apply: '顯示結果',
-    areas: '領域',
-    behavior: '行為',
     clear: '清除全部',
-    close: '關閉',
-    status: '狀態',
-    title: '篩選工具',
-    uncategorised: '未分類'
+    status: '狀態'
   },
   tools: {
-    allAreas: '所有領域',
-    areaChipLabel: '領域',
-    back: '返回連線',
     emptyBody: '此應用程式尚未提供任何工具。',
     emptyTitle: '尚無工具',
     errorBody: '無法讀取工具清單。請再試一次。',
     errorTitle: '無法載入工具',
     filter: '篩選',
-    findArea: '尋找領域',
     loading: '正在載入工具',
-    lockedByOrg: '已被你的組織關閉',
     noResultsBody: '沒有符合此搜尋或篩選條件的內容。',
     noResultsTitle: '沒有符合的工具',
     off: '已關閉',
@@ -715,10 +515,8 @@ export const zhHant: ConnectionsCopy = {
     pageTitle: app => `${app} 工具`,
     permissionChipLabel: '權限',
     searchAppTools: app => `搜尋 ${app} 工具`,
-    searchPlaceholder: '搜尋工具',
     showTools: count => `顯示 ${count} 個工具`,
     subtitle: name => `選擇 ${name} 可以做什麼。`,
-    summary: (on, total) => `${total} 個中有 ${on} 個已開啟`,
     title: '所有工具',
     toolNamePrefix: '工具名稱：',
     unsavedChanges: count => `${count} 項未儲存的變更`,
@@ -757,18 +555,11 @@ export const ru: ConnectionsCopy = {
     add: 'Добавить',
     connect: 'Подключить',
     connected: 'Подключено',
-    disconnect: 'Отключить',
     manage: 'Управлять',
     menu: 'Другие действия',
-    notConnected: 'Не подключено',
     reconnect: 'Переподключить',
     refreshTools: 'Обновить список инструментов',
     remove: 'Удалить',
-    rename: 'Переименовать',
-    toolsOff: count =>
-      `${count} ${ruPlural(count, 'инструмент', 'инструмента', 'инструментов')} выключено`,
-    toolsOn: count => `${count} ${ruPlural(count, 'инструмент', 'инструмента', 'инструментов')} включено`,
-    toolsSomeOn: (on, total) => `${on} из ${total} инструментов включено`,
     waiting: 'Ожидание входа'
   },
   categories: {
@@ -805,38 +596,21 @@ export const ru: ConnectionsCopy = {
       subtitle: 'Документы, проекты, встречи и приложения вашей команды.'
     }
   },
-  disconnect: {
-    body: name => `${name} перестанет работать в чате, пока вы снова его не подключите.`,
-    cancel: 'Отмена',
-    confirm: 'Отключить',
-    title: name => `Отключить ${name}?`
-  },
   errors: {
     connectBody: 'Убедитесь, что вход завершён, и повторите попытку.',
-    connectTitle: name => `Не удалось подключить ${name}`,
-    dismiss: 'Закрыть',
     loadBody: 'Не удалось проверить приложения. Загруженное ранее остаётся на месте.',
     loadTitle: 'Не удалось загрузить подключения',
     tryAgain: 'Повторить'
   },
-  facetTooltips: {
-    destructive: 'Разрушительное: может удалять данные или отменять работу.',
-    read: 'Чтение: может просматривать ваши данные, но не изменять их.',
-    write: 'Запись: может создавать и изменять данные.'
-  },
   filters: {
-    activeFilters: count => `${count} ${ruPlural(count, 'фильтр', 'фильтра', 'фильтров')}`,
     addMcpServer: 'Добавить сервер MCP',
-    all: 'Все',
     allCategories: 'Все категории',
-    apply: 'Показать результаты',
     backToConnections: 'Подключения',
     button: 'Фильтры',
     categories: 'Категории',
     categoryChipLabel: 'Категория',
     chooseOne: 'Выберите один',
     clear: 'Очистить всё',
-    close: 'Закрыть',
     findCategory: 'Найти категорию',
     noResultsBody: 'Ничего не соответствует этим фильтрам. Очистите их, чтобы увидеть все приложения.',
     noResultsQuery: query =>
@@ -859,12 +633,6 @@ export const ru: ConnectionsCopy = {
     subtitle: 'Приложения и инструменты, которые Ocade может использовать за вас.',
     title: 'Подключения'
   },
-  removeAccount: {
-    body: name => `${name} будет удалён из этого подключения. Приложение останется подключённым через другие аккаунты.`,
-    cancel: 'Отмена',
-    confirm: 'Удалить',
-    title: 'Удалить этот аккаунт?'
-  },
   search: { clear: 'Очистить поиск', placeholder: 'Поиск подключений' },
   sections: {
     connected: 'Подключено',
@@ -873,18 +641,11 @@ export const ru: ConnectionsCopy = {
     suggested: 'Рекомендуем вам'
   },
   sheet: {
-    account: 'Аккаунт',
-    accounts: 'Аккаунты',
-    addAnAccount: '+ Добавить аккаунт',
-    addAnotherAccount: '+ Добавить другой аккаунт',
     availableSubtitle: 'Пауза для всех агентов; вход сохраняется.',
     availableToAgents: 'Доступно агентам',
     cancelConnection: 'Отменить подключение',
-    changeAfterConnect: 'Их можно изменить после подключения.',
     close: 'Закрыть',
     connected: 'Подключено',
-    connectedOn: date => `Подключено ${date}`,
-    disconnectFailed: app => `Не удалось отключить ${app}. Проверьте подключение и `,
     facetDescriptions: {
       destructive: 'Безвозвратное удаление',
       read: 'Только просмотр',
@@ -892,27 +653,14 @@ export const ru: ConnectionsCopy = {
     },
     finishSignIn: 'Завершить вход',
     finishSignInBody: app => `Подтвердите доступ на странице ${app} в браузере, затем вернитесь сюда.`,
-    notConnected: 'Не подключено',
     permissionsTooltip: app =>
       `${app} решает, будет инструмент на чтение, запись или разрушительным. Вы выбираете, какие включены.`,
-    previewAll: count => `Просмотреть все (${count})`,
-    removeAccountBody: app =>
-      `Агенты больше не смогут использовать этот аккаунт ${app}. Остальные аккаунты останутся подключены.`,
-    removeAccountTitle: alias => `Удалить «${alias}»?`,
-    removeFailed: alias => `Не удалось удалить «${alias}». Проверьте подключение и `,
-    removedSuccess: alias => `«${alias}» успешно удалён`,
-    renamePlaceholder: 'Название аккаунта',
     reopenSignIn: 'Снова открыть страницу входа',
     reviewAll: count => `Проверить все (${count})`,
-    reviewTools: 'Проверить все инструменты',
     signInBody: app => `Откроет ${app} в браузере. Ocade никогда не видит ваш пароль.`,
     signInWith: app => `Войти через ${app}`,
-    startsOff: 'Выключено изначально',
-    startsOn: 'Включено изначально',
     toolPermissions: 'Разрешения инструментов',
-    tools: 'Инструменты',
     toolsCount: count => `${count} ${ruPlural(count, 'инструмент', 'инструмента', 'инструментов')}`,
-    waiting: 'Ожидание входа',
     waitingFor: app => `Ожидание ${app}…`
   },
   subgroups: {
@@ -939,35 +687,18 @@ export const ru: ConnectionsCopy = {
     travel: 'Путешествия',
     'websites-assets': 'Сайты и ресурсы'
   },
-  toast: {
-    connected: name => `${name} подключено.`,
-    disconnected: name => `${name} отключено.`,
-    removed: name => `${name} удалено.`,
-    renamed: name => `Переименовано в ${name}.`
-  },
   toolFilters: {
     all: 'Все',
-    apply: 'Показать результаты',
-    areas: 'Области',
-    behavior: 'Поведение',
     clear: 'Очистить всё',
-    close: 'Закрыть',
-    status: 'Статус',
-    title: 'Фильтр инструментов',
-    uncategorised: 'Без категории'
+    status: 'Статус'
   },
   tools: {
-    allAreas: 'Все области',
-    areaChipLabel: 'Область',
-    back: 'Назад к подключениям',
     emptyBody: 'Это приложение не предоставило инструментов.',
     emptyTitle: 'Инструментов пока нет',
     errorBody: 'Не удалось прочитать список инструментов. Повторите попытку.',
     errorTitle: 'Не удалось загрузить инструменты',
     filter: 'Фильтры',
-    findArea: 'Найти область',
     loading: 'Загрузка инструментов',
-    lockedByOrg: 'Отключено вашей организацией',
     noResultsBody: 'Ничего не соответствует этому поиску или фильтрам.',
     noResultsTitle: 'Нет подходящих инструментов',
     off: 'Выключено',
@@ -977,11 +708,9 @@ export const ru: ConnectionsCopy = {
     pageTitle: app => `Инструменты ${app}`,
     permissionChipLabel: 'Разрешение',
     searchAppTools: app => `Поиск инструментов ${app}`,
-    searchPlaceholder: 'Поиск инструментов',
     showTools: count =>
       `Показать ${count} ${ruPlural(count, 'инструмент', 'инструмента', 'инструментов')}`,
     subtitle: name => `Выберите, что может делать ${name}.`,
-    summary: (on, total) => `${on} из ${total} включено`,
     title: 'Все инструменты',
     toolNamePrefix: 'Название инструмента:',
     unsavedChanges: count =>
@@ -1005,17 +734,11 @@ export const ar: ConnectionsCopy = {
     add: 'إضافة',
     connect: 'اتصال',
     connected: 'متصل',
-    disconnect: 'قطع الاتصال',
     manage: 'إدارة',
     menu: 'خيارات أخرى',
-    notConnected: 'غير متصل',
     reconnect: 'إعادة الاتصال',
     refreshTools: 'تحديث قائمة الأدوات',
     remove: 'إزالة',
-    rename: 'إعادة التسمية',
-    toolsOff: count => `${count} أداة متوقفة`,
-    toolsOn: count => `${count} أداة مفعّلة`,
-    toolsSomeOn: (on, total) => `${on} من ${total} أداة مفعّلة`,
     waiting: 'بانتظار تسجيل الدخول'
   },
   categories: {
@@ -1052,38 +775,21 @@ export const ar: ConnectionsCopy = {
       subtitle: 'المستندات والمشاريع والاجتماعات وتطبيقات فريقك.'
     }
   },
-  disconnect: {
-    body: name => `سيتوقف ${name} عن العمل في المحادثة حتى تعيد الاتصال به.`,
-    cancel: 'إلغاء',
-    confirm: 'قطع الاتصال',
-    title: name => `قطع اتصال ${name}؟`
-  },
   errors: {
     connectBody: 'تأكد من إكمال تسجيل الدخول ثم أعد المحاولة.',
-    connectTitle: name => `تعذّر اتصال ${name}`,
-    dismiss: 'إغلاق',
     loadBody: 'تعذّر فحص تطبيقاتك. ما حُمّل سابقًا ما زال هنا.',
     loadTitle: 'تعذّر تحميل الاتصالات',
     tryAgain: 'إعادة المحاولة'
   },
-  facetTooltips: {
-    destructive: 'تدميرية: يمكنها حذف البيانات أو التراجع عن العمل.',
-    read: 'قراءة: يمكنها الاطلاع على بياناتك دون تغييرها.',
-    write: 'كتابة: يمكنها إنشاء البيانات وتغييرها.'
-  },
   filters: {
-    activeFilters: count => `${count} عامل تصفية`,
     addMcpServer: 'إضافة خادم MCP',
-    all: 'الكل',
     allCategories: 'كل الفئات',
-    apply: 'عرض النتائج',
     backToConnections: 'الاتصالات',
     button: 'عوامل التصفية',
     categories: 'الفئات',
     categoryChipLabel: 'الفئة',
     chooseOne: 'اختر واحدًا',
     clear: 'مسح الكل',
-    close: 'إغلاق',
     findCategory: 'ابحث عن فئة',
     noResultsBody: 'لا شيء يطابق عوامل التصفية هذه. امسحها لعرض كل التطبيقات.',
     noResultsQuery: query => `لا شيء يطابق «${query}». جرّب بحثًا آخر أو امسح عوامل التصفية.`,
@@ -1104,12 +810,6 @@ export const ar: ConnectionsCopy = {
     subtitle: 'التطبيقات والأدوات التي يمكن لـ Ocade استخدامها نيابةً عنك.',
     title: 'الاتصالات'
   },
-  removeAccount: {
-    body: name => `ستُزال ${name} من هذا الاتصال. سيبقى التطبيق متصلًا بحساباتك الأخرى.`,
-    cancel: 'إلغاء',
-    confirm: 'إزالة',
-    title: 'إزالة هذا الحساب؟'
-  },
   search: { clear: 'مسح البحث', placeholder: 'ابحث في الاتصالات' },
   sections: {
     connected: 'متصل',
@@ -1118,18 +818,11 @@ export const ar: ConnectionsCopy = {
     suggested: 'مقترح لك'
   },
   sheet: {
-    account: 'الحساب',
-    accounts: 'الحسابات',
-    addAnAccount: '+ إضافة حساب',
-    addAnotherAccount: '+ إضافة حساب آخر',
     availableSubtitle: 'إيقاف مؤقت لكل الوكلاء؛ ابقَ مسجّل الدخول.',
     availableToAgents: 'متاح للوكلاء',
     cancelConnection: 'إلغاء الاتصال',
-    changeAfterConnect: 'يمكنك تغييرها بعد الاتصال.',
     close: 'إغلاق',
     connected: 'متصل',
-    connectedOn: date => `متصل في ${date}`,
-    disconnectFailed: app => `تعذّر قطع اتصال ${app}. تحقق من اتصالك و`,
     facetDescriptions: {
       destructive: 'حذف دائم',
       read: 'عرض فقط',
@@ -1137,27 +830,14 @@ export const ar: ConnectionsCopy = {
     },
     finishSignIn: 'إكمال تسجيل الدخول',
     finishSignInBody: app => `وافق على الوصول في صفحة ${app} في متصفحك، ثم عد إلى هنا.`,
-    notConnected: 'غير متصل',
     permissionsTooltip: app =>
       `${app} يحدد ما إذا كانت كل أداة للقراءة أو الكتابة أو تدميرية. أنت تختار أيها مفعّل.`,
-    previewAll: count => `معاينة الكل (${count})`,
-    removeAccountBody: app =>
-      `لن يتمكن الوكلاء من استخدام حساب ${app} هذا بعد الآن. تبقى الحسابات الأخرى متصلة.`,
-    removeAccountTitle: alias => `إزالة «${alias}»؟`,
-    removeFailed: alias => `تعذّرت إزالة «${alias}». تحقق من اتصالك و`,
-    removedSuccess: alias => `تمت إزالة «${alias}» بنجاح`,
-    renamePlaceholder: 'اسم الحساب',
     reopenSignIn: 'إعادة فتح صفحة تسجيل الدخول',
     reviewAll: count => `مراجعة الكل (${count})`,
-    reviewTools: 'مراجعة كل الأدوات',
     signInBody: app => `يفتح ${app} في متصفحك. لا يرى Ocade كلمة مرورك أبدًا.`,
     signInWith: app => `تسجيل الدخول باستخدام ${app}`,
-    startsOff: 'يبدأ متوقفًا',
-    startsOn: 'يبدأ مفعّلًا',
     toolPermissions: 'أذونات الأدوات',
-    tools: 'الأدوات',
     toolsCount: count => `${count} أداة`,
-    waiting: 'بانتظار تسجيل الدخول',
     waitingFor: app => `بانتظار ${app}…`
   },
   subgroups: {
@@ -1184,35 +864,18 @@ export const ar: ConnectionsCopy = {
     travel: 'السفر',
     'websites-assets': 'المواقع والأصول'
   },
-  toast: {
-    connected: name => `تم اتصال ${name}.`,
-    disconnected: name => `تم قطع اتصال ${name}.`,
-    removed: name => `تمت إزالة ${name}.`,
-    renamed: name => `أُعيدت التسمية إلى ${name}.`
-  },
   toolFilters: {
     all: 'الكل',
-    apply: 'عرض النتائج',
-    areas: 'المجالات',
-    behavior: 'السلوك',
     clear: 'مسح الكل',
-    close: 'إغلاق',
-    status: 'الحالة',
-    title: 'تصفية الأدوات',
-    uncategorised: 'غير مصنّفة'
+    status: 'الحالة'
   },
   tools: {
-    allAreas: 'كل المجالات',
-    areaChipLabel: 'المجال',
-    back: 'العودة إلى الاتصالات',
     emptyBody: 'لم يشارك هذا التطبيق أي أدوات.',
     emptyTitle: 'لا أدوات بعد',
     errorBody: 'تعذّرت قراءة قائمة الأدوات. أعد المحاولة.',
     errorTitle: 'تعذّر تحميل الأدوات',
     filter: 'عوامل التصفية',
-    findArea: 'ابحث عن مجال',
     loading: 'جارٍ تحميل الأدوات',
-    lockedByOrg: 'أوقفتها مؤسستك',
     noResultsBody: 'لا شيء يطابق هذا البحث أو عوامل التصفية.',
     noResultsTitle: 'لا أدوات مطابقة',
     off: 'متوقفة',
@@ -1222,10 +885,8 @@ export const ar: ConnectionsCopy = {
     pageTitle: app => `أدوات ${app}`,
     permissionChipLabel: 'الإذن',
     searchAppTools: app => `ابحث في أدوات ${app}`,
-    searchPlaceholder: 'ابحث في الأدوات',
     showTools: count => `عرض ${count} أداة`,
     subtitle: name => `اختر ما يمكن لـ ${name} فعله.`,
-    summary: (on, total) => `${on} من ${total} مفعّلة`,
     title: 'كل الأدوات',
     toolNamePrefix: 'اسم الأداة:',
     unsavedChanges: count => `${count} تغيير غير محفوظ`,

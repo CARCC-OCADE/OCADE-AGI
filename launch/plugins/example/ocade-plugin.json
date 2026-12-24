@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Shop orders",
+  "description": "Looks up and refunds orders in a demo shop.",
+  "server": { "url": "https://YOUR-WORKER.workers.dev/mcp", "auth": "none" },
+  "instructions": "Look an order up with find_order before refunding it. Always tell the user the amount.",
+  "starter": "Where is order 1002?"
+}

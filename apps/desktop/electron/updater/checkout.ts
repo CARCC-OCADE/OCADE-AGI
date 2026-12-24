@@ -53,7 +53,7 @@ export interface CheckoutStrategyDeps {
   resolveUpdaterBinary: () => string | null
   /**
    * True when one remote gateway serves this Desktop (app-global remote /
-   * cloud / SSH). The hand-off then tells `ocade update` not to (re)start a
+   * SSH). The hand-off then tells `ocade update` not to (re)start a
    * local messaging gateway: with the same channel credentials as the remote
    * host it would become a competing long-poll consumer (#117529).
    */

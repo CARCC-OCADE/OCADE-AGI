@@ -15,36 +15,6 @@ export const arSettings = {
   },
   settings: {
     memoryLayers: arMemoryLayers,
-    // Window plans (Nous subscription with included usage). Other billing strings: overlay-gaps.json.
-    billing: {
-      keepGoingOnCredits: {
-        title: 'الاستمرار بالرصيد',
-        description: 'استخدم رصيدك عند نفاد الاستخدام المضمّن. عند الإيقاف: ينتظر OCADE إعادة التعيين.',
-        approveInBrowser: 'وافق على الإنفاق عن بُعد في متصفحك لتغيير هذا. يُطبَّق فور الموافقة.',
-        openAgain: 'الفتح مرة أخرى',
-        cancel: 'إلغاء',
-        approvedRetry: 'تمت الموافقة على الإنفاق عن بُعد، لكن لم يُحفظ التغيير.',
-        tryAgain: 'إعادة المحاولة'
-      },
-      state: {
-        usage: {
-          window: {
-            today: 'اليوم',
-            week: 'هذا الأسبوع',
-            month: 'هذا الشهر',
-            topTier: 'النماذج الكبيرة (شهريًا)',
-            barLabel: title => `المستخدم من الاستخدام المضمّن: ${title}`,
-            captionPaused: 'متوقف مؤقتًا: فشل دفع الاشتراك',
-            captionPausedOther: 'متوقف مؤقتًا: راجع الفوترة في البوابة',
-            captionTopTierUsedUp: 'نفدت الحصة الشهرية، ويغطي الرصيد الباقي',
-            captionTopTierUsedUpKeepGoingOff: 'نفدت الحصة الشهرية، ولا تزال النماذج المضمّنة الأخرى تعمل',
-            captionResetsIn: duration => `يُعاد التعيين خلال ${duration}`,
-            captionIncluded: 'الاستخدام المضمّن',
-            valueUsed: percent => `${percent} مستخدم`
-          }
-        }
-      }
-    },
     subpages: {
       appearanceTheme: 'السمة',
       appearanceTypography: 'الخطوط والتحجيم',
@@ -92,9 +62,7 @@ export const arSettings = {
       vaultCredentials: 'بيانات الاعتماد المحفوظة',
       vaultSources: 'مديرو كلمات المرور',
       appUpdates: 'الإصدار والتحديثات',
-      uninstall: 'إلغاء التثبيت',
-      billingOverview: 'نظرة عامة',
-      billingPlans: 'الخطط'
+      uninstall: 'إلغاء التثبيت'
     },
     closeSettings: 'إغلاق الإعدادات',
     exportConfig: 'تصدير الإعدادات',
@@ -123,7 +91,6 @@ export const arSettings = {
       archivedChats: 'المحادثات المؤرشفة',
       sessions: 'الجلسات',
       backup: 'النسخ الاحتياطي والنقل',
-      backupOnly: 'النسخ الاحتياطي',
       about: 'حول',
       notifications: 'الإشعارات',
       keybinds: 'اختصارات لوحة المفاتيح',
@@ -220,7 +187,7 @@ export const arSettings = {
         serverNotConnected: (server, reason) => `خادم MCP ${server} غير متصل${reason ? `: ${reason}` : '.'}`,
         verified: 'موثّق',
         unverified: 'غير موثّق',
-        reviewedByNous: 'راجعته Nous.',
+        reviewed: 'تمت مراجعته.',
         installsAndEnables: profile => `يُثبَّت لملف ${profile} ويعمل فورًا.`,
         installsOnly: profile => `يُثبَّت لملف ${profile}.`,
         advanced: 'متقدم',
@@ -772,7 +739,7 @@ export const arSettings = {
       webAccess: {
         title: 'الوصول عبر الويب',
         intro:
-          'افتح OCADE الموجود على هذا الحاسوب من هاتفك أو من حاسوب آخر، مع تسجيل الدخول بحساب Nous. من يسجّل الدخول يمكنه تشغيل الأوامر على هذا الحاسوب.',
+          'افتح OCADE الموجود على هذا الحاسوب من هاتفك أو من حاسوب آخر، مع تسجيل الدخول إلى لوحة التحكم. من يسجّل الدخول يمكنه تشغيل الأوامر على هذا الحاسوب.',
         failed: 'تعذّر تغيير الوصول عبر الويب',
         running: 'قيد التشغيل',
         stopped: 'متوقف',
@@ -781,7 +748,6 @@ export const arSettings = {
         restartNeeded: 'يلزم إعادة التشغيل',
         unavailable: 'غير متاح',
         notRunningDetail: 'شغّله لفتح OCADE من جهاز آخر.',
-        needsNous: 'سجّل الدخول إلى حساب Nous من قسم المزوّدين أولًا.',
         runningLan: 'افتح هذا العنوان على جهاز في الشبكة نفسها.',
         runningPublic: 'يُقدَّم عبر عنوانك.',
         runningLocal: 'يمكن فتحه من هذا الحاسوب فقط. أوقفه ثم شغّله من جديد لفتحه من أجهزة أخرى.',
@@ -797,7 +763,6 @@ export const arSettings = {
         startStages: {
           preparing: 'جارٍ تجهيز تطبيق الويب. قد يستغرق إنشاؤه بضع دقائق.',
           building: 'جارٍ إنشاء تطبيق الويب. قد يستغرق ذلك بضع دقائق.',
-          registering: 'جارٍ إعداد تسجيل الدخول عبر Nous لهذا العنوان.',
           restarting: 'جارٍ إعادة تشغيل البوابة لتقديم تطبيق الويب.'
         },
         startElapsed: time => `الوقت المنقضي: ${time}`,
@@ -1055,7 +1020,6 @@ export const arSettings = {
       noProviderOptions: 'لا تحتوي مجموعة الأدوات هذه على خيارات مزوّد — فعّلها لتعمل مع إعدادك الحالي.',
       noProviders: 'لا يوجد مزوّدون متاحون لمجموعة الأدوات هذه الآن.',
       ready: 'جاهز',
-      nousIncluded: 'مُضمّن مع اشتراك Nous — سجّل الدخول إلى Nous Portal للتفعيل.',
       noApiKeyRequired: 'لا يلزم مفتاح API.',
       postSetupHint: step =>
         `تحتاج هذه الخلفية إلى تثبيت لمرة واحدة (${step}). يعمل على هذا الجهاز — قد يستغرق بضع دقائق.`,
@@ -1085,36 +1049,11 @@ export const arSettings = {
     addProvider: 'إضافة مزود',
     loadFailed: 'فشل تحميل النماذج',
     noAuthenticatedProviders: 'لا توجد مزودات مصادق عليها',
-    pro: 'Pro',
-    proNeedsSubscription: 'يتطلب اشتراكا',
     free: 'مجاني',
-    freeTier: 'طبقة مجانية',
     priceTitle: 'السعر',
     customModel: 'نموذج مخصص',
     addCustomModelAction: 'إضافة نموذج مخصص…',
-    customModelPlaceholder: 'اكتب معرّف النموذج، مثل openai/gpt-5',
-    today: 'اليوم',
-    week: 'الأسبوع',
-    month: 'الشهر',
-    topTier: 'النماذج الكبيرة (شهري)',
-    included: 'كل النماذج أدناه مشمولة',
-    pausedRenewal: 'متوقف: التجديد غير مدفوع',
-    pausedOther: 'متوقف',
-    includedUsedUp: 'نفد الاستخدام المضمن',
-    limitReached: name => `تم بلوغ الحد ${name}`,
-    limitNames: { day: 'اليومي', month: 'الشهري', top_tier: 'الشهري للنماذج الكبيرة', week: 'الأسبوعي' },
-    limitThenCredits: 'النماذج المدفوعة تستخدم رصيدك الآن (الدفع حسب الاستخدام)',
-    limitThenCreditsLarge: 'النماذج الكبيرة تستخدم رصيدك الآن (الدفع حسب الاستخدام)',
-    limitThenWait: 'النماذج المجانية فقط حتى ذلك الحين',
-    limitThenWaitLarge: 'النماذج الكبيرة متوقفة مؤقتًا حتى ذلك الحين',
-    percentUsed: percent => `${percent} مستخدم`,
-    resetsIn: duration => `يُعاد التعيين خلال ${duration}`,
-    usageFree: 'مجاني',
-    usageBasis: model => `1× = سعر ${model}`,
-    usageMultiplierTip: (multiplier, model) => `يستهلك لكل طلب نحو ${multiplier}× من استخدام خطتك مقارنةً بـ ${model}.`,
-    usageLessTip: model => `يستهلك لكل طلب استخدامًا أقل من خطتك مقارنةً بـ ${model}.`,
-    sectionRecommended: 'موصى بها',
-    sectionOther: 'نماذج أخرى'
+    customModelPlaceholder: 'اكتب معرّف النموذج، مثل openai/gpt-5'
   },
   modelVisibility: {
     title: 'النماذج',

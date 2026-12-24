@@ -1,7 +1,6 @@
 import type { ModelOptionProvider } from '@ocade/shared'
 import { atom } from 'nanostores'
 
-import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
 import { translateNow } from '@/i18n'
 import { writeClipboardText } from '@/lib/clipboard'
 import { restOfLongPollGap } from '@/lib/long-poll'
@@ -21,42 +20,20 @@ import {
   submitOAuthCode,
   validateProviderCredential
 } from '@/ocade'
-import {
-  $freeTierStatus,
-  ackFreeTierNotice,
-  freeTierReadyPending,
-  refreshFreeTierStatus,
-  setFreeTierRoute
-} from '@/store/free-tier'
-import { followHandoff, handoffStillMoving } from '@/store/free-tier-sign-in'
 import { $gatewayBootGeneration } from '@/store/live-sync'
 import { $localModelsEnabled } from '@/store/local-models-flag'
 import { setMainModelAssignment } from '@/store/model-assignment'
 import { dismissNotification, notify, notifyError } from '@/store/notifications'
-import { $setupGuidePhase } from '@/store/onboarding-phase'
 import { afterOnboardingSurfaceClear, onboardingSurfaceOpen } from '@/store/onboarding-presence'
 import { captureOnboardingScope, type OnboardingScope } from '@/store/onboarding-scope'
 import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
-import { $setupGuideOnboarding } from '@/store/shell-policy'
-import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/ocade'
+import type { OAuthProvider, OAuthStartResponse } from '@/types/ocade'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
 
 export type OnboardingMode = 'apikey' | 'oauth'
-
-export interface OnboardingSignedIn {
-  email: null | string
-  handoff: AppHandoffStatus | null
-}
-
-function signedInFrom(result: Pick<OAuthPollResponse, 'account_email' | 'handoff_status'>): OnboardingSignedIn | undefined {
-  const email = result.account_email ?? null
-  const handoff = result.handoff_status ?? null
-
-  return email || handoff ? { email, handoff } : undefined
-}
 
 export type OnboardingFlow =
   | { status: 'idle' }
@@ -81,8 +58,6 @@ export type OnboardingFlow =
       // must not write it back (#161244).
       savedModel?: boolean
       saving: boolean
-      // A Nous sign-in's account and what the free tier's apps did, shown on the screen it happened on.
-      signedIn?: OnboardingSignedIn
       status: 'confirming_model'
     }
   | { detail?: string; message: string; provider?: OAuthProvider; start?: OAuthStartResponse; status: 'error' }
@@ -115,12 +90,6 @@ export interface DesktopOnboardingState {
    *  custom endpoint"). Forces the API-key form with the local option
    *  preselected instead of the OAuth picker. */
   localEndpoint: boolean
-  /** True when the backend still owes this user the one-time free-tier
-   *  introduction AND the free tier is what carries inference. It makes the
-   *  overlay show its "Ocade is ready" screen once even though the app is
-   *  configured. The backend's `notice_pending` flag is the only source of
-   *  truth — there is no renderer latch — so an ack clears it everywhere. */
-  freeTierReady: boolean
 }
 
 export interface OnboardingContext {
@@ -185,8 +154,7 @@ const INITIAL: DesktopOnboardingState = {
   requested: false,
   firstRunSkipped: readCachedSkipped(),
   manual: false,
-  localEndpoint: false,
-  freeTierReady: false
+  localEndpoint: false
 }
 
 export const $desktopOnboarding = atom<DesktopOnboardingState>(INITIAL)
@@ -367,36 +335,6 @@ function notifyReady(provider: string) {
   notify({ kind: 'success', title: 'Ocade is ready', message: `${provider} connected.` })
 }
 
-// Human-friendly labels for tools auto-routed through the Nous Tool Gateway,
-// mirroring ocade_cli/nous_subscription._GATEWAY_TOOL_LABELS so the GUI and
-// CLI describe the same thing.
-const GATEWAY_TOOL_LABELS: Record<string, string> = {
-  browser: 'browser automation',
-  image_gen: 'image generation',
-  tts: 'text-to-speech',
-  video_gen: 'video generation',
-  web: 'web search & extract'
-}
-
-// When switching to Nous auto-routes unconfigured tools through the Tool
-// Gateway, tell the user which ones — same information the CLI prints. Silent
-// when nothing changed (subscriber already configured, has own keys, etc.).
-function notifyGatewayTools(tools: string[] | undefined) {
-  if (!tools || tools.length === 0) {
-    return
-  }
-
-  const labels = tools.map(t => GATEWAY_TOOL_LABELS[t] ?? t)
-  const list = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-
-  notify({
-    durationMs: 8000,
-    kind: 'info',
-    message: `${list} now run through your Nous subscription — no separate API keys needed.`,
-    title: 'Tool Gateway enabled'
-  })
-}
-
 /** Where the model-confirm step takes its provider/model: the first of these provider slugs the
  *  catalog lists, or {@link SAVED_MODEL}, the pair the config already names. */
 type DefaultsSource = string[] | typeof SAVED_MODEL
@@ -480,9 +418,7 @@ async function fetchProviderDefaultModel(
   }
 
   // Prefer the backend's recommended default — it mirrors the curation
-  // `ocade model` does (for Nous it honors the user's free/paid tier, so a
-  // free user gets a free model rather than a paid default like opus). Fall
-  // back to the first curated model if the endpoint can't resolve one.
+  // `ocade model` does. Fall back to the first curated model if the endpoint can't resolve one.
   let defaultModel = String(models[0])
 
   try {
@@ -491,8 +427,7 @@ async function fetchProviderDefaultModel(
     if (recommended.model && models.map(String).includes(recommended.model)) {
       defaultModel = recommended.model
     } else if (recommended.model) {
-      // Recommended model isn't in the curated options list (e.g. a Portal
-      // free-recommendation the picker list didn't include); trust it anyway.
+      // Recommended model isn't in the curated options list ; trust it anyway.
       defaultModel = recommended.model
     }
   } catch {
@@ -521,8 +456,7 @@ async function completeWithModelConfirm(
   // When true, a failing runtime check no longer blocks progression — the
   // user is allowed through onboarding regardless. Used by the API-key path,
   // where we intentionally don't validate the key (it blocked too many users).
-  ignoreRuntimeGate = false,
-  signedIn?: OnboardingSignedIn
+  ignoreRuntimeGate = false
 ) {
   const generation = flowGeneration
 
@@ -531,9 +465,6 @@ async function completeWithModelConfirm(
   if (!ctx.scope?.profile) {
     await ctx.requestGateway('reload.env').catch(() => undefined)
   }
-
-  // A sign-in can change the account the apps ride on.
-  invalidateAllConnectors()
 
   if (generation !== flowGeneration) {
     return
@@ -565,7 +496,7 @@ async function completeWithModelConfirm(
     // setup) cannot make setup.runtime_check validate the wrong backend
     // after a fresh OAuth login. There's no prior default to protect here.
     try {
-      const res = await setMainModelAssignment(
+      await setMainModelAssignment(
         {
           provider: defaults.providerSlug,
           model: defaults.defaultModel
@@ -579,8 +510,6 @@ async function completeWithModelConfirm(
       if (generation !== flowGeneration) {
         return
       }
-
-      notifyGatewayTools(res.gateway_tools)
     } catch (error) {
       if (generation !== flowGeneration) {
         return
@@ -620,36 +549,8 @@ async function completeWithModelConfirm(
     // A saved model names its own provider: the card's provider may be the login it replaced.
     label: defaults.label ?? providerLabel,
     savedModel: defaultsFrom === SAVED_MODEL,
-    saving: false,
-    signedIn
+    saving: false
   })
-
-  void followSignedInMove(signedIn, generation, ctx.scope)
-}
-
-// Keep the confirm screen's line about the moving apps current until the move settles or the screen goes.
-async function followSignedInMove(signedIn: OnboardingSignedIn | undefined, generation: number, scope?: ProfileScope) {
-  const moving = signedIn?.handoff
-
-  if (!signedIn || !moving || !handoffStillMoving(moving)) {
-    return
-  }
-
-  const shown = () => {
-    const { flow } = $desktopOnboarding.get()
-
-    return generation === flowGeneration && flow.status === 'confirming_model' ? flow : null
-  }
-
-  const publish = (handoff: AppHandoffStatus) => {
-    const flow = shown()
-
-    if (flow) {
-      setFlow({ ...flow, signedIn: { email: signedIn.email, handoff } })
-    }
-  }
-
-  await followHandoff(moving, () => shown() !== null, publish, scope)
 }
 
 function providerResolutionFailure(reason: null | string) {
@@ -658,14 +559,6 @@ function providerResolutionFailure(reason: null | string) {
   return detail
     ? `Connected, but Ocade still cannot resolve a usable provider. ${detail}`
     : 'Connected, but Ocade still cannot resolve a usable provider.'
-}
-
-/** Re-read the OAuth provider list into the onboarding cache. Exported so a
- *  flow that changes a provider's auth state outside onboarding (a free-tier
- *  sign-in) can keep the cached rows honest instead of leaving the picker
- *  describing the previous identity. */
-export async function refreshOnboardingProviders() {
-  await refreshProviders()
 }
 
 async function refreshProviders() {
@@ -702,10 +595,9 @@ async function refreshProviders() {
 }
 
 export function requestDesktopOnboarding(reason = DEFAULT_ONBOARDING_REASON) {
-  // Not over first-run onboarding. The free account may still be in
-  // the making, and a credential probe that fires meanwhile would drop the
-  // provider picker over it; onboarding hands over to the picker
-  // itself when the account fails.
+  // Not over first-run onboarding: a credential probe that fires meanwhile
+  // would drop the provider picker over it; onboarding opens the picker
+  // itself.
   afterOnboardingSurfaceClear(() => patch({ reason: reason.trim() || DEFAULT_ONBOARDING_REASON, requested: true }))
 }
 
@@ -761,8 +653,6 @@ export function startManualOnboarding(
     providers: null,
     requested: true,
     localEndpoint: false,
-    // The picker replaces the free-tier ready screen when the user asked for it.
-    freeTierReady: false,
     // `null` opts out of the prompt banner entirely (e.g. when the user already
     // picked a specific provider and we auto-start its sign-in).
     reason: reason ? reason.trim() || DEFAULT_ONBOARDING_REASON : null,
@@ -830,7 +720,6 @@ export function closeManualOnboarding() {
     manual: false,
     requested: false,
     localEndpoint: false,
-    freeTierReady: false,
     flow: { status: 'idle' }
   })
 }
@@ -860,8 +749,7 @@ export function completeDesktopOnboarding(connected = false) {
     requested: false,
     firstRunSkipped: connected ? false : readCachedSkipped(),
     manual: false,
-    localEndpoint: false,
-    freeTierReady: false
+    localEndpoint: false
   })
 }
 
@@ -879,7 +767,6 @@ export function dismissFirstRunOnboarding() {
     requested: false,
     manual: false,
     localEndpoint: false,
-    freeTierReady: false,
     flow: { status: 'idle' }
   })
 }
@@ -916,7 +803,6 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
 
   if (runtime.ready) {
     completeDesktopOnboarding()
-    await applyFreeTierIntro(ctx, runtime)
     ctx.onCompleted?.()
 
     return true
@@ -971,46 +857,6 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
   await refreshProviders()
 
   return false
-}
-
-/**
- * Ask the backend whether the one-time free-tier introduction is still owed,
- * and if so which shape it takes. Pull-based on purpose: the flag lives on the
- * identity, so a second window (or a reinstall against the same home) shows the
- * intro exactly once between them.
- *
- * The runtime check's route flag picks the shape. When the free tier is the
- * route inference runs on, the overlay stays up on a ready screen — this is
- * their first launch and they have nothing else. When a provider of their own
- * carries inference, the overlay is not warranted: the composer strip (keyed on
- * the same notice flag) offers the free models without interrupting.
- */
-async function applyFreeTierIntro(ctx: OnboardingContext, runtime: RuntimeReadinessResult) {
-  setFreeTierRoute(runtime.freeTier)
-  await refreshFreeTierStatus(ctx.requestGateway)
-
-  // Setup itself introduces the model. Completed/skipped guides must not reopen a second welcome overlay.
-  afterOnboardingSurfaceClear(() => {
-    if (
-      (!$setupGuideOnboarding.get() || !['done', 'skipped'].includes($setupGuidePhase.get())) &&
-      freeTierReadyPending($freeTierStatus.get(), runtime.freeTier ?? null)
-    ) {
-      patch({ freeTierReady: true })
-    }
-  })
-}
-
-/** "Begin" / "Sign in instead" / "Other providers" all consume the notice — the
- *  user has seen it. Returns whether the backend recorded it: on a failed write
- *  the ready screen stays up, because the flag it is keyed on is still pending. */
-export async function ackFreeTierIntro(ctx: OnboardingContext): Promise<boolean> {
-  return ackFreeTierNotice(ctx.requestGateway)
-}
-
-/** Take the ready screen down. Separate from the ack because the overlay plays
- *  its exit BEFORE unmounting — clearing the flag up front would cut the fade. */
-export function clearFreeTierIntro() {
-  patch({ freeTierReady: false })
 }
 
 // Open a sign-in URL via the desktop bridge, falling back to window.open
@@ -1136,9 +982,7 @@ async function pollSession(
           ctx,
           provider.name,
           [provider.id],
-          reason => setFlow({ status: 'error', provider, message: providerResolutionFailure(reason) }),
-          false,
-          signedInFrom(result)
+          reason => setFlow({ status: 'error', provider, message: providerResolutionFailure(reason) })
         )
 
         return
@@ -1217,9 +1061,7 @@ export async function submitOnboardingCode(ctx: OnboardingContext) {
             status: 'error',
             provider,
             message: providerResolutionFailure(reason)
-          }),
-        false,
-        signedInFrom({ account_email: resp.account_email ?? null })
+          })
       )
     } else {
       setFlow({ status: 'error', provider, start, ...signInDidNotFinish(provider, resp.message) })
@@ -1590,14 +1432,12 @@ export async function confirmOnboardingModel(ctx: OnboardingContext) {
     // this file's non-blocking gateway calls. The alternative (silently
     // keeping the previous default) is still safer than the bug this fixes.
     try {
-      const res = await setMainModelAssignment(
+      await setMainModelAssignment(
         { provider: flow.providerSlug, model: flow.currentModel },
         // The profile the flow was opened for: unscoped, multiplex writes it to the window's default.
         ctx.scope ?? $desktopOnboarding.get().targetScope,
         { skipConfirmPrompt: true }
       )
-
-      notifyGatewayTools(res.gateway_tools)
     } catch (error) {
       notifyError(error, 'Could not save the selected model.')
     }

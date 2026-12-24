@@ -9,7 +9,7 @@
   the whole request), while state.db keeps it for a later switch back.
 * DeepSeek-style ``reasoning_content`` is echoed on the assistant tool-call message,
   within the turn and after ``--resume``.
-* A long Nous Portal session replays every earlier turn's ``reasoning_details`` verbatim
+* A long OpenRouter session replays every earlier turn's ``reasoning_details`` verbatim
   and keeps answering, driven through one long-lived ``tui_gateway`` backend.
 """
 
@@ -116,8 +116,8 @@ def test_reasoning_content_echoed_on_tool_call_messages(tmp_path) -> None:
     assert _assistant_field(mains[2], "reasoning_content") == ["ds-1", "ds-2"], chat_messages(mains[2], "assistant")
 
 
-def test_long_session_replays_every_turns_reasoning_to_the_portal(tmp_path) -> None:
-    """Each turn mints ~1 KB of reasoning. The Portal reads reasoning_details (the #118182
+def test_long_session_replays_every_turns_reasoning(tmp_path) -> None:
+    """Each turn mints ~1 KB of reasoning. The vendor reads reasoning_details (the #118182
     "replay budget" does not exist live), so every later request replays every earlier
     turn's blocks verbatim, every turn is answered, and state.db keeps the blocks."""
     turns = 8
@@ -125,7 +125,7 @@ def test_long_session_replays_every_turns_reasoning_to_the_portal(tmp_path) -> N
     h = Home(tmp_path)
     answers: list[str] = []
     with FakeChatVariantServer(script) as srv:
-        h.write(_impersonated_config("inference-api.nousresearch.com"), dotenv={"OPENAI_API_KEY": "sk-fake"})
+        h.write(_impersonated_config("openrouter.ai"), dotenv={"OPENROUTER_API_KEY": "sk-or-fake"})
         gw = TuiGateway(h, _proxy_env(srv))
         try:
             created = gw.call("session.create", {"cols": 120})
@@ -135,10 +135,10 @@ def test_long_session_replays_every_turns_reasoning_to_the_portal(tmp_path) -> N
         finally:
             gw.close()
         records = srv.main_records()
-    assert records and {r["host"] for r in records} == {"inference-api.nousresearch.com"}, "precondition: impersonated"
+    assert records and {r["host"] for r in records} == {"openrouter.ai"}, "precondition: impersonated"
     replayed = [_assistant_field(r["body"], "reasoning_details") for r in records]
     assert replayed == [[_rd(str(i), "r" * 1000) for i in range(n)] for n in range(turns)], (
-        f"Portal requests did not replay every earlier turn's reasoning_details: {replayed}")
+        f"requests did not replay every earlier turn's reasoning_details: {replayed}")
     missing = [i for i in range(turns) if f"ANSWER-{i}" not in answers[i]]
     assert not missing, f"turns {missing} were not answered: {answers}"
     # Rows persist under the STORED session key (the runtime id only routes RPCs).

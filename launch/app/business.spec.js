@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mockBackend } from './mock.js'
 
-const errors = page => { const list = []; page.on('pageerror', e => list.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|WebSocket/.test(m.text())) list.push(m.text()) }); return list }
+const errors = page => { const list = []; page.on('pageerror', e => list.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|WebSocket|realtime\/v1\/websocket/.test(m.text())) list.push(m.text()) }); return list }
 const wide = ({ viewport }) => viewport.width > 900
 const openOffice = async page => { await page.goto('/app#/business'); await expect(page.locator('.office-home')).toBeVisible() }
 const bytesOf = async download => { const s = await download.createReadStream(); const parts = []; for await (const d of s) parts.push(d); return Buffer.concat(parts) }
@@ -16,7 +16,7 @@ const python = async (download, ext, code) => {
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const file = join(dir, 'f.' + ext)
   writeFileSync(file, await bytesOf(download))
-  return execFileSync('python3', ['-I', '-c', code, file], { encoding: 'utf8' }).trim()
+  return execFileSync('python3', ['-X', 'utf8', '-I', '-c', code, file], { encoding: 'utf8' }).trim()
 }
 // Spreadsheet helpers: go to a cell through the name box, type, read the active cell through the live region.
 const go = async (page, a) => { await page.getByLabel('Name box').fill(a); await page.getByLabel('Name box').press('Enter'); await expect(page.locator('.sh .visually-hidden')).toHaveText(new RegExp(`^${a}( |$)`)); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))) }
@@ -61,9 +61,9 @@ test('Sheets: formulas recalculate, cross-sheet references, Excel errors, undo a
   // Undo and redo.
   await typeIn(page, 'D1', 'temp')
   await go(page, 'D1')
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   expect(await shown(page, 'D1')).toBe('')
-  await page.keyboard.press('Control+y')
+  await page.keyboard.press('ControlOrMeta+y')
   expect(await shown(page, 'D1')).toBe('temp')
   // Function suggestions while typing.
   await go(page, 'E1')
@@ -119,7 +119,7 @@ test('Sheets: fill handle continues series, insert rows keeps formulas right, so
   expect(await shown(page, 'A1')).toBe('Item')
   // Filter: hide "Mon".
   await go(page, 'A1')
-  await page.keyboard.press('Control+Shift+L')
+  await page.keyboard.press('ControlOrMeta+Shift+L')
   await page.getByRole('button', { name: 'Filter A' }).click()
   await page.locator('.sh-filter-list label', { hasText: 'Mon' }).locator('input').uncheck()
   await page.getByRole('button', { name: 'Apply filter' }).click()
@@ -132,9 +132,9 @@ test('Sheets: copy and paste shift formulas, formats, charts, summary table, fin
   await newSheet(page)
   for (const [a, v] of [['A1', 'Region'], ['B1', 'Sales'], ['A2', 'North'], ['B2', '100'], ['A3', 'South'], ['B3', '250'], ['A4', 'North'], ['B4', '50'], ['C2', '=B2*2']]) await typeIn(page, a, v)
   await go(page, 'C2')
-  await page.keyboard.press('Control+c')
+  await page.keyboard.press('ControlOrMeta+c')
   await go(page, 'C3')
-  await page.keyboard.press('Control+v')
+  await page.keyboard.press('ControlOrMeta+v')
   await expect(page.getByLabel('Formula bar')).toHaveValue('=B3*2')
   expect(await shown(page, 'C3')).toBe('500')
   // Currency format from the ribbon.
@@ -159,7 +159,7 @@ test('Sheets: copy and paste shift formulas, formats, charts, summary table, fin
   // Find and replace on the data sheet.
   await page.getByRole('tab', { name: 'Sheet1' }).click()
   await go(page, 'A1')
-  await page.keyboard.press('Control+h')
+  await page.keyboard.press('ControlOrMeta+h')
   await page.getByLabel('Find what').fill('North')
   await page.getByLabel('Replace with').fill('Nord')
   await page.getByRole('button', { name: 'Replace all' }).click()
@@ -197,7 +197,7 @@ test('Sheets: a real Excel file with shared (filled-down) formulas, number forma
   await mockBackend(page)
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const path = join(dir, 'shared.xlsx')
-  execFileSync('python3', ['-I', '-c', `import sys, openpyxl, zipfile, re, shutil
+  execFileSync('python3', ['-X', 'utf8', '-I', '-c', `import sys, openpyxl, zipfile, re, shutil
 wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Prices'
 for r, v in enumerate([10, 20, 30], 1): ws.cell(r, 1, v); ws.cell(r, 2, f'=A{r}*2')
 ws['C1'] = 0.25; ws['C1'].number_format = '0%'; ws.freeze_panes = 'A2'; ws['A1'].font = openpyxl.styles.Font(bold=True)
@@ -340,14 +340,14 @@ test('Docs: formatting, tables, tracked changes with accept, comments, and a .do
   const body = page.getByRole('textbox', { name: 'Document' })
   await body.click()
   await page.keyboard.type('Quarterly plan')
-  await page.keyboard.press('Control+Alt+1')
+  await page.keyboard.press('ControlOrMeta+Alt+1')
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
-  await page.keyboard.press('Control+Alt+0')
+  await page.keyboard.press('ControlOrMeta+Alt+0')
   await page.keyboard.type('We grow ')
-  await page.keyboard.press('Control+b')
+  await page.keyboard.press('ControlOrMeta+b')
   await page.keyboard.type('fast')
-  await page.keyboard.press('Control+b')
+  await page.keyboard.press('ControlOrMeta+b')
   await expect(body.locator('h1')).toHaveText('Quarterly plan')
   await expect(body.locator('b, strong, span[style*="bold"]').first()).toHaveText('fast')
   if (wide(info.project.use)) await expect(page.getByRole('navigation', { name: 'Outline' })).toContainText('Quarterly plan')
@@ -365,7 +365,7 @@ test('Docs: formatting, tables, tracked changes with accept, comments, and a .do
   await page.keyboard.press('End')
   await page.keyboard.type(' 2027')
   await expect(body.locator('ins[data-change]')).toHaveText(' 2027')
-  await page.keyboard.press('Home')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
   await page.keyboard.press('Shift+ArrowRight')
   await page.keyboard.press('Backspace')
   await expect(body.locator('del[data-change]')).toHaveText('Q')
@@ -497,14 +497,15 @@ test('Docs: pasted HTML is sanitised; a .docx opens; AI rewrites the selection',
   await page.evaluate(() => {
     const dt = new DataTransfer()
     dt.setData('text/html', '<p onclick="alert(1)">Safe <img src=x onerror="window.pwned=1"><script>window.pwned=2</script><a href="javascript:alert(1)">link</a></p>')
-    document.querySelector('.doc-body').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    // Firefox empties the data of a made-up paste, so it is put back.
+    document.querySelector('.doc-body').dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: dt }))
   })
   await expect(body).toContainText('Safe')
   expect(await page.evaluate(() => [window.pwned, document.querySelector('.doc-body').innerHTML.includes('onclick'), document.querySelector('.doc-body').innerHTML.includes('javascript:')])).toEqual([undefined, false, false])
   // Open a .docx made by python-docx.
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const path = join(dir, 'in.docx')
-  execFileSync('python3', ['-I', '-c', `import sys, docx
+  execFileSync('python3', ['-X', 'utf8', '-I', '-c', `import sys, docx
 d = docx.Document(); d.add_heading('Imported title', 1); p = d.add_paragraph('Plain and '); p.add_run('bold').bold = True; d.add_paragraph('One', style='List Bullet'); t = d.add_table(rows=1, cols=2); t.cell(0,0).text='a'; t.cell(0,1).text='b'; d.save(sys.argv[1])`, path])
   await page.getByRole('button', { name: '← Office' }).click()
   await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
@@ -593,7 +594,7 @@ test('Slides: AI drafts a whole deck; a .pptx made by python-pptx opens', async 
   await expect(page.getByLabel('Speaker notes', { exact: true })).toHaveValue('Lead with savings')
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const path = join(dir, 'deck.pptx')
-  execFileSync('python3', ['-I', '-c', `import sys, pptx
+  execFileSync('python3', ['-X', 'utf8', '-I', '-c', `import sys, pptx
 from pptx.util import Inches
 p = pptx.Presentation(); s = p.slides.add_slide(p.slide_layouts[1]); s.shapes.title.text = 'Imported slide'; s.placeholders[1].text = 'Point one'; p.save(sys.argv[1])`, path])
   await tab(page, 'File')
@@ -646,14 +647,17 @@ print(len(p.slides), 'presetID="10"' in s2 and '<p:spTgt spid=' in s2, 'advTm=' 
   // A deck from python-pptx's default template: placeholders without positions take the layout's, colours the theme's.
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const path = join(dir, 'theme.pptx')
-  execFileSync('python3', ['-I', '-c', `import sys, pptx
+  execFileSync('python3', ['-X', 'utf8', '-I', '-c', `import sys, pptx
 p = pptx.Presentation(); s = p.slides.add_slide(p.slide_layouts[0]); s.shapes.title.text = 'Quarterly review'; s.placeholders[1].text = 'Team update'; p.save(sys.argv[1])`, path])
   await page.getByRole('button', { name: '← Office' }).click()
   await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
   await expect(page.locator('.sl-stage')).toContainText('Quarterly review')
-  const box = await page.locator('.sl-stage .sl-text', { hasText: 'Quarterly review' }).first().boundingBox()
-  const stage = await page.locator('.sl-stage').boundingBox()
-  expect(box.y - stage.y).toBeGreaterThan(stage.height * 0.2) // the layout's centred title, not the top-left corner
+  // The layout's centred title, not the top-left corner. Read in one go: the slide may still be redrawn as its fonts load.
+  await expect.poll(() => page.locator('.sl-stage').evaluate(stage => {
+    const title = [...stage.querySelectorAll('.sl-text')].find(t => t.textContent.includes('Quarterly review'))
+    const s = stage.getBoundingClientRect()
+    return title ? (title.getBoundingClientRect().y - s.y) / s.height : 0
+  })).toBeGreaterThan(0.2)
   await tab(page, 'Design')
   await expect(page.getByRole('button', { name: 'Theme Imported' })).toHaveCSS('border-color', 'rgb(79, 129, 189)') // the default template's accent 1, 4F81BD
   expect(errs).toEqual([])
@@ -763,6 +767,7 @@ test('Docs: a long paragraph splits between lines, a tall table between rows wit
     b.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await expect.poll(() => page.locator('.doc-body p .pg-gap').count()).toBeGreaterThan(0)
+  await page.evaluate(async () => { await document.querySelector('.doc-body img').decode(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r)))) }) // laid out again with the picture
   const r = await page.evaluate(() => {
     const sheets = [...document.querySelectorAll('.doc-sheet')].map(s => s.getBoundingClientRect())
     const inside = rect => sheets.some(s => rect.top >= s.top - 1 && rect.bottom <= s.bottom + 1)
@@ -802,7 +807,7 @@ test('Slides: .pptx gradient and picture backgrounds and fills, and entrance, em
   const dir = mkdtempSync(join(tmpdir(), 'office-'))
   const path = join(dir, 'anim.pptx')
   // python-pptx makes the deck; the XML a PowerPoint user's file would have is put in by hand.
-  execFileSync('python3', ['-I', '-c', `import sys, pptx, zipfile, shutil, base64
+  execFileSync('python3', ['-X', 'utf8', '-I', '-c', `import sys, pptx, zipfile, shutil, base64
 from pptx.util import Inches
 from pptx.dml.color import RGBColor
 p = pptx.Presentation(); p.slide_width = Inches(13.333); p.slide_height = Inches(7.5)
@@ -978,7 +983,7 @@ test('Docs: shapes, charts, text boxes, WordArt, drop caps, equations, section b
   await page.locator('.office-template.k-doc').first().click()
   const body = page.getByRole('textbox', { name: 'Document' })
   await body.click()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Once upon a time there was a rocket.')
   const caretEnd = () => body.evaluate(b => { const r = document.createRange(); r.selectNodeContents(b); r.collapse(false); b.focus(); getSelection().removeAllRanges(); getSelection().addRange(r) })
   const askOk = async (value, ok) => { const d = page.locator('dialog[open]'); if (value != null) await d.locator('input, textarea').first().fill(value); await d.getByRole('button', { name: ok }).click() }

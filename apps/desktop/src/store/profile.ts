@@ -119,7 +119,7 @@ export function setActiveProfile(name: string): void {
 // apply (the soft re-home) or a profile/agent activation changes which backend
 // that is while a fetch may still be in flight — and a late response from the
 // PREVIOUS backend must not clobber the list the new backend just served.
-// That was #85731's disappearing rail: applying a different remote/Cloud
+// That was #85731's disappearing rail: applying a different remote
 // connection let the old (often dying, profile-less) backend's response land
 // last, collapsing $profiles and hiding the rail. Bumping the epoch strands
 // every in-flight fetch: the response still resolves for its caller, but it
@@ -1123,7 +1123,7 @@ function runRailSwitch(target: string, failedTitle: string, onActivated?: () => 
 
 // Whether a pick becomes the profile this window starts in next time.
 // Electron: only a primary-backend pick of a local profile. Registry-source
-// picks name ANOTHER source's profiles, and a per-profile ssh/remote/cloud
+// picks name ANOTHER source's profiles, and a per-profile ssh/remote
 // override must never replace the local Desktop startup profile.
 // Webapp: every pick. A browser tab has one source, the serving origin — its
 // descriptor always reads `remote`, and a default-route boot names it `local`

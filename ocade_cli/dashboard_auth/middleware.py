@@ -130,7 +130,7 @@ def _auto_sso_response(request: Request) -> Response | None:
 
     Only for a document load (not ``/api/*``) when exactly one interactive OAuth-style provider is
     registered (a password provider must render the form) and the one-shot loop-guard cookie is
-    absent — a present marker means the portal had no session last time: clear it and fall back
+    absent — a present marker means the identity provider had no session last time: clear it and fall back
     to ``/login`` rather than ping-pong. Convenience, not a security check.
     """
     if request.url.path.startswith("/api/"):
@@ -221,7 +221,7 @@ def peek_session(request: Request):
 
 async def _serve_refreshed(request: Request, call_next, new_session, provider: str) -> Response:
     """Serve the request under a just-rotated session and write the rotated cookies back. Writing
-    the ROTATED RT is mandatory: Portal runs reuse detection, so replaying the stale RT would
+    the ROTATED RT is mandatory: an identity provider may run reuse detection, so replaying the stale RT would
     revoke the session."""
     request.state.session = new_session
     response = await call_next(request)
@@ -326,7 +326,7 @@ async def gated_auth_middleware(
         if header_session is not None:
             request.state.session = header_session
             return await call_next(request)
-        # No session at all: try the silent portal bounce before /login.
+        # No session at all: try the silent sign-in bounce before /login.
         auto = _auto_sso_response(request)
         return auto if auto is not None else _unauth_response(request, reason="no_cookie")
     if webapp_sign_in.applies(request) and not webapp_sign_in.check(request):

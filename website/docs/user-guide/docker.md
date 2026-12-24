@@ -55,9 +55,6 @@ docker run -it --rm \
 
 This drops you into the setup wizard, which will prompt you for your API keys and write them to `~/.ocade/.env`. You only need to do this once. It is highly recommended to set up a chat system for the gateway to work with at this point.
 
-:::tip
-Inside the container, run `ocade setup --portal` once — the refresh token persists in the mounted `~/.ocade` volume. See [Nous Portal](../integrations/nous-portal.md).
-:::
 
 ## Running in gateway mode
 
@@ -145,13 +142,12 @@ The dashboard's auth gate engages automatically when both of the following are t
 1. The bind host is non-loopback (e.g. the default `0.0.0.0` inside the container), **and**
 2. A `DashboardAuthProvider` plugin is registered.
 
-There are three bundled ways to satisfy the second condition:
+There are two bundled ways to satisfy the second condition:
 
 - **Username/password** — the simplest for a self-hosted / on-prem / homelab container on a trusted network or behind a VPN: set `OCADE_DASHBOARD_BASIC_AUTH_USERNAME` + `OCADE_DASHBOARD_BASIC_AUTH_PASSWORD` (and `OCADE_DASHBOARD_BASIC_AUTH_SECRET` for restart-stable sessions). Not suitable for direct public-internet exposure.
-- **OAuth (Nous Portal)** — for hosted/public deploys: the `dashboard_auth/nous` provider activates whenever `OCADE_DASHBOARD_OAUTH_CLIENT_ID` is set.
-- **Self-hosted OIDC** — to authenticate against your own identity provider via standard OpenID Connect: the `dashboard_auth/self_hosted` provider activates when `OCADE_DASHBOARD_OIDC_ISSUER` + `OCADE_DASHBOARD_OIDC_CLIENT_ID` are set.
+- **Self-hosted OIDC** — for hosted/public deploys, to authenticate against your own identity provider via standard OpenID Connect: the `dashboard_auth/self_hosted` provider activates when `OCADE_DASHBOARD_OIDC_ISSUER` + `OCADE_DASHBOARD_OIDC_CLIENT_ID` are set.
 
-Whichever you choose, the gate redirects callers to a login page before they can reach any protected route. See [Web Dashboard → Authentication](features/web-dashboard.md#authentication-gated-mode) for all three providers.
+Whichever you choose, the gate redirects callers to a login page before they can reach any protected route. See [Web Dashboard → Authentication](features/web-dashboard.md#authentication-gated-mode) for both providers.
 
 When a reverse proxy such as Traefik or nginx runs in another container, its
 bridge-network address is not trusted by default. Set the dashboard's public
@@ -252,22 +248,17 @@ networks:
         - subnet: 172.30.0.0/24
 ```
 
-Give the tunnel's public hostname the service `http://hermes:9120`.
+Give the tunnel's public hostname the service `http://ocade:9120`.
 
 ### Next to the dashboard {#webapp-next-to-the-dashboard}
 
-The dashboard (`OCADE_DASHBOARD=1`, port 9119) and the Webapp (port 9120) can run in one container, each at its own hostname: `dashboard.public_url` is the dashboard's address and `webapp.public_url` the Webapp's, and neither reads the other's. They share their sign-in providers, so the username/password, Nous and OIDC settings above sign in to both.
-
-A username and password work on both as they are. Nous sign-in needs one more step: a Nous Portal sign-in client is registered with one callback address, and the Webapp signs in with the same `OCADE_DASHBOARD_OAUTH_CLIENT_ID` (or `dashboard.oauth.client_id`) as the dashboard. One client therefore serves one of the two hostnames.
-
-- **Nous sign-in on the Webapp only:** register the client with the Webapp's callback, `https://<webapp host>/auth/callback`, on the Portal's [Local Dashboards](https://portal.nousresearch.com/local-dashboards) page or with `ocade dashboard register --redirect-uri` (see [Registering a dashboard](features/web-dashboard.md#registering-a-dashboard)). If this install already has a dashboard client, `ocade dashboard register` updates that client in place, which moves the dashboard's callback, and it writes the Webapp's address to `OCADE_DASHBOARD_PUBLIC_URL`.
-- **Nous sign-in on both:** native Desktop's **Settings → Web Access** registers a client of the Webapp's own (kept in `webapp/sign-in-registration.json`) and leaves the dashboard's alone, but it works only from the Desktop app on the same machine, so a headless container has no command for it yet. Until there is one, register the Nous client for one hostname and sign in on the other with a username and password. Both login pages offer both providers; Nous sign-in fails on the hostname its client was not registered for.
+The dashboard (`OCADE_DASHBOARD=1`, port 9119) and the Webapp (port 9120) can run in one container, each at its own hostname: `dashboard.public_url` is the dashboard's address and `webapp.public_url` the Webapp's, and neither reads the other's. They share their sign-in providers, so the username/password and OIDC settings above sign in to both.
 
 ## Moving a dashboard backend to the gateway {#moving-a-dashboard-backend-to-the-gateway}
 
 The dashboard (the `dashboard` slot with `OCADE_DASHBOARD=1`, or the `dashboard` service of the repo's Compose files) is a second copy of OCADE beside the gateway: chats started in it run in its own process. The gateway's Webapp can serve the dashboard's address instead, so every chat runs in the gateway. `ocade gateway migrate --backends --apply` does not do this in a container: the slot and the sidecar are declared by the image and the Compose file, which it does not edit, so it exits 6 (also with `--detach`, which starts nothing), changes nothing and says why; an exit 3 means something blocks the move, and it prints no steps until you fix what it names. These are the steps for a container. Run `ocade gateway migrate --backends --dry-run` in the container first to see the backend it found and its address.
 
-The image ships the Webapp prebuilt, so there is nothing to build. Keep the sign-in variables the dashboard used (`OCADE_DASHBOARD_BASIC_AUTH_*`, `OCADE_DASHBOARD_OAUTH_CLIENT_ID`, `OCADE_DASHBOARD_OIDC_*`) or the `dashboard.*` settings in `config.yaml`: the Webapp signs in with the same providers, and a non-loopback `webapp.host` requires one. See [What clients notice after the move](features/web-dashboard.md#after-the-move).
+The image ships the Webapp prebuilt, so there is nothing to build. Keep the sign-in variables the dashboard used (`OCADE_DASHBOARD_BASIC_AUTH_*`, `OCADE_DASHBOARD_OIDC_*`) or the `dashboard.*` settings in `config.yaml`: the Webapp signs in with the same providers, and a non-loopback `webapp.host` requires one. See [What clients notice after the move](features/web-dashboard.md#after-the-move).
 
 A dashboard reached through a proxy or tunnel at its own `https://` hostname has that address in `OCADE_DASHBOARD_PUBLIC_URL` or `dashboard.public_url`. The Webapp reads neither: it builds its sign-in callback on `webapp.public_url`. So when `webapp.public_url` is unset, copy the address the dashboard actually used into it. The dashboard takes the first of these that is set to an `http://` or `https://` URL (a blank or malformed value is skipped):
 

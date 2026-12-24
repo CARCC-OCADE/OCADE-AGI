@@ -4,7 +4,7 @@ Contracts:
 - the account a call ran under reaches the model on the single-call and the batch path
 - connect with an alias asks the gateway for that account; reconnect with an alias repairs that
   account by its connection id even when another account of the same connector is healthy
-- rename resolves the name to the account; an unknown name lists the valid names
+- rename is not an action: a self-hosted connector gateway has no account naming
 - an open operation for one account is never reused for another account of the same connector
 """
 
@@ -102,9 +102,8 @@ def _account(alias, label, status="active"):
             "alias": alias, "active": status == "active", "createdAt": "t", "updatedAt": "t"}
 
 
-def _run(args, gateway, accounts=()):
+def _run(args, gateway):
     with patch("tools.connectors.managed.WATCH_TICK_SECONDS", 0.0), \
-         patch("tools.connectors.managed.portal_accounts", return_value=list(accounts)), \
          patch("tools.connectors.gateway.client.session_platform", return_value="desktop"):
         return json.loads(manage_connections(args, client_factory=lambda: gateway,
                                              connection_callback=lambda _payload: None, session_id="s1"))
@@ -116,32 +115,6 @@ def test_connect_with_an_alias_asks_for_that_account_and_watches_the_one_it_mint
     assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": False, "alias": "work"}]
     (target,) = out["targets"]
     assert (target["alias"], target["state"]) == ("work", "connected")
-
-
-def test_reconnect_with_an_alias_repairs_it_even_when_another_account_is_healthy():
-    gateway = _Gateway(connected={"gmail"})
-    accounts = [_account("home", "me@example.com"), _account("work", "me@corp.example", status="expired")]
-    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "work"}]}, gateway, accounts)
-    assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": None, "connection_id": "ca_work"}]
-
-
-def test_reconnect_of_an_unnamed_account_by_its_label_repairs_that_account_by_id():
-    gateway = _Gateway(connected={"gmail"})
-    accounts = [_account("home", "me@example.com"), _account(None, "gmail_old-label", status="expired")]
-    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "gmail_old-label"}]}, gateway, accounts)
-    assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": None,
-                              "connection_id": "ca_gmail_old-label"}]
-
-
-def test_reconnect_of_a_healthy_unnamed_account_by_label_mints_nothing_unless_forced():
-    accounts = [_account("home", "me@example.com"), _account(None, "gmail_old-label")]
-    gateway = _Gateway()
-    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "gmail_old-label"}]}, gateway, accounts)
-    assert gateway.mints == []
-    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "gmail_old-label"}], "force": True},
-         gateway, accounts)
-    assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": None,
-                              "connection_id": "ca_gmail_old-label"}]
 
 
 def test_an_open_repair_of_one_account_is_not_reused_for_another():
@@ -166,8 +139,7 @@ def test_a_pending_link_reaches_the_model_with_its_account_id_and_no_link():
 
 def test_reconnect_of_a_name_no_account_has_yet_sends_the_alias():
     gateway = _Gateway()
-    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "work"}]}, gateway,
-         [_account("home", "me@example.com")])
+    _run({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "work"}]}, gateway)
     assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": "work"}]
 
 
@@ -185,46 +157,11 @@ def test_try_again_on_a_named_account_repairs_the_account_it_minted_not_the_name
     assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": None, "connection_id": "ca_work"}]
 
 
-def test_reconnect_with_an_alias_mints_nothing_when_the_account_list_cannot_be_read():
-    from tools.connectors.gateway.errors import ToolGatewayError
-
+def test_rename_is_refused_and_sends_nothing():
     gateway = _Gateway()
-    with patch("tools.connectors.managed.WATCH_TICK_SECONDS", 0.0), \
-         patch("tools.connectors.managed.portal_accounts", side_effect=ToolGatewayError("down", status=503)):
-        out = json.loads(manage_connections({"action": "reconnect", "connectors": [{"name": "gmail", "alias": "work"}]},
-                                            client_factory=lambda: gateway, connection_callback=lambda _p: None,
-                                            session_id="s1"))
+    out = _run({"action": "rename", "connectors": [{"name": "gmail", "alias": "work"}]}, gateway)
+    assert "action must be one of" in out["error"]
     assert gateway.mints == []
-    assert "error" in out
-
-
-def test_rename_sends_the_new_name_for_the_resolved_account():
-    from tools.connectors.portal.client import PortalConnectorClient
-
-    sent = []
-
-    class Transport:
-        def request(self, method, url, *, headers=None, json=None, timeout=None):
-            sent.append((method, url, json))
-            return _Response({"connectionId": "ca_work", "connector": "gmail", "status": "active", "label": "me@corp.example",
-                              "alias": json["alias"], "active": True, "createdAt": "t", "updatedAt": "t"})
-
-    client = PortalConnectorClient(transport=Transport(), endpoint_resolver=lambda: "https://portal.test",
-                                   header_provider=lambda _url: {"Authorization": "Bearer t"})
-    with patch("tools.connectors.portal.client.PortalConnectorClient", return_value=client):
-        out = _run({"action": "rename", "connectors": [{"name": "gmail", "alias": "work", "to": "office"}]},
-                   _Gateway(), [_account("home", "me@example.com"), _account("work", "me@corp.example")])
-    assert sent == [("PATCH", "https://portal.test/api/v1/connectors/accounts/ca_work", {"alias": "office"})]
-    assert out["renamed"] == {"connector": "gmail", "alias": "office", "label": "me@corp.example"}
-
-
-def test_rename_of_an_unknown_name_lists_the_names_that_exist():
-    accounts = [_account("home", "me@example.com"), _account(None, "me@corp.example")]
-    with patch("tools.connectors.portal.client.PortalConnectorClient.rename_account") as rename:
-        out = _run({"action": "rename", "connectors": [{"name": "gmail", "alias": "wrk", "to": "office"}]},
-                   _Gateway(), accounts)
-    rename.assert_not_called()
-    assert "home" in out["error"] and "me@corp.example" in out["error"]
 
 
 def test_an_open_operation_for_one_account_is_not_reused_for_another():

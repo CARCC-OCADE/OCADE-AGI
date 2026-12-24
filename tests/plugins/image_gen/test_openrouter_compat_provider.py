@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the OpenRouter-compatible image gen provider (OpenRouter + Nous)."""
+"""Tests for the OpenRouter-compatible image gen provider."""
 
 from __future__ import annotations
 
@@ -42,6 +42,15 @@ def _mock_chat_response(images):
         ]
     }
     return resp
+
+
+def _second_backend():
+    """A second backend on the same code: its own runtime and config key."""
+    from plugins.image_gen.openrouter import OpenRouterCompatImageProvider
+
+    return OpenRouterCompatImageProvider(
+        provider_name="compat", display_name="Compat", runtime_name="compat", config_key="compat",
+        model_env_var="COMPAT_IMAGE_MODEL", setup_schema=None)
 
 
 def _openrouter():
@@ -94,13 +103,11 @@ class TestProviderClass:
         assert _openrouter()._resolve_model_chain() == ["black-forest-labs/flux.2-pro"]
 
 
-    def test_nous_honors_top_level_model(self):
-        from plugins.image_gen.openrouter import _build_providers
-
+    def test_second_backend_honors_top_level_model(self):
         cfg = {"model": "openai/gpt-image-2"}
-        nous = {p.name: p for p in _build_providers()}["nous"]
+        compat = _second_backend()
         with patch("plugins.image_gen.openrouter._load_image_gen_config", return_value=cfg):
-            assert nous._resolve_model_chain() == ["openai/gpt-image-2"]
+            assert compat._resolve_model_chain() == ["openai/gpt-image-2"]
 
     def test_explicit_model_kwarg_wins_over_config(self):
         cfg = {"model": "openai/gpt-image-2"}
@@ -148,9 +155,11 @@ class TestLiveCatalog:
             },
         ]
         provider = _openrouter()
-        with patch(_RUNTIME, return_value=_runtime_ok()), patch(
-            "requests.get", return_value=_mock_models_response(entries)
-        ):
+
+        def fake_get(url, **_kwargs):  # /images/models has its own test; this is the chat catalog
+            return _mock_models_response([] if url.endswith("/images/models") else entries)
+
+        with patch(_RUNTIME, return_value=_runtime_ok()), patch("requests.get", side_effect=fake_get):
             models = provider.list_models()
         ids = [m["id"] for m in models]
         assert "openai/gpt-5.4-image-2" in ids
@@ -164,9 +173,9 @@ class TestLiveCatalog:
         provider = _openrouter()
         with patch(_RUNTIME, side_effect=RuntimeError("no creds")):
             models = provider.list_models()
-        from plugins.image_gen.openrouter import DEFAULT_MODEL, _FALLBACK_MODEL
+        from plugins.image_gen.openrouter import DEFAULT_MODEL, _FALLBACK_MODEL, _IMAGE_API_MODELS
 
-        assert [m["id"] for m in models] == [DEFAULT_MODEL, _FALLBACK_MODEL]
+        assert [m["id"] for m in models] == [DEFAULT_MODEL, _FALLBACK_MODEL, *_IMAGE_API_MODELS]
 
     def test_live_catalog_is_cached(self):
         provider = _openrouter()
@@ -180,8 +189,10 @@ class TestLiveCatalog:
             "requests.get", return_value=_mock_models_response(entries)
         ) as mock_get:
             provider.list_models()
+            urls = [call.args[0] for call in mock_get.call_args_list]
             provider.list_models()
-        assert mock_get.call_count == 1
+        assert len(urls) == len(set(urls)) == 2  # one read per catalog: /images/models and /models
+        assert mock_get.call_count == 2
 
     def test_picker_merges_image_api_and_chat_catalogs(self):
         """OpenRouter picker = union of /images/models and image-output
@@ -219,18 +230,6 @@ class TestLiveCatalog:
         assert "bytedance-seed/seedream-4.5" in ids        # Image-API-only model present
         assert "google/gemini-3-pro-image" in ids          # chat-catalog model present
         assert len(ids) == len(set(ids))                   # deduped
-
-    def test_nous_portal_picker_excludes_image_api_catalog(self):
-        """Nous Portal has no /images route; its picker must not offer
-        Image-API-only models it cannot serve."""
-        from plugins.image_gen.openrouter import _build_providers
-
-        nous = {p.name: p for p in _build_providers()}["nous"]
-        with patch(_RUNTIME, side_effect=RuntimeError("no creds")):
-            ids = [m["id"] for m in nous.list_models()]
-        from plugins.image_gen.openrouter import DEFAULT_MODEL, _FALLBACK_MODEL
-
-        assert ids == [DEFAULT_MODEL, _FALLBACK_MODEL]
 
 
 # ---------------------------------------------------------------------------
@@ -355,29 +354,26 @@ class TestGenerate:
         with patch(_RUNTIME, return_value=_runtime_ok()), \
              patch("requests.post", return_value=_mock_chat_response([_PNG_DATA_URI])) as mock_post, \
              patch("plugins.image_gen.openrouter.save_b64_image", return_value=Path("/tmp/x.png")):
-            result = _openrouter().generate(prompt="a pet", model="openai/gpt-image-2")
+            result = _openrouter().generate(prompt="a pet", model="google/gemini-3-pro-image")
 
         assert result["success"] is True
-        assert result["model"] == "openai/gpt-image-2"
-        assert mock_post.call_args.kwargs["json"]["model"] == "openai/gpt-image-2"
+        assert result["model"] == "google/gemini-3-pro-image"
+        assert mock_post.call_args.kwargs["json"]["model"] == "google/gemini-3-pro-image"
 
     def test_posts_to_resolved_base_url(self):
-        """Nous routes to its own base URL — proves the same code serves both."""
-        nous_runtime = _runtime_ok(
-            provider="nous", base_url="https://inference.nousresearch.com/v1", api_key="nous-tok"
+        """Another backend routes to its own base URL — proves the same code serves both."""
+        compat_runtime = _runtime_ok(
+            provider="compat", base_url="https://inference.compat.example/v1", api_key="compat-tok"
         )
-        with patch(_RUNTIME, return_value=nous_runtime), \
+        with patch(_RUNTIME, return_value=compat_runtime), \
              patch("requests.post", return_value=_mock_chat_response([_PNG_DATA_URI])) as mock_post, \
              patch("plugins.image_gen.openrouter.save_b64_image", return_value=Path("/tmp/x.png")):
-            from plugins.image_gen.openrouter import _build_providers
-
-            nous = {p.name: p for p in _build_providers()}["nous"]
-            result = nous.generate(prompt="a pet")
+            result = _second_backend().generate(prompt="a pet")
 
         assert result["success"] is True
-        assert result["provider"] == "nous"
+        assert result["provider"] == "compat"
         url = mock_post.call_args[0][0]
-        assert url == "https://inference.nousresearch.com/v1/chat/completions"
+        assert url == "https://inference.compat.example/v1/chat/completions"
 
     def test_api_error(self):
         import requests as req_lib
@@ -551,22 +547,6 @@ class TestImageApiSurface:
 
         assert result["success"] is True
         assert mock_post.call_args[0][0].endswith("/chat/completions")
-
-    def test_nous_never_uses_the_image_api(self):
-        """Nous Portal proxies chat-completions and has no /images route."""
-        from plugins.image_gen.openrouter import _build_providers
-
-        nous_runtime = _runtime_ok(
-            provider="nous", base_url="https://inference.nousresearch.com/v1", api_key="nous-tok"
-        )
-        with patch(_RUNTIME, return_value=nous_runtime), \
-             patch("requests.post", return_value=_mock_chat_response([_PNG_DATA_URI])) as mock_post, \
-             patch("plugins.image_gen.openrouter.save_b64_image", return_value=Path("/tmp/x.png")):
-            nous = {p.name: p for p in _build_providers()}["nous"]
-            result = nous.generate(prompt="a pet", model="openai/gpt-image-2")
-
-        assert result["success"] is True
-        assert mock_post.call_args[0][0] == "https://inference.nousresearch.com/v1/chat/completions"
 
     # -- per-model parameter filtering ------------------------------------
 
@@ -805,30 +785,27 @@ class TestImageApiSurface:
         assert result["error_type"] == "auth_error"
         assert "_retryable" not in result
 
-    def test_catalog_models_are_offered_only_by_openrouter(self):
+    def test_catalog_models_are_offered_offline(self):
         from plugins.image_gen.openrouter import _IMAGE_API_MODELS, _build_providers
 
         by_name = {p.name: p for p in _build_providers()}
         # The tables' contract, not OpenRouter's live catalog: offline, list_models serves them.
         with patch("requests.get", side_effect=OSError("offline")):
             openrouter_ids = {m["id"] for m in by_name["openrouter"].list_models()}
-            nous_ids = {m["id"] for m in by_name["nous"].list_models()}
         assert set(_IMAGE_API_MODELS) <= openrouter_ids
-        assert not (set(_IMAGE_API_MODELS) & nous_ids)
 
 
 
 class TestRegistration:
-    def test_register_both(self):
+    def test_register(self):
         from plugins.image_gen.openrouter import register
 
         ctx = MagicMock()
         register(ctx)
         registered = [c.args[0].name for c in ctx.register_image_gen_provider.call_args_list]
-        assert set(registered) == {"openrouter", "nous"}
+        assert set(registered) == {"openrouter"}
 
-    def test_both_are_reference_capable_for_pets(self):
+    def test_reference_capable_for_pets(self):
         from agent.pet.generate.imagegen import _REF_CAPABLE
 
         assert "openrouter" in _REF_CAPABLE
-        assert "nous" in _REF_CAPABLE

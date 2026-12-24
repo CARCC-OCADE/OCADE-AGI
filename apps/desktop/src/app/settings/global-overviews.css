@@ -493,10 +493,6 @@
   text-align: start;
 }
 
-.gateway-mode-card[data-mode='cloud'] {
-  --gateway-mode-art: url('../../assets/gateway-mode-cloud.avif');
-}
-
 .gateway-mode-card[data-mode='remote'] {
   --gateway-mode-art: url('../../assets/gateway-mode-remote.avif');
 }
@@ -585,40 +581,6 @@
   opacity: 0.5;
 }
 
-/* Account & Plan (856:1835): usage rows keep classic's label | gauge | value columns at card width. */
-.billing-usage-card > div > div {
-  min-height: 4rem;
-  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-  padding-inline: 1rem;
-}
-
-.billing-usage-card > div > div > :last-child {
-  text-align: end;
-}
-
-.billing-summary-value {
-  color: var(--ui-text-primary);
-  font-size: var(--portal-type-body-size);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--portal-weight-regular);
-}
-
-.billing-summary-value.is-primary {
-  color: var(--ui-green);
-}
-
-.billing-summary-value.is-muted {
-  color: var(--ui-text-tertiary);
-}
-
-.billing-footnote {
-  color: var(--ui-text-tertiary);
-  font-size: var(--portal-type-meta-size);
-  line-height: 1.4;
-}
-
 /* Agent › Model fallbacks (895:10560): numbered rows of provider + model selects on the card inset. */
 .fallback-models-card > div:not(.global-settings-add-row) {
   min-height: 3.5rem;
@@ -677,22 +639,18 @@
     .appearance-make-it-yours .discovery-theme-controls,
     .gateway-mode-cards,
     .gateway-connection-editor,
-    .billing-summary-grid,
-    [data-slot='billing-notice'],
     [data-slot='alert'],
     [data-slot='empty-state'],
     [data-slot='error-state'],
     [data-settings-surface]
-  ):not(
-    :is(.global-settings-card, .global-settings-disclosure, [data-slot='billing-notice'], [data-slot='alert']) *
-  ) {
+  ):not(:is(.global-settings-card, .global-settings-disclosure, [data-slot='alert']) *) {
   margin-inline: calc(-1 * var(--portal-settings-inset));
 }
 
 :root[data-shell='portal']
   [data-page-surface]
   [data-slot='overlay-main']
-  :is([data-slot='billing-notice'], [data-slot='alert'], [data-slot='error-state']):not(
+  :is([data-slot='alert'], [data-slot='error-state']):not(
     :is(.global-settings-card, .global-settings-disclosure) *
   ) {
   padding-inline: var(--portal-settings-inset);
@@ -868,14 +826,13 @@
 /* ── LB-08: one text edge per page ──
    Every top-level settings surface bleeds out by --portal-settings-inset (above), so its text pads
    back in by the same inset. Cards of grouped rows already do it through [data-slot='settings-row'];
-   the row shapes that draw their own grid — usage, fallback models, key lists, link/add/empty rows
+   the row shapes that draw their own grid — fallback models, key lists, link/add/empty rows
    and the gateway editor — take the same inset here. Only the card, banner and hover/selected fills
    extend past the edge; every line of text starts and ends on it. */
 :root[data-shell='portal']
   [data-page-surface]
   [data-slot='overlay-main']
   :is(
-    .billing-usage-card > div > div,
     .fallback-models-card > div:not(.global-settings-add-row),
     :is(.provider-keys-card, .credential-keys-card) > div:not(.global-settings-add-row) > div,
     .provider-keys-card > button:first-child,

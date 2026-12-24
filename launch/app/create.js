@@ -120,27 +120,55 @@ export function createPage(root, ctx) {
     }
   }
 
+  let sound // Safari and Firefox have no video.captureStream: there the sound is taken through Web Audio, set up once per video element
+  const audioTrack = () => {
+    if (video.captureStream) return video.captureStream().getAudioTracks()[0]
+    if (!sound) {
+      const context = new AudioContext()
+      sound = { context, out: context.createMediaStreamDestination() }
+      const from = context.createMediaElementSource(video)
+      from.connect(sound.out)
+      from.connect(context.destination)
+    }
+    sound.context.resume() // not awaited: a computer with no sound device never answers
+    return sound.out.stream.getAudioTracks()[0]
+  }
   /** Plays each clip into a canvas (with burned-in captions and subtitles) and records the result. */
   const exportVideo = async () => {
     if (!clips.length) return say('Nothing to export yet.')
-    if (!globalThis.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return say('This browser cannot record video. Try Chrome or Edge.')
+    // Safari records MP4, which the iPhone's Photos app opens; WebM elsewhere.
+    const mimeType = globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream
+      && [...(video.captureStream ? [] : ['video/mp4']), 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t))
+    if (!mimeType) return say('This browser cannot record video. Try Chrome or Edge.')
     const canvas = el('canvas', { width: video.videoWidth || 1280, height: video.videoHeight || 720 })
     const g = canvas.getContext('2d')
     const stream = canvas.captureStream(30)
-    const audio = video.captureStream?.().getAudioTracks?.()[0]
+    const audio = audioTrack()
     if (audio) stream.addTrack(audio)
     const chunks = []
-    const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm' })
+    const rec = new MediaRecorder(stream, { mimeType })
     rec.ondataavailable = e => e.data.size && chunks.push(e.data)
     const done = new Promise(r => (rec.onstop = r))
     progress.hidden = false
     rec.start(1000)
     let elapsed = 0
     const sum = total()
+    // A video that stops moving would otherwise be recorded forever.
+    let moved = performance.now()
+    let stuck = false
+    let at = -1
+    const watch = setInterval(() => {
+      if (video.currentTime !== at) { at = video.currentTime; moved = performance.now() } else if (performance.now() - moved > 10000) { stuck = true; video.onseeked?.() }
+    }, 500)
     for (const c of clips) {
-      video.currentTime = c.start
-      await new Promise(r => (video.onseeked = r))
-      await video.play()
+      if (stuck) break
+      // Safari reports no seek when the video already stands there.
+      if (Math.abs(video.currentTime - c.start) > 0.01) {
+        const there = new Promise(r => (video.onseeked = r))
+        video.currentTime = c.start
+        await there
+      }
+      await video.play().catch(() => { stuck = true })
       await new Promise(resolve => {
         const frame = () => {
           g.drawImage(video, 0, 0, canvas.width, canvas.height)
@@ -156,15 +184,17 @@ export function createPage(root, ctx) {
             g.fillText(t, canvas.width / 2, y)
           })
           progress.value = Math.round(((elapsed + video.currentTime - c.start) / sum) * 100)
-          if (video.currentTime >= c.end || video.ended) { video.pause(); elapsed += c.end - c.start; resolve() } else requestAnimationFrame(frame)
+          if (stuck || video.currentTime >= c.end || video.ended) { video.pause(); elapsed += c.end - c.start; resolve() } else requestAnimationFrame(frame)
         }
         frame()
       })
     }
+    clearInterval(watch)
     rec.stop()
     await done
     progress.hidden = true
-    const a = el('a', { href: URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })), download: (file?.name.replace(/\.\w+$/, '') || 'edit') + '-edit.webm' })
+    if (stuck) return say('The video stopped playing, so nothing was exported. Try again, or use Chrome or Edge.')
+    const a = el('a', { href: URL.createObjectURL(new Blob(chunks, { type: mimeType.split(';')[0] })), download: (file?.name.replace(/\.\w+$/, '') || 'edit') + '-edit.' + mimeType.slice(6).split(';')[0] })
     a.click()
     say('Export finished.')
   }

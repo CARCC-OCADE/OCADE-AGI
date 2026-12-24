@@ -3,9 +3,9 @@ run a profile a plugin runs elsewhere.
 
 ``AIAgent.__init__`` refuses a marked profile, but four paths never reach it or reach it late:
 
-- the cron ticker (gateway, Desktop, an external provider's built-in fallback) fires ``no_agent``
+- the cron ticker (gateway, Desktop) fires ``no_agent``
   script jobs without an agent, and an agent job's occurrence is consumed before the refusal;
-- an external provider's inbound fire (``claim_fire``) does the same without a tick;
+- a direct fire (``claim_fire``) does the same without a tick;
 - an agent built before the profile was marked (a cached gateway or dashboard session agent)
   runs later turns without being constructed again;
 - the dashboard's deferred agent build starts the profile's MCP discovery before it builds the
@@ -124,35 +124,25 @@ def test_gateway_ticker_does_not_tick_its_marked_launch_profile(root, monkeypatc
     assert ticked == [ops]  # marked: no further tick
 
 
-def test_external_provider_fallback_ticker_does_not_tick_a_marked_profile(root, monkeypatch):
-    """Chronos hands this process's fires to the built-in single-store ticker after NAS rejects its
-    identity; that ticker gets no ``profile_homes`` and no ``profile_gate``."""
-    from plugins.cron_providers.chronos import ChronosCronScheduler
+def test_single_store_ticker_does_not_tick_a_marked_profile(root, monkeypatch):
+    """The built-in ticker on the process's own store (an external provider's fallback): it gets no
+    ``profile_homes`` and no ``profile_gate``."""
+    from cron.scheduler_provider import InProcessCronScheduler
 
     ops = root / "profiles" / "ops"
     monkeypatch.setenv("OCADE_HOME", str(ops))
     ticked = _record_ticks(monkeypatch)
 
-    def fall_back():
-        provider = ChronosCronScheduler()
-        provider._stop_event = _OneCycle()
-        provider._ticker_kwargs = {"adapters": None, "loop": None, "interval": 60}
-        provider._note_identity_rejected()
-        for thread in threading.enumerate():
-            if thread.name == "cron-scheduler-chronos-fallback":
-                thread.join(timeout=60)
-                assert not thread.is_alive()
-
-    fall_back()
-    assert ticked == [ops]  # unmarked: the fallback ticks the process's own store
+    InProcessCronScheduler().start(_OneCycle(), adapters=None, loop=None, interval=60)
+    assert ticked == [ops]  # unmarked: the ticker runs the process's own store
 
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
-    fall_back()
+    InProcessCronScheduler().start(_OneCycle(), adapters=None, loop=None, interval=60)
     assert ticked == [ops]  # marked: no further tick
 
 
 def test_an_inbound_fire_is_not_claimed_for_a_marked_profile(root, monkeypatch):
-    """An external provider's fire webhook (and the misfire sweep) claims through ``claim_fire``."""
+    """A dashboard trigger (and the misfire sweep) claims through ``claim_fire``."""
     from cron.scheduler_provider import InProcessCronScheduler
 
     monkeypatch.setenv("OCADE_HOME", str(root / "profiles" / "ops"))

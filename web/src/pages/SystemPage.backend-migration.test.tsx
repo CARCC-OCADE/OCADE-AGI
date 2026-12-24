@@ -19,7 +19,6 @@ const PAGE_REQUESTS = [
   "GET /api/ops/checkpoints",
   "GET /api/ops/hooks",
   "GET /api/curator",
-  "GET /api/portal",
   "GET /api/ocade/update/check",
   "GET /api/gateway/migrate/plan",
 ];

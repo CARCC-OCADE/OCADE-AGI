@@ -200,11 +200,9 @@ def _status(monkeypatch, tmp_path, config, status):
 BOUND = "100.64.1.5"
 
 
-def _specific_webapp(monkeypatch, tmp_path, *, registered=None, public_url=""):
-    """A gateway serving the Webapp on *BOUND* (and loopback) behind sign-in, after Web Access Start
-    registered Nous sign-in for the callback *registered* (None: never); the listener stood in."""
+def _specific_webapp(monkeypatch, tmp_path, *, public_url=""):
+    """A gateway serving the Webapp on *BOUND* (and loopback) behind sign-in; the listener stood in."""
     import asyncio
-    import json
     from types import SimpleNamespace
 
     from gateway import run_api, run_runtime_listener
@@ -221,12 +219,6 @@ def _specific_webapp(monkeypatch, tmp_path, *, registered=None, public_url=""):
     runner = SimpleNamespace(session_runtime_descriptor={}, session_authorities=[],
                              session_control_server=GatewayControlServer(home))
     asyncio.run(run_runtime_listener.start_gateway_runtime_api(runner))
-    if registered is not None:
-        record = home / "webapp" / "sign-in-registration.json"
-        record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        record.write_text(json.dumps({"portal": "https://portal.example", "client_id": "agent:x",
-                                      "callback": registered}) + "\n", encoding="utf-8")
-        record.chmod(0o600)
     monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.20")  # the machine's primary LAN address
     state = SimpleNamespace(ui_surface="webapp", auth_required=True, bound_host=BOUND,
                             **({"listener_public_url": public_url} if public_url else {}))
@@ -246,29 +238,10 @@ def test_the_gateway_reports_the_specific_address_it_serves(monkeypatch, tmp_pat
                                     "address": f"http://{BOUND}:9555"}
 
 
-@pytest.mark.parametrize("registered", [None, f"http://{BOUND}:9555/auth/callback"])
-def test_a_specific_bind_opens_its_own_address_to_sign_in(monkeypatch, tmp_path, registered):
-    runner = _specific_webapp(monkeypatch, tmp_path, registered=registered)
+def test_a_specific_bind_opens_its_own_address_to_sign_in(monkeypatch, tmp_path):
+    runner = _specific_webapp(monkeypatch, tmp_path)
     assert _launch(runner) == {"url": f"http://{BOUND}:9555/", "private": False, "expires_in_seconds": None,
                                "sign_in": True}
-
-
-@pytest.mark.parametrize(("registered", "changed"), [
-    # Web Access registered the LAN address; the gateway is bound to another address on the same port.
-    ("http://192.168.1.20:9555/auth/callback", "webapp.host"),
-    (f"http://{BOUND}:9120/auth/callback", "webapp.port"),  # registered before webapp.port changed
-    ("http://192.168.1.20:9120/auth/callback", "webapp.host and webapp.port"),  # both differ
-])
-def test_a_registration_for_another_address_never_sends_the_browser_there_and_says_why(
-        monkeypatch, tmp_path, registered, changed):
-    runner = _specific_webapp(monkeypatch, tmp_path, registered=registered)
-    link = _launch(runner)
-    registered_origin = registered.removesuffix("/auth/callback")
-    assert link["url"] == f"http://{BOUND}:9555/"
-    assert link["note"] == (
-        f"Nous sign-in that Settings → Web Access registered returns to {registered_origin}, but the Webapp now "
-        f"listens on http://{BOUND}:9555, so Nous sign-in cannot finish there. Sign in with a password provider, "
-        f"or set {changed} back to that address and restart the gateway.")
 
 
 def test_a_loopback_socket_that_cannot_bind_is_named_with_the_oss_reason(monkeypatch, tmp_path):
@@ -297,78 +270,10 @@ def test_a_loopback_socket_that_cannot_bind_is_named_with_the_oss_reason(monkeyp
     assert runner.webapp_status["reason"] == "could not listen on ::1:9555 (Cannot assign requested address)"
 
 
-@pytest.mark.parametrize(("registered", "note"), [
-    (f"http://{BOUND}/auth/callback", None),  # the same address: no port is port 80
-    ("http://192.168.1.20/auth/callback",
-     "Nous sign-in that Settings → Web Access registered returns to http://192.168.1.20:80, but the Webapp now "
-     f"listens on http://{BOUND}:80, so Nous sign-in cannot finish there. Sign in with a password provider, "
-     "or set webapp.host back to that address and restart the gateway."),
-])
-def test_a_registered_callback_with_no_port_is_port_80(tmp_path, registered, note):
-    import json
-    from ocade_cli.webapp_access import sign_in_address
-
-    home = _home(tmp_path, f"webapp:\n  enabled: true\n  host: {BOUND}\n  port: 80\n")
-    record = home / "webapp" / "sign-in-registration.json"
-    record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    record.write_text(json.dumps({"portal": "https://portal.example", "client_id": "agent:x", "callback": registered}))
-    assert sign_in_address(home, BOUND, 80, "") == (f"http://{BOUND}:80", note)
-
-
-def test_a_wildcard_bind_on_port_80_ignores_a_registered_callback_with_no_port(tmp_path, monkeypatch):
-    """Control, as on main: a wildcard bind opens a registered LAN address only for a callback that
-    names its port, so a hand-edited callback with none leaves ``ocade webapp`` on loopback."""
-    import json
-    from ocade_cli import webapp_access
-
-    monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.20")
-    home = _home(tmp_path, "webapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 80\n")
-    record = home / "webapp" / "sign-in-registration.json"
-    record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    record.write_text(json.dumps({"portal": "https://portal.example", "client_id": "agent:x",
-                                  "callback": "http://192.168.1.20/auth/callback"}))
-    assert webapp_access.registered_lan_origin(home, 80) is None
-    assert webapp_access.sign_in_address(home, "0.0.0.0", 80, "") == (None, None)
-
-
 def test_a_specific_binds_own_public_url_still_wins(monkeypatch, tmp_path):
-    runner = _specific_webapp(monkeypatch, tmp_path, registered="http://192.168.1.20:9555/auth/callback",
-                              public_url="https://webapp.example.net")
+    runner = _specific_webapp(monkeypatch, tmp_path, public_url="https://webapp.example.net")
     assert _launch(runner) == {"url": "https://webapp.example.net/", "private": False, "expires_in_seconds": None,
                                "sign_in": True}
-
-
-def test_specific_bind_reports_an_own_client_still_registered_for_https(monkeypatch, tmp_path):
-    import json
-    from ocade_cli.webapp_access import sign_in_client
-
-    public = "https://proxy.example/work"
-    runner = _specific_webapp(monkeypatch, tmp_path, registered=public + "/auth/callback")
-    home = tmp_path / "home"
-    record = home / "webapp" / "sign-in-registration.json"
-    record.write_text(json.dumps(dict(json.loads(record.read_text()), own_client=True)))
-    assert sign_in_client(home) is not None
-    link = _launch(runner)
-    assert link["url"] == f"http://{BOUND}:9555/"
-    assert "webapp.public_url" in link.get("note", "")
-
-
-def test_ocade_webapp_prints_the_note_before_opening_the_address(monkeypatch, tmp_path, capsys):
-    from ocade_cli import webapp_launcher as launcher
-
-    link = {"url": f"http://{BOUND}:9555/", "private": False, "expires_in_seconds": None, "sign_in": True,
-            "note": "Nous sign-in that Settings → Web Access registered returns to elsewhere."}
-    home = _home(tmp_path, f"webapp:\n  enabled: true\n  host: {BOUND}\n  port: 9555\n")
-    monkeypatch.setenv("OCADE_HOME", str(home))
-    monkeypatch.setattr(launcher, "_ensure", lambda _target: None)
-    monkeypatch.setattr(launcher, "_build", lambda _args: None)
-    monkeypatch.setattr(launcher, "_control", lambda _home, verb, params=None: {"ok": True, "result": link})
-    monkeypatch.setattr(launcher, "_open", lambda url: False)
-    args = Namespace(no_open=True, status=False, sign_out=False, build_only=False, force_build=False, skip_build=True)
-    assert launcher.cmd_webapp(args) == 0
-    out = capsys.readouterr().out
-    assert link["note"] in out
-    assert out.index(link["note"]) < out.index(f"sign in with your dashboard account: {link['url']}")
 
 
 def test_web_access_counts_a_specific_address_as_the_lan(tmp_path):

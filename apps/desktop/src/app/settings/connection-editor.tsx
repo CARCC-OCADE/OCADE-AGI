@@ -3,11 +3,10 @@ import type { useRemoteSetup } from '@/components/remote-setup/use-remote-setup'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
-import { Loader2 } from '@/lib/icons'
 
 import type { ConnectionKindMeta } from './connection-row'
 import type { EditorState } from './connections-registry'
-import { ListRow, Pill } from './primitives'
+import { ListRow } from './primitives'
 
 interface ConnectionEditorFieldsProps {
   editor: EditorState
@@ -44,18 +43,12 @@ export function ConnectionEditorFields({
         {/* Kind is fixed once created (buttons disable on edit). On create
                 every kind is offered; Local is disabled while the managed
                 local entry exists (the registry holds at most one). */}
-        {(editor.id ? ([editor.kind] as const) : (['local', 'cloud', 'remote', 'ssh'] as const)).map(kind => (
+        {(editor.id ? ([editor.kind] as const) : (['local', 'remote', 'ssh'] as const)).map(kind => (
           <Button
             disabled={Boolean(editor.id) || (kind === 'local' && hasLocal)}
             key={kind}
             onClick={() => {
               onDupeErrorChange(null)
-
-              // Cloud uses browser sign-in even after a token-auth remote edit.
-              if (kind === 'cloud') {
-                remote.setAuthMode('oauth')
-              }
-
               onEditorChange({ ...editor, kind })
             }}
             size="sm"
@@ -67,7 +60,6 @@ export function ConnectionEditorFields({
       </div>
       <p className="text-xs text-muted-foreground">{kindMeta[editor.kind].desc}</p>
       {!editor.id && hasLocal ? <p className="text-xs text-muted-foreground">{s.localAddHint}</p> : null}
-      {!editor.id && editor.kind === 'cloud' ? <p className="text-xs text-muted-foreground">{s.cloudAddHint}</p> : null}
 
       <ListRow
         action={
@@ -81,18 +73,15 @@ export function ConnectionEditorFields({
         title={s.labelTitle}
       />
 
-      {(editor.kind === 'remote' || editor.kind === 'cloud') && (
+      {editor.kind === 'remote' && (
         <RemoteSetupFields
           disabled={saving}
           onUrlChange={() => onDupeErrorChange(null)}
           setup={remote}
-          urlOnly={editor.kind === 'cloud'}
         />
       )}
 
-      {editor.kind === 'cloud' && <CloudSignInRow remote={remote} saving={saving} />}
-
-      {(editor.kind === 'remote' || editor.kind === 'cloud') && (
+      {editor.kind === 'remote' && (
         <ConnectionHeadersField headers={editor.headers} onChange={headers => onEditorChange({ ...editor, headers })} />
       )}
 
@@ -144,7 +133,7 @@ interface ConnectionHeadersFieldProps {
   onChange: (headers: EditorState['headers']) => void
 }
 
-/** Extra HTTP headers sent to a remote or cloud gateway (access proxies such as Cloudflare Access). */
+/** Extra HTTP headers sent to a remote gateway (access proxies such as Cloudflare Access). */
 function ConnectionHeadersField({ headers, onChange }: ConnectionHeadersFieldProps) {
   const { t } = useI18n()
   const s = t.settings.connections
@@ -185,39 +174,5 @@ function ConnectionHeadersField({ headers, onChange }: ConnectionHeadersFieldPro
         </Button>
       </div>
     </div>
-  )
-}
-
-/** Ocade Cloud drafts sign in through the browser before they are saved. */
-function CloudSignInRow({ remote, saving }: { remote: ReturnType<typeof useRemoteSetup>; saving: boolean }) {
-  const { t } = useI18n()
-
-  return (
-    <ListRow
-      action={
-        remote.credentials.oauthConnected ? (
-          <Pill tone="primary">{t.settings.gateway.signedIn}</Pill>
-        ) : (
-          <Button
-            disabled={saving || remote.signingIn || !remote.payload.remoteUrl}
-            onClick={() => void remote.signIn()}
-            size="sm"
-          >
-            {remote.signingIn ? <Loader2 className="animate-spin" /> : null}
-            {remote.isPassword ? t.settings.gateway.signIn : t.settings.gateway.signInWith(remote.providerLabel)}
-          </Button>
-        )
-      }
-      description={
-        remote.credentials.oauthConnected
-          ? remote.isPassword
-            ? t.settings.gateway.authSignedInPassword
-            : t.settings.gateway.authSignedInOauth
-          : remote.isPassword
-            ? t.settings.gateway.authNeedsPassword
-            : t.settings.gateway.authNeedsOauth(remote.providerLabel)
-      }
-      title={t.settings.gateway.authTitle}
-    />
   )
 }

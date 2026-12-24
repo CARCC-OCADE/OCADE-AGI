@@ -11,8 +11,6 @@ export const zhHantFirstRun: FirstRunCopy = {
     model: '選擇模型',
     ready: '模型已就緒。',
     providerNeeded: '傳送訊息前，請連接供應商或使用免費模型。',
-    freeModel: '使用免費模型',
-    freeUnavailable: '此處無法使用免費模型。請連接供應商，或稍後再選擇。',
     providers: '連接供應商',
     finish: '完成設定',
     skip: '略過設定',

@@ -17,7 +17,7 @@ import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack
 
-from . import tools
+from . import journal, tools
 from .agent import work
 from .client import ApiError, call
 
@@ -115,7 +115,8 @@ def _review(parts: list[dict]) -> list[str]:
 
 
 def run_team(token: str, task: dict, log=print) -> tuple[str, str]:
-    parts = _parts(token, task)
+    kept = journal.noted(task["id"])  # after a restart: the same parts, and the finished ones stay done
+    parts = kept.get("parts") or _parts(token, task)
     if parts is None:
         return "cancelled", "cancelled from ocade.in"
     if len(parts) < 2:  # nothing to split: one agent does it all
@@ -126,12 +127,13 @@ def run_team(token: str, task: dict, log=print) -> tuple[str, str]:
           "; ".join(review))
     roles = [f"Worker {i + 1}" for i in range(len(parts))]
     locks = Locks()
-    outcomes: list = [None] * len(parts)
+    outcomes: list = kept.get("outcomes") or [None] * len(parts)
+    journal.note(task["id"], {"parts": parts, "outcomes": outcomes})
     # Every worker runs at once. As each finishes, the Advisor checks it at once (the others keep working):
     # a finished part is marked Done, a failed one goes straight to the Advisor to finish another way.
     with ThreadPoolExecutor(max_workers=len(parts) + 1) as pool:
         running = {pool.submit(_agent, role, token, task["id"], brief(p, task), log, p.get("screen") is not False,
-                               locks, p.get("uses") or ()): i for i, (role, p) in enumerate(zip(roles, parts))}
+                               locks, p.get("uses") or ()): i for i, (role, p) in enumerate(zip(roles, parts)) if not (outcomes[i] and outcomes[i][0] == "done")}
         rescued: set[int] = set()
         while running:
             done, _ = wait(running, return_when=FIRST_COMPLETED)
@@ -139,6 +141,7 @@ def run_team(token: str, task: dict, log=print) -> tuple[str, str]:
                 i = running.pop(future)
                 status, result = future.result()
                 outcomes[i] = (status, result)
+                journal.note(task["id"], {"parts": parts, "outcomes": outcomes})
                 if status == "failed" and i not in rescued:
                     rescued.add(i)
                     _note(token, task["id"], "Advisor", f"Taking over {roles[i]}'s part", result)

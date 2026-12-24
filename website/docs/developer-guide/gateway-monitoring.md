@@ -399,7 +399,6 @@ What a report carries, and nothing else:
 | `status.gateway_state` | Lifecycle state code |
 | `status.gateway_exit_reason` | Bounded code or `null`, never free text |
 | `status.gateway_platforms` | Per platform key: `state` and, when one is set, `error_code` |
-| `status.nous_session_valid` | `valid`, `terminal` or `unknown`; absent when the gateway could not read it |
 
 `status` is the form an unverified `/api/status` caller already gets, cut down to
 these fields. Platform keys are the ones that endpoint shows: `<platform>`, or
@@ -414,7 +413,7 @@ code is `gateway/status_report/`.
 
 The `ocade monitoring` CLI intentionally exposes `status` only. This first
 release covers only OCADE-owned service-health and operational-diagnostic
-signals, including OCADE-owned Relay transport health. Team Gateway's
+signals, including OCADE-owned Relay transport health. A relay connector's
 authoritative shared connector/platform state is explicitly out of scope, as
 are product analytics, audit/quality reporting, and detailed execution traces.
 Shared client usage metrics and enterprise trace telemetry are being designed on

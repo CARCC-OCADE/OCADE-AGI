@@ -29,7 +29,6 @@ from gateway.session_transcript import TranscriptReadError
 from gateway.slash_commands_goals import GatewayGoalCommandsMixin
 from gateway.slash_commands_model import GatewayModelCommandsMixin
 from gateway.slash_commands_session import GatewaySessionCommandsMixin
-from gateway.slash_commands_login import GatewayLoginCommandsMixin
 from gateway.slash_commands_status import GatewayStatusCommandsMixin, history_unreadable
 from ocade_cli.config import atomic_config_write, cfg_get
 from utils import atomic_json_write, is_truthy_value
@@ -175,7 +174,6 @@ def _home_thread_from_source(source) -> Optional[str]:
 
 
 class GatewaySlashCommandsMixin(
-    GatewayLoginCommandsMixin,
     GatewayModelCommandsMixin,
     GatewaySessionCommandsMixin,
     GatewayStatusCommandsMixin,
@@ -1396,8 +1394,8 @@ class GatewaySlashCommandsMixin(
 
     async def _handle_debug_command(self, event: MessageEvent) -> str:
         """Handle /debug — bare: privacy notice only; ``upload``: upload ONLY the allowlisted public
-        summary (no log or message text); full logs go to private storage via
-        ``ocade debug share --nous`` from the CLI."""
+        summary (no log or message text); full logs are printed only by
+        ``ocade debug share --local`` from the CLI."""
         from ocade_cli.debug import (_GATEWAY_PRIVACY_NOTICE, _best_effort_sweep_expired_pastes,
                                       _is_dpaste_url, _schedule_auto_delete, upload_to_pastebin)
         from ocade_cli.debug_redaction import redact_debug_support_text
@@ -1406,7 +1404,7 @@ class GatewaySlashCommandsMixin(
         words = {w.lower() for w in (event.get_command_args() or "").split()}
         wants_local = "local" in words
         is_local_session = getattr(event.source, "platform", None) == Platform.LOCAL
-        if not wants_local and ("upload" not in words or words - {"upload", "nous"}):
+        if not wants_local and ("upload" not in words or words - {"upload"}):
             # Notice first, upload only on the explicit `/debug upload` (#94876): a bare /debug is
             # not consent to publish this session's logs, nor is `/debug do not upload`.
             hint = t("gateway.debug.upload_hint_local" if is_local_session else "gateway.debug.upload_hint")
@@ -1425,10 +1423,6 @@ class GatewaySlashCommandsMixin(
                 return collect_share_bundle(log_lines=200)["report"]
 
             return await self._run_in_executor_with_context(_collect_local)
-        if "nous" in words:
-            # `/debug nous upload` consents to private Nous storage; the gateway only has the public
-            # paste, so refuse rather than publish under a consent that named another destination.
-            return t("gateway.debug.nous_refused")
 
         def _collect_and_upload():  # blocking I/O (dump capture, log reads, uploads) -> thread
             _best_effort_sweep_expired_pastes()

@@ -30,10 +30,6 @@ export const esNotifications = {
       label: 'Resultados de tareas programadas',
       description: 'Una tarea programada terminó y su resultado está en la bandeja de entrada.'
     },
-    credits: {
-      label: 'Avisos de crédito',
-      description: 'El acceso a los créditos se pausa o se restablece.'
-    },
     plugin: {
       label: 'Notificaciones de complementos',
       description: 'Un complemento de escritorio envió una notificación mientras OCADE estaba en segundo plano.'

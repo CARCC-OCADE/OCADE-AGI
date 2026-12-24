@@ -813,7 +813,7 @@ export async function selectConnection(connectionId: string, options: SelectConn
     // reaches the caller (network failures are not sign-in errors).
     if (
       targetConnection.authMode === 'oauth' &&
-      (targetConnection.kind === 'remote' || targetConnection.kind === 'cloud')
+      (targetConnection.kind === 'remote')
     ) {
       await withTimeout(
         getProfiles({ connectionId, profile: targetProfile }),

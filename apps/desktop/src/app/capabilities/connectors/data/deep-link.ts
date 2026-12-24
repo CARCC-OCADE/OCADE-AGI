@@ -9,22 +9,6 @@ import { wakeAccountOperation } from './rpc'
 const connectorRoute = (slug: string): string =>
   `${CAPABILITIES_ROUTE}?tab=connectors&connector=${encodeURIComponent(slug)}`
 
-/** The Connectors tab, scoped to the chat's own profile and connection, with one app's dialog and that
- *  account's rename editor open. The account goes by id: its name can change and be reused by another. */
-export function accountRenameRoute(
-  slug: string,
-  connectionId: string,
-  owner: { connectionId: null | string; profile: string }
-) {
-  const params = new URLSearchParams({ profile: owner.profile, rename: connectionId })
-
-  if (owner.connectionId) {
-    params.set('connection', owner.connectionId)
-  }
-
-  return `${connectorRoute(slug)}&${params.toString()}`
-}
-
 export async function resumeAccountConnect(opId: string, navigate: (to: string) => void): Promise<boolean> {
   const operation = $accountOperations.get()[opId]
 

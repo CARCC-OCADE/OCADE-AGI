@@ -66,7 +66,7 @@ export async function clearRemovedConnectionCookies(jars: OauthJarToClear[], dep
 
 interface RemovedConnectionCookieCleanerDeps extends OauthJarRemovalDeps {
   v1RemoteUrl: () => unknown
-  /** URLs outside the list that may keep cookies in the legacy jar (the Portal, connection.json's route). */
+  /** URLs outside the list that may keep cookies in the legacy jar (connection.json's route). */
   sharedUrls: () => unknown[]
 }
 

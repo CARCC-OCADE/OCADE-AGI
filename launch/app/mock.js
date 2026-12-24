@@ -10,7 +10,10 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   const tasks = []
   const now = new Date().toISOString()
   const devices = [
-    { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now, apps: ['Microsoft Excel - budget.xlsx', 'Google Chrome - Gmail', 'Blender'] },
+    { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now, apps: ['Microsoft Excel - budget.xlsx', 'Google Chrome - Gmail', 'Blender'],
+      state: { version: '0.2.0', permissions: { screen: 'allowed', accessibility: 'denied', startup: 'allowed' },
+        skills: [{ id: 'sk-1', name: 'Weekly report', steps: 4, params: [{ name: 'week', label: 'Week', default: '' }] }, { id: 'sk-2', name: 'Tidy Downloads', steps: 2, params: [] }],
+        automations: [{ id: 'au-1', skill: 'sk-1', name: 'Weekly report', when: 'At 09:00, Mon', on: false }], index: { files: 120, folders: ['/home/me/Documents'] } } },
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
   ]
   const calls = { translate: [], password: [], chat: [], terms: 0, tour: 0, enhance: [], share: [], admin: [], answers: [] }
@@ -20,6 +23,18 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     { key: 'limits', value: { window_minutes: 388, free: { chat: 28, task: 10 }, pro: { chat: 100, task: 100 } } },
     { key: 'terms', value: { version: '2026-12-17' } }
   ]
+  const rules = [{ app: 'excel', rule: 'always' }]
+  const sessions = [{ id: 's-1', created_at: now, last_seen: now, agent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140', current: true }, { id: 's-2', created_at: now, last_seen: now, agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Safari/604', current: false }]
+  const chats = []
+  // What the computer answers to an action without a model (device-actions.js).
+  const ACTIONS = { undo: () => 'Put back 1 file: report.txt', timeline: () => JSON.stringify([
+    { task: 'task-1', step: 2, at: Date.now() / 1000, agent: '', action: 'write_file', files: ['report.txt'], before: '', after: '', forever: '', undone: false },
+    { task: 'task-1', step: 3, at: Date.now() / 1000 - 60, agent: 'Worker 1', action: 'invoke', files: [], before: '', after: 'click Button Send', forever: 'A message or upload that was sent cannot be taken back.', undone: false }]),
+    skill: v => `Ran with ${JSON.stringify(v.values)}`, teach: v => (v.stop ? JSON.stringify({ id: 'sk-3', name: v.name, steps: 3, params: [{ name: 'a' }] }) : v.cancel ? 'Recording cancelled. Nothing was saved.' : 'Recording. Do the job once, then select Finish.'),
+    export: () => JSON.stringify({ skill: { name: 'Weekly report', params: [], steps: [{ name: 'write_file', args: { path: 'a', content: 'b' } }] }, permissions: ['Create or change files in your OCADE folder'], problems: [] }),
+    import: () => 'Added “Backup”. It can: Create or change files in your OCADE folder', forget: () => 'Deleted.', automation: v => ('on' in v ? (v.on ? 'On.' : 'Off.') : v.remove ? 'Removed.' : 'Saved: At 09:00, every day. It is off until you switch it on.'),
+    index: () => 'Your private index holds 120 files (3 read now). It stays on this computer.', reveal: () => 'opened the folder of invoice.pdf', settings: () => 'Opened the settings page on the computer.',
+    ask: () => '1. /home/me/Documents/invoice.pdf (changed 2026-03-12)\n   Invoice 42 from Acme' }
   const usage = { plan: 'free', window_start: now, window_end: new Date(Date.now() + 3 * 3600e3).toISOString(), chat: { used: 7, limit: 28 }, task: { used: 1, limit: 10 } }
   const memory = []
   const connectors = []
@@ -60,6 +75,10 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       await new Promise(r => setTimeout(r, 300))
       if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
       const ask = body.messages.at(-1)?.text || ''
+      if (ask.endsWith('File a bug')) {
+        if (!body.resume) return json({ text: '', activity: [], resume: 'sealed', approve: [{ server: 'Linear', title: 'Create issue', args: '{\n "title": "Login fails"\n}' }] })
+        return json({ text: body.allow ? 'Filed as OCA-12.' : 'I did not file it.', activity: ['Linear: Create issue'] })
+      }
       if (ask.startsWith('You are a digital artist working')) return json({ text: '```json\n' + JSON.stringify({ width: 600, height: 400, steps: [
         { tool: 'gradient', type: 'linear', x1: 0, y1: 0, x2: 0, y2: 400, from: '#0f172a', to: '#312e81' },
         { tool: 'layer', name: 'Sun' },
@@ -100,11 +119,35 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     }
     if (p.endsWith('/functions/v1/ocade-app/connector-add')) {
       const body = JSON.parse(route.request().postData())
-      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, created_at: now })
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
       return json({ ok: true, tools: 3 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-connect')) {
+      const body = JSON.parse(route.request().postData())
+      if (body.url.includes('githubcopilot')) return json({ error: 'needs_token' }, 422)
+      if (body.signIn) {
+        calls.connect = body
+        // The service's own sign-in page, reduced to its redirect back.
+        return json({ authorize: `http://127.0.0.1:${process.env.PORT || 4173}/plugins/callback?code=good-code&state=st-1` })
+      }
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
+      return json({ ok: true, tools: 5 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-finish')) {
+      const body = JSON.parse(route.request().postData())
+      ;(calls.finish ||= []).push(body)
+      if (calls.finish.length > 1 || body.code !== 'good-code' || body.state !== 'st-1') return json({ error: 'sign_in_expired' }, 400)
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: calls.connect.name, url: calls.connect.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
+      return json({ ok: true, name: calls.connect.name, tools: 9 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-remove')) {
+      const { id } = JSON.parse(route.request().postData())
+      connectors.splice(connectors.findIndex(x => x.id === id), 1)
+      return json({ ok: true })
     }
     if (p.endsWith('/rest/v1/ocade_app_connectors')) {
       if (route.request().method() === 'DELETE') connectors.splice(0)
+      if (route.request().method() === 'PATCH') Object.assign(connectors[0], JSON.parse(route.request().postData()))
       return json(route.request().method() === 'GET' ? connectors : null)
     }
     if (p.endsWith('/rest/v1/ocade_app_memory')) {
@@ -158,7 +201,38 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
         keys: { keys: [], env: ['GEMINI_API_KEY_PRIMARY'] }, notices: [], payments: { payments: [], provider: null }, audit: []
       }[body.action] ?? { ok: true })
     }
-    if (p.endsWith('/rpc/ocade_app_pairing_code')) return json('AB12CD34')
+    if (p.endsWith('/rpc/ocade_app_stop_all')) { const live = tasks.filter(t => t.status === 'running'); for (const t of live) t.status = 'cancelled'; calls.stopAll = (calls.stopAll || 0) + 1; return json(live.length) }
+    if (p.endsWith('/rpc/ocade_app_session_ok')) return json(calls.sessionOk !== false)
+    if (p.endsWith('/rpc/ocade_app_my_sessions')) return json(sessions)
+    if (p.endsWith('/rpc/ocade_app_end_session')) { sessions.splice(sessions.findIndex(x => x.id === route.request().postDataJSON().p_session), 1); return json(true) }
+    if (p.endsWith('/rpc/ocade_app_revoke_all')) { calls.revoked = true; devices.splice(0); return json(2) }
+    if (p.endsWith('/rpc/ocade_app_my_data')) return json({ account: { email: USER.email }, devices: devices.map(d => d.name) })
+    if (p.endsWith('/rest/v1/ocade_app_activity')) return calls.activityDown ? json({ message: 'down' }, 500) : json(calls.noActivity ? [] : [{ id: 2, device: 'Studio PC', kind: 'task_done', detail: 'Tidy my desk', created_at: now }, { id: 1, device: 'Studio PC', kind: 'device_connected', detail: 'windows', created_at: now }])
+    if (p.endsWith('/rest/v1/ocade_app_rules')) {
+      const method = route.request().method()
+      if (method === 'POST') { const b = route.request().postDataJSON(); const old = rules.find(r => r.app === b.app); old ? Object.assign(old, b) : rules.push(b); return json(null, 201) }
+      if (method === 'DELETE') { rules.splice(rules.findIndex(r => url.searchParams.get('app') === 'eq.' + r.app), 1); return json(null) }
+      return json(rules)
+    }
+    if (p.endsWith('/rest/v1/ocade_app_chats')) {
+      const method = route.request().method()
+      if (method === 'POST') for (const row of route.request().postDataJSON()) { const old = chats.findIndex(x => x.id === row.id); old >= 0 ? (chats[old] = row) : chats.push(row) }
+      if (method === 'DELETE') { const ids = url.searchParams.get('id'); chats.splice(0, Infinity, ...(ids ? chats.filter(x => !ids.includes(x.id)) : [])) }
+      return json(method === 'GET' ? chats : null, method === 'POST' ? 201 : 200)
+    }
+    if (p.endsWith('/functions/v1/ocade-app/group')) {
+      const b = route.request().postDataJSON()
+      calls.group = b
+      const made = b.devices.map((device_id, i) => ({ id: 'task-' + (tasks.length + i + 1), goal: i ? 'Write it in a file' : 'Read the address on the phone', device_id, status: 'running', created_at: now, log: [], result: null, usage: {} }))
+      tasks.unshift(...made)
+      return json({ group: 'g', tasks: made })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/skill-share')) { calls.skill = route.request().postDataJSON(); return json({ id: 'abcdefghijklmnop12345678' }) }
+    if (p.endsWith('/functions/v1/ocade-app/skill-get')) return route.request().postDataJSON().id === 'abcdefghijklmnop12345678'
+      ? json({ created_at: now, skill: { name: 'Backup', params: [], steps: [{ name: 'write_file', args: {} }, { name: 'run_command', args: {} }] } }) : json({ error: 'not_found' }, 404)
+    if (p.endsWith('/functions/v1/ocade-app/push-key')) return json({ key: calls.vapid ?? null })
+    if (p.endsWith('/functions/v1/ocade-app/push-subscribe')) { calls.push = route.request().postDataJSON(); return json({ ok: true }) }
+    if (p.endsWith('/functions/v1/ocade-app/crash')) { (calls.crash ||= []).push(route.request().postDataJSON()); return json({ ok: true }) }
     if (p.endsWith('/rpc/ocade_app_cancel_task')) {
       const t = tasks.find(x => x.id === JSON.parse(route.request().postData()).p_task)
       if (t) t.status = 'cancelled'
@@ -169,7 +243,15 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     if (p.endsWith('/rest/v1/ocade_app_tasks')) {
       if (route.request().method() === 'POST') {
         const body = JSON.parse(route.request().postData())
-        const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, permission: body.permission, scope: body.scope ?? null, team: body.team ?? false, device_id: body.device_id, status: 'running', created_at: now,
+        const action = /^do:(\w+)$/.exec(body.scope?.[0] || '')?.[1]
+        if (action && action !== 'race') {
+          (calls.actions ||= []).push([action, JSON.parse(body.goal), body.device_id])
+          const t = { id: 'do-' + calls.actions.length, goal: body.goal, scope: body.scope, device_id: body.device_id, status: calls.actionFails ? 'failed' : 'done', result: calls.actionFails || ACTIONS[action](JSON.parse(body.goal)), log: [], created_at: now }
+          tasks.push(t)
+          return json(t, 201)
+        }
+        calls.sent = body
+        const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, usage: {}, permission: body.permission, scope: body.scope ?? null, team: body.team ?? false, device_id: body.device_id, status: 'running', created_at: now,
           form: /form/i.test(body.goal) ? { title: 'Visa application', fields: [{ name: 'full_name', label: 'Full name', type: 'text', required: true },
             { name: 'country', label: 'Country', type: 'select', options: ['India', 'Japan'] }, { name: 'dob', label: 'Date of birth', type: 'date' }] } : null, answers: null,
           log: body.team
@@ -179,9 +261,11 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
         tasks.unshift(t)
         return json(t, 201)
       }
+      const one = /^eq\.(.+)$/.exec(url.searchParams.get('id') || '')
+      if (one) return json(tasks.find(t => t.id === one[1]) || null)
       return json(tasks)
     }
     return json({})
   })
-  return { tasks, devices, calls, memory, connectors }
+  return { tasks, devices, calls, memory, connectors, rules, sessions, chats }
 }

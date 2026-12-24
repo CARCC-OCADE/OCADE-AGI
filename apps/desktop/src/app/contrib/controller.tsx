@@ -141,7 +141,6 @@ import { $terminalCollapsedRail, $terminalTakeover, setTerminalTakeover } from '
 import { terminalPaletteToggle } from '../right-sidebar/terminal/reveal-focus'
 import { $workspaceIsPage, WORKSPACE_PAGE_HEADER_AREA } from '../routes'
 import { Butterbar } from '../shell/butterbar'
-import { TermsButterbar } from '../shell/terms-butterbar'
 
 import { bindBotsPaneToShell } from './bots-pane-shell'
 import { DeveloperRail } from './developer-rail'
@@ -376,6 +375,7 @@ const toolPanes = (portal: boolean) => [
     render: renderChatItemsPane
   }
 ]
+
 registry.registerMany(toolPanes($portalShell.get()))
 $portalShell.listen(portal => registry.registerMany(toolPanes(portal)))
 installDeveloperToolPanelWidth()
@@ -969,7 +969,6 @@ export function ContribController() {
           {/* Notices registered through `registerButterbar` / `useButterbar`;
               renders nothing while none are registered. */}
           <Butterbar />
-          <TermsButterbar />
           {statusbarVisible && <WiredPane part="statusbar" />}
         </div>
       </ContribWiring>

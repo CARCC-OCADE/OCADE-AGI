@@ -1,29 +1,56 @@
-OCADE PROPRIETARY LICENSE
+OCADE SOFTWARE LICENSE
 
-Copyright © 2026 CARCC. All Rights Reserved.
+Copyright (c) 2026 CARCC. All rights reserved.
 
-1. Ownership and scope
-This license applies only to original OCADE and CARCC intellectual property
-exclusively owned by HAANS ANTONI, as expressly identified in PROPRIETARY_SCOPE.md.
-CARCC is the owning organization identity for OCADE; this notice does not assert
-a transfer of HAANS ANTONI's rights. No rights in inherited or third-party work
-are claimed by this license.
+OCADE, including its source code, object code, documentation, designs, user
+interfaces, artwork, the OCADE name and the OCADE and CARCC marks (together,
+the "Software"), is the confidential and proprietary property of CARCC.
+
+1. No license granted
+   No right or license is granted to you, by implication, estoppel or
+   otherwise, except as CARCC expressly grants in a separate written agreement
+   signed by an authorized representative of CARCC. Access to this repository,
+   or to any copy of the Software, does not grant any right to use it.
 
 2. Restrictions
-Except with the rights holder's prior written authorization, no person may copy,
-modify, redistribute, sublicense, resell, publish, commercially exploit, or make
-derivative works of the proprietary material. No permission is granted by mere
-possession, access, or availability of the repository. Statutory rights that
-cannot lawfully be excluded remain unaffected.
+   Without CARCC's prior written permission you may not, in whole or in part:
+   (a) copy, reproduce, modify, translate or create derivative works of the
+       Software;
+   (b) distribute, publish, sell, rent, lease, sublicense, host or otherwise
+       make the Software available to any third party;
+   (c) use the Software, its outputs or its design to build, train or improve
+       a competing product or model;
+   (d) reverse engineer, decompile or disassemble the Software, except to the
+       extent applicable law expressly permits despite this restriction; or
+   (e) remove, alter or obscure any proprietary notice in the Software.
 
-3. Inherited and third-party material
-Inherited open-source components remain governed by their original licenses,
-including legal/upstream/LICENSE.MIT and applicable component notices. Their
-existing permissions, ownership, and attribution requirements are not revoked
-or restricted by this license. The repository as a whole is not exclusively
-proprietary. Unclear provenance is not treated as exclusive ownership.
+3. Trademarks
+   OCADE, CARCC and their logos are trademarks of CARCC. No right to use them
+   is granted.
 
-4. Disclaimer
-To the extent permitted by law, proprietary material is supplied AS IS, without
-warranties of merchantability, fitness for a purpose, or noninfringement. The
-rights holder is not liable for losses arising from its use.
+4. Contributions
+   Any contribution you submit to CARCC for inclusion in the Software is
+   assigned to CARCC, or, where assignment is not possible, licensed to CARCC
+   on a perpetual, irrevocable, worldwide, royalty-free and exclusive basis.
+
+5. Third-party components
+   Components that carry their own license notice are governed by that notice,
+   which this license does not override.
+
+6. Termination
+   Any use of the Software in breach of this license terminates, immediately
+   and without notice, any permission you may have had. CARCC may seek every
+   remedy available at law or in equity.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+   PURPOSE AND NON-INFRINGEMENT.
+
+8. Limitation of liability
+   TO THE MAXIMUM EXTENT PERMITTED BY LAW, CARCC IS NOT LIABLE FOR ANY
+   INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR ANY LOSS
+   OF DATA, PROFITS OR REVENUE, ARISING FROM THE SOFTWARE OR ITS USE.
+
+9. Contact
+   For licensing enquiries, write to legal@ocade.in.

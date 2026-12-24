@@ -12,6 +12,7 @@ import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
 import * as ext from './madee-ext.js'
 import { icon } from './icons.js'
+import { keycap } from './detect.js'
 
 const SETTINGS_KEY = 'ocade.madee.settings'
 const GH_KEY = 'ocade.madee.github'
@@ -63,9 +64,47 @@ export async function codePage(root, ctx, query = '') {
     await core.projects.put(first)
     all = [first]
   }
+  const RESCUE = 'ocade.madee.rescue', KEPT = 'This project was also changed in another tab. Both versions are kept: yours is now a copy.'
+  const by = crypto.randomUUID() // this page, among all tabs that have the project open
+  const rescued = JSON.parse(localStorage.getItem(RESCUE) || 'null')
+  if (rescued) {
+    const p = all.find(x => x.id === rescued.id)
+    if (p && await core.projects.save(Object.assign(p, { files: rescued.files, updated: rescued.updated }), rescued.by)) say(KEPT)
+    localStorage.removeItem(RESCUE)
+    all = await core.projects.all()
+  }
   let project = upgrade(all.sort((a, b) => b.updated - a.updated)[0])
-  const save = () => core.projects.put(project)
+  // Other tabs hear about each save, so a project open twice stays one project.
+  const tabs = new BroadcastChannel('ocade.madee')
   let saveTimer
+  const save = async () => {
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+    const copied = await core.projects.save(project, by)
+    tabs.postMessage(project.id)
+    if (!copied) return
+    all = await core.projects.all()
+    drawProjects()
+    say(KEPT)
+  }
+  tabs.onmessage = async e => {
+    if (!shell.isConnected) return tabs.close()
+    if (e.data !== project.id || saveTimer) return
+    const theirs = (await core.projects.all()).find(p => p.id === e.data)
+    if (!theirs || saveTimer || theirs.id !== project.id) return
+    Object.assign(project, upgrade(theirs))
+    redraw()
+  }
+  // What was typed since the last autosave survives a reload, a closed tab or another page of the app.
+  const leave = e => {
+    if (saveTimer) {
+      if (e.type === 'pagehide') try { localStorage.setItem(RESCUE, JSON.stringify({ id: project.id, files: project.files, updated: project.updated, by })) } catch { /* too large: the save below is the only chance */ }
+      save()
+    }
+    if (shell.isConnected) return
+    for (const type of ['pagehide', 'hashchange']) removeEventListener(type, leave)
+  }
+  for (const type of ['pagehide', 'hashchange']) addEventListener(type, leave)
   const saveSoon = () => { clearTimeout(saveTimer); status.saving.textContent = '●'; saveTimer = setTimeout(async () => { await save(); status.saving.textContent = '' }, opts.autosave) }
 
   // ---------- layout ----------
@@ -75,7 +114,7 @@ export async function codePage(root, ctx, query = '') {
   const activity = el('nav', { className: 'mact', ariaLabel: 'Side bar' })
   const side = el('section', { className: 'mside' })
   const groups = [el('section', { className: 'mgroup' }), el('section', { className: 'mgroup' })]
-  const tabsBar = [el('div', { className: 'mtabs', role: 'tablist' }), el('div', { className: 'mtabs', role: 'tablist' })]
+  const tabsBar = [...['Open files', 'Open files, second group'].map(ariaLabel => el('div', { className: 'mtabs', role: 'group', ariaLabel }))]
   const host = [el('div', { className: 'mhost' }), el('div', { className: 'mhost' })]
   groups.forEach((g, i) => g.append(tabsBar[i], host[i]))
   // The welcome page when no file is open, like a fresh Cursor or VS Code window.
@@ -145,15 +184,17 @@ export async function codePage(root, ctx, query = '') {
     if (group === 1 && !t.length) view.second = 'preview'
     drawTabs(); drawGroups()
   }
+  const tab = (props, on, ...kids) => { const node = el('div', props, ...kids); node.dataset.on = on; return node }
   const drawTabs = () => {
     const base = core.headFiles(project)
     tabsBar.forEach((bar, g) => {
       bar.replaceChildren(...view.tabs[g].map(path => {
         const changed = base[path] !== project.files[path]
-        return el('div', { className: 'mtab', role: 'tab', ariaSelected: String(view.active[g] === path), title: path },
-          el('button', { type: 'button', className: 'mtab-name', textContent: path.split('/').pop() + (changed ? ' ●' : ''), onclick: () => openFile(path, g) }),
+        const on = String(view.active[g] === path)
+        return tab({ className: 'mtab', title: path }, on,
+          el('button', { type: 'button', className: 'mtab-name', ariaCurrent: on, textContent: path.split('/').pop() + (changed ? ' ●' : ''), onclick: () => openFile(path, g) }),
           el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Close ' + path, textContent: '×', onclick: () => closeTab(path, g) }))
-      }), ...(g === 1 ? [el('button', { type: 'button', className: 'mtab mtab-preview', ariaSelected: String(view.second === 'preview'), textContent: 'Preview', onclick: () => { view.second = 'preview'; drawGroups(); preview() } })] : []))
+      }), ...(g === 1 ? [tab({ className: 'mtab' }, String(view.second === 'preview'), el('button', { type: 'button', className: 'mtab-preview', ariaCurrent: String(view.second === 'preview'), textContent: 'Preview', onclick: () => { view.second = 'preview'; drawGroups(); preview() } }))] : []))
     })
   }
   const drawGroups = () => {
@@ -200,9 +241,12 @@ export async function codePage(root, ctx, query = '') {
     return { html: CAPTURE + html, libs, imports }
   }
   let lastHtml = ''
+  let previewTimer
   const show = async html => {
+    clearTimeout(previewTimer) // a live preview still waiting must not replace the program that was just started
     lastHtml = html
     const msg = await message(html)
+    if (lastHtml !== html) return
     frame.onload = () => { frame.contentWindow?.postMessage(msg, '*'); if (inspecting) setTimeout(() => frame.contentWindow?.postMessage({ madee: 'inspect', on: true }, '*'), 50) }
     frame.src = '/canvas?' + Date.now()
   }
@@ -211,7 +255,6 @@ export async function codePage(root, ctx, query = '') {
     if (html == null) return term.write('No .html file to preview. Ask the agent for one, or run a .js file.', 'warn')
     show(html)
   }
-  let previewTimer
   const previewSoon = () => { if (debug.on) return; clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500) }
   const popOut = async () => {
     const w = window.open('/canvas?' + Date.now(), '_blank')
@@ -256,9 +299,10 @@ export async function codePage(root, ctx, query = '') {
   let lintTimer
   const lintSoon = () => { clearTimeout(lintTimer); lintTimer = setTimeout(lint, 400) }
   const panelTabs = { terminal: ['Terminal', term.node], problems: ['Problems', problemsList], output: ['Console', output.node] }
+  let panelDrawn = false
   const drawPanel = () => {
-    panel.replaceChildren(el('div', { className: 'mpanel-tabs', role: 'tablist' },
-      ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } })),
+    panel.replaceChildren(el('div', { className: 'mpanel-tabs' }, el('div', { role: 'tablist', ariaLabel: 'Panel' },
+      ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } }))),
       el('span', { className: 'grow' }),
       view.panelTab === 'output' ? el('button', { type: 'button', className: 'btn small', textContent: 'Send errors to agent', onclick: () => {
         const errs = [...output.node.querySelectorAll('.term-err')].map(n => n.textContent.trim()).slice(-20)
@@ -267,7 +311,8 @@ export async function codePage(root, ctx, query = '') {
       } }) : '',
       el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close panel', textContent: '×', onclick: () => { view.panelOpen = false; drawGroups() } })),
     panelTabs[view.panelTab][1])
-    if (view.panelTab === 'terminal') term.focus()
+    if (view.panelTab === 'terminal' && panelDrawn) term.focus() // not on opening the page: that would scroll a phone and open its keyboard
+    panelDrawn = true
   }
 
   function outputPanel() {
@@ -315,8 +360,8 @@ export async function codePage(root, ctx, query = '') {
       return s
     }
     const draw = () => {
-      tabs.replaceChildren(...sessions.map((s, i) => el('div', { className: 'mtab', ariaSelected: String(i === active) },
-        el('button', { type: 'button', className: 'mtab-name', textContent: s.profile.label, onclick: () => { active = i; draw() } }),
+      tabs.replaceChildren(...sessions.map((s, i) => tab({ className: 'mtab' }, String(i === active),
+        el('button', { type: 'button', className: 'mtab-name', ariaCurrent: String(i === active), textContent: s.profile.label, onclick: () => { active = i; draw() } }),
         sessions.length > 1 ? el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Kill terminal', textContent: '×', onclick: () => { sessions.splice(i, 1); active = Math.max(0, active - (i <= active)); draw() } }) : '')),
       el('button', { type: 'button', className: 'btn small', textContent: '+', title: 'New terminal', ariaLabel: 'New terminal', onclick: e => openMenu(e.currentTarget, profiles().map(p => ({ text: p.label + (p.device ? ' · ' + p.device.name : ''), icon: 'code', run: () => add(p) }))) }))
       const s = sessions[active]
@@ -378,7 +423,8 @@ export async function codePage(root, ctx, query = '') {
   const at = (s, p) => p.startsWith('/') ? p.slice(1) : (s.cwd ? s.cwd + '/' : '') + p
   const exists = path => path in project.files
   const isDir = path => !path || Object.keys(project.files).some(p => p.startsWith(path + '/'))
-  const changed = () => { saveSoon(); drawSide(); drawTabs(); lint(); previewSoon(); for (const [g, e] of editors.entries()) if (view.active[g] && view.active[g] in project.files) e.set(project.files[view.active[g]]); else if (view.active[g]) closeTab(view.active[g], g) }
+  const changed = () => { saveSoon(); redraw() }
+  const redraw = () => { drawSide(); drawTabs(); lint(); previewSoon(); for (const [g, e] of editors.entries()) if (view.active[g] && view.active[g] in project.files) e.set(project.files[view.active[g]]); else if (view.active[g]) closeTab(view.active[g], g) }
   const SHELL = {
     help: (_, out) => out(['Files: ls [dir] · tree · cd DIR · pwd · cat F · head F · tail F · wc F · touch F · mkdir D · rm F|D · mv A B · cp A B · echo TEXT > F · grep TEXT · find NAME · open F',
       'Run:   run F.js · node F.js · node -e CODE · preview · npm run NAME (package.json scripts) · js (REPL: js 1+2)',
@@ -1173,7 +1219,7 @@ export async function codePage(root, ctx, query = '') {
   }
   Object.assign(KEYS, more.keys)
   for (const [m, items] of Object.entries(more.menus)) MENUS[m].push('-', ...items)
-  const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
+  const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', keycap(e).length === 1 ? keycap(e).toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
     if (!shell.isConnected) return document.removeEventListener('keydown', onKey, true)
     if (document.querySelector('dialog[open]')) return
@@ -1189,7 +1235,7 @@ export async function codePage(root, ctx, query = '') {
   const drawMenus = () => menubar.replaceChildren(
     ib('back', 'Back to OCADE', () => ctx.go('#/online')), el('span', { className: 'mbrand', textContent: 'MADEE' }),
     el('div', { className: 'mmenus' }, ...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) }))),
-    el('button', { type: 'button', className: 'mcenter', ariaLabel: 'Search files and commands', onclick: () => quickOpen() }, icon('search', 14), el('span', { textContent: project.name }), el('kbd', { textContent: 'Ctrl+P' })),
+    el('button', { type: 'button', className: 'mcenter', title: 'Search files and commands', onclick: () => quickOpen() }, icon('search', 14), el('span', { textContent: project.name }), el('kbd', { ariaHidden: 'true', textContent: 'Ctrl+P' })),
     projectPick,
     el('div', { className: 'mlayout', role: 'group', ariaLabel: 'Layout' },
       ib('sidebar', 'Toggle side bar (Ctrl+B)', () => toggle('sideOpen'), { ariaPressed: String(view.sideOpen) }),
@@ -1261,7 +1307,10 @@ export async function codePage(root, ctx, query = '') {
 
   const projectPick = el('select', { ariaLabel: 'Project', onchange: async e => {
     if (e.target.value === '+') return newProjectDialog().then(drawProjects)
-    switchTo(all.find(p => p.id === e.target.value) || project)
+    const { value } = e.target
+    if (saveTimer) await save()
+    all = await core.projects.all() // as saved now, here or in another tab
+    switchTo(all.find(p => p.id === value) || project)
   } })
   const drawProjects = () => projectPick.replaceChildren(...all.map(p => el('option', { value: p.id, textContent: p.name, selected: p.id === project.id })), el('option', { value: '+', textContent: '+ New project…' }))
 

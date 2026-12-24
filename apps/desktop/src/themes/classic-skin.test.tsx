@@ -7,7 +7,7 @@ import { $shellChoice } from '@/store/shell-variant'
 import type { useTheme } from './context'
 import { skinToDesktopTheme } from './skin'
 
-// These cases pin the CLASSIC shell's default skin (Nous); the redesign's own
+// These cases pin the CLASSIC shell's default skin (Blue); the redesign's own
 // default (Portal) is covered in shell-default-skin.test.tsx.
 beforeEach(() => $shellChoice.set(false))
 afterEach(() => $shellChoice.set(null))
@@ -82,21 +82,21 @@ describe('Classic OCADE is an explicit Desktop pick, never inferred from stock c
   it.each([
     ['display.skin: default', stockDefaultSkin],
     ['display.skin unset', null]
-  ])('a stock user (%s) with no Desktop pick paints Nous on boot, connect and relaunch', async (_label, local) => {
+  ])('a stock user (%s) with no Desktop pick paints Blue on boot, connect and relaunch', async (_label, local) => {
     let run = await launch(local)
-    expect(run.bootPaint).toBe('nous')
+    expect(run.bootPaint).toBe('blue')
     run.connect()
     run.connect() // reconnect re-seed
-    expect(run.api.theme?.themeName).toBe('nous')
-    expect(paintedSkin()).toBe('nous')
+    expect(run.api.theme?.themeName).toBe('blue')
+    expect(paintedSkin()).toBe('blue')
 
     run = await launch(local)
-    expect(run.bootPaint).toBe('nous')
+    expect(run.bootPaint).toBe('blue')
     run.connect()
-    expect(paintedSkin()).toBe('nous')
+    expect(paintedSkin()).toBe('blue')
   })
 
-  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Nous pick sticks', async () => {
+  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Blue pick sticks', async () => {
     let run = await launch(stockDefaultSkin)
     expect(run.api.theme?.availableThemes.find(t => t.name === 'classic')?.label).toBe('Classic OCADE')
 
@@ -116,25 +116,25 @@ describe('Classic OCADE is an explicit Desktop pick, never inferred from stock c
     expect(paintedSkin()).toBe('classic')
     expect(cssVar('--theme-background-seed')).toBe('#1a1a2e')
 
-    act(() => run.api.theme?.setTheme('nous'))
+    act(() => run.api.theme?.setTheme('blue'))
     run = await launch(stockDefaultSkin)
     run.connect()
-    expect(run.bootPaint).toBe('nous')
-    expect(paintedSkin()).toBe('nous')
+    expect(run.bootPaint).toBe('blue')
+    expect(paintedSkin()).toBe('blue')
   })
 
-  it('/skin gold and /skin ocade select Classic; /skin default stays the Desktop default (Nous)', async () => {
+  it('/skin gold and /skin ocade select Classic; /skin default stays the Desktop default (Blue)', async () => {
     const run = await launch(stockDefaultSkin)
 
     act(() => void run.api.skin?.('gold'))
     expect(run.api.theme?.themeName).toBe('classic')
 
-    act(() => void run.api.skin?.('nous'))
+    act(() => void run.api.skin?.('blue'))
     act(() => void run.api.skin?.('ocade'))
     expect(run.api.theme?.themeName).toBe('classic')
 
     act(() => void run.api.skin?.('default'))
-    expect(run.api.theme?.themeName).toBe('nous')
+    expect(run.api.theme?.themeName).toBe('blue')
   })
 
   it('a cache left by the reverted #130015 build (CLI `default` as "Classic OCADE") shows ONE Classic and is purged', async () => {

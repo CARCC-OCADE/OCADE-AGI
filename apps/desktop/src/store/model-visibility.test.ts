@@ -48,39 +48,39 @@ describe('model visibility', () => {
   })
 
   it('shows a model that appeared after the user curated its provider, unless the provider is hidden', () => {
-    // User curated claude-sub (kept sonnet, hid haiku) and hid all of nous; then a plugin update adds opus.
-    const stored = new Set([modelVisibilityKey('claude-sub', 'sonnet'), emptyProviderSentinelKey('nous')])
+    // User curated claude-sub (kept sonnet, hid haiku) and hid all of xai-oauth; then a plugin update adds opus.
+    const stored = new Set([modelVisibilityKey('claude-sub', 'sonnet'), emptyProviderSentinelKey('xai-oauth')])
 
     const known = new Set([
       modelVisibilityKey('claude-sub', 'sonnet'),
       modelVisibilityKey('claude-sub', 'haiku'),
-      modelVisibilityKey('nous', 'hermes-4')
+      modelVisibilityKey('xai-oauth', 'grok-4')
     ])
 
-    const providers = [provider('claude-sub', ['sonnet', 'haiku', 'opus']), provider('nous', ['hermes-4', 'ocade-5'])]
+    const providers = [provider('claude-sub', ['sonnet', 'haiku', 'opus']), provider('xai-oauth', ['grok-4', 'ocade-5'])]
     const visible = effectiveVisibleKeys(stored, providers, known)
 
     expect(visible.has(modelVisibilityKey('claude-sub', 'opus'))).toBe(true)
     expect(visible.has(modelVisibilityKey('claude-sub', 'haiku'))).toBe(false)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-5'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-5'))).toBe(false)
 
     // No snapshot yet (pre-upgrade store): nothing counts as new, hide choices stay verbatim.
     expect(effectiveVisibleKeys(stored, providers, null).has(modelVisibilityKey('claude-sub', 'opus'))).toBe(false)
   })
 
   it('preserves hidden-provider sentinel without re-adding defaults', () => {
-    // User explicitly hid all models for "nous" — sentinel marks this choice.
-    const stored = new Set([emptyProviderSentinelKey('nous')])
+    // User explicitly hid all models for "xai-oauth" — sentinel marks this choice.
+    const stored = new Set([emptyProviderSentinelKey('xai-oauth')])
 
     const visible = effectiveVisibleKeys(stored, [
-      provider('nous', ['hermes-3-llama-3.1-70b', 'hermes-3-llama-3.1-8b']),
+      provider('xai-oauth', ['grok-4-large', 'grok-4-mini']),
       provider('ollama', ['qwen3:latest'])
     ])
 
-    expect(visible.has(modelVisibilityKey('nous', 'hermes-3-llama-3.1-70b'))).toBe(false)
-    expect(visible.has(modelVisibilityKey('nous', 'hermes-3-llama-3.1-8b'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'grok-4-large'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'grok-4-mini'))).toBe(false)
     // Sentinel itself is stripped from the result.
-    expect(visible.has(emptyProviderSentinelKey('nous'))).toBe(false)
+    expect(visible.has(emptyProviderSentinelKey('xai-oauth'))).toBe(false)
     // Other providers still get defaults.
     expect(visible.has(modelVisibilityKey('ollama', 'qwen3:latest'))).toBe(true)
   })
@@ -104,22 +104,22 @@ describe('model visibility', () => {
   })
 
   it('resolveVisibleKeys preserves sentinels that effectiveVisibleKeys strips', () => {
-    const stored = new Set([emptyProviderSentinelKey('nous')])
-    const providers = [provider('nous', ['ocade-x', 'ocade-y']), provider('ollama', ['qwen3:latest'])]
+    const stored = new Set([emptyProviderSentinelKey('xai-oauth')])
+    const providers = [provider('xai-oauth', ['ocade-x', 'ocade-y']), provider('ollama', ['qwen3:latest'])]
 
     const resolved = resolveVisibleKeys(stored, providers)
-    expect(resolved.has(emptyProviderSentinelKey('nous'))).toBe(true)
-    expect(resolved.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(false)
+    expect(resolved.has(emptyProviderSentinelKey('xai-oauth'))).toBe(true)
+    expect(resolved.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(false)
     // Un-customized providers still expand to their defaults.
     expect(resolved.has(modelVisibilityKey('ollama', 'qwen3:latest'))).toBe(true)
 
     // Display variant drops the sentinel.
-    expect(effectiveVisibleKeys(stored, providers).has(emptyProviderSentinelKey('nous'))).toBe(false)
+    expect(effectiveVisibleKeys(stored, providers).has(emptyProviderSentinelKey('xai-oauth'))).toBe(false)
   })
 })
 
 describe('toggleModelVisibility', () => {
-  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('nous', ['ocade-x', 'ocade-y'])]
+  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('xai-oauth', ['ocade-x', 'ocade-y'])]
 
   // Drive the handler the way the dialog does: feed each result back in as the
   // next `stored`, so the persisted set is what the next toggle starts from.
@@ -137,35 +137,35 @@ describe('toggleModelVisibility', () => {
   })
 
   it('keeps a hidden provider hidden when a different provider is toggled (regression for #43485)', () => {
-    // Hide ALL of nous — its sentinel is now stored.
+    // Hide ALL of xai-oauth — its sentinel is now stored.
     let stored: Set<string> | null = null
-    stored = apply(stored, 'nous', 'ocade-x')
-    stored = apply(stored, 'nous', 'ocade-y')
-    expect(stored.has(emptyProviderSentinelKey('nous'))).toBe(true)
+    stored = apply(stored, 'xai-oauth', 'ocade-x')
+    stored = apply(stored, 'xai-oauth', 'ocade-y')
+    expect(stored.has(emptyProviderSentinelKey('xai-oauth'))).toBe(true)
 
-    // Toggle a model in another provider. nous must NOT snap back on.
+    // Toggle a model in another provider. xai-oauth must NOT snap back on.
     stored = apply(stored, 'openai', 'gpt-a')
 
-    expect(stored.has(emptyProviderSentinelKey('nous'))).toBe(true)
+    expect(stored.has(emptyProviderSentinelKey('xai-oauth'))).toBe(true)
     const visible = effectiveVisibleKeys(stored, providers)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(false)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-y'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-y'))).toBe(false)
   })
 
   it('clears only the toggled provider sentinel when a model is re-enabled', () => {
-    let stored: Set<string> | null = new Set([emptyProviderSentinelKey('openai'), emptyProviderSentinelKey('nous')])
+    let stored: Set<string> | null = new Set([emptyProviderSentinelKey('openai'), emptyProviderSentinelKey('xai-oauth')])
 
     stored = apply(stored, 'openai', 'gpt-a')
 
     expect(stored.has(emptyProviderSentinelKey('openai'))).toBe(false)
-    expect(stored.has(emptyProviderSentinelKey('nous'))).toBe(true)
+    expect(stored.has(emptyProviderSentinelKey('xai-oauth'))).toBe(true)
     const visible = effectiveVisibleKeys(stored, providers)
     expect(visible.has(modelVisibilityKey('openai', 'gpt-a'))).toBe(true)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(false)
   })
 
   it('re-enabling one model of a hidden-all provider restores ONLY that model, not the curated defaults', () => {
-    // openai hidden-all, nous untouched.
+    // openai hidden-all, xai-oauth untouched.
     let stored: Set<string> | null = new Set([emptyProviderSentinelKey('openai')])
 
     stored = apply(stored, 'openai', 'gpt-a')
@@ -197,7 +197,7 @@ describe('toggleModelVisibility', () => {
     expect(next.has(modelVisibilityKey('openai', 'gpt-a'))).toBe(true)
     // No curated defaults were expanded for any provider.
     expect(next.has(modelVisibilityKey('openai', 'gpt-b'))).toBe(false)
-    expect(next.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(false)
+    expect(next.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(false)
   })
 
   it('toggling off one default model from null stored keeps the rest of the curated defaults', () => {
@@ -206,7 +206,7 @@ describe('toggleModelVisibility', () => {
 
     expect(next.has(modelVisibilityKey('openai', 'gpt-a'))).toBe(false)
     expect(next.has(modelVisibilityKey('openai', 'gpt-b'))).toBe(true)
-    expect(next.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(true)
+    expect(next.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(true)
     // Other models remain, so no sentinel.
     expect(next.has(emptyProviderSentinelKey('openai'))).toBe(false)
   })
@@ -222,7 +222,7 @@ describe('toggleModelVisibility', () => {
 })
 
 describe('resolveVisibleKeys', () => {
-  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('nous', ['ocade-x', 'ocade-y'])]
+  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('xai-oauth', ['ocade-x', 'ocade-y'])]
 
   it('returns the curated defaults verbatim for null stored', () => {
     expect(resolveVisibleKeys(null, providers)).toEqual(defaultVisibleKeys(providers))
@@ -242,19 +242,19 @@ describe('featured defaults', () => {
   })
 
   it('defaults to the featured shortlist when a provider publishes one', () => {
-    const nous = featuredProvider(
-      'nous',
+    const xai = featuredProvider(
+      'xai-oauth',
       ['anthropic/opus', 'anthropic/haiku', 'google/gemini', 'x-ai/grok'],
       ['anthropic/opus', 'google/gemini', 'x-ai/grok']
     )
 
-    const visible = defaultVisibleKeys([nous])
+    const visible = defaultVisibleKeys([xai])
 
     // Featured are visible; the non-featured model is hidden by default.
-    expect(visible.has(modelVisibilityKey('nous', 'anthropic/opus'))).toBe(true)
-    expect(visible.has(modelVisibilityKey('nous', 'google/gemini'))).toBe(true)
-    expect(visible.has(modelVisibilityKey('nous', 'x-ai/grok'))).toBe(true)
-    expect(visible.has(modelVisibilityKey('nous', 'anthropic/haiku'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'anthropic/opus'))).toBe(true)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'google/gemini'))).toBe(true)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'x-ai/grok'))).toBe(true)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'anthropic/haiku'))).toBe(false)
   })
 
   it('falls back to top-N when a provider ships no featured list', () => {
@@ -335,16 +335,16 @@ describe('seedKnownModels', () => {
   })
 
   it('honours an explicit hide-all sentinel: its defaults stay unknown, not re-admitted', async () => {
-    window.localStorage.setItem('ocade.desktop.visible-models', JSON.stringify(['nous::']))
+    window.localStorage.setItem('ocade.desktop.visible-models', JSON.stringify(['xai-oauth::']))
 
     const store = await loadStore()
-    const providers = [featuredProvider('nous', ['hermes-4', 'ocade-5'], ['hermes-4', 'ocade-5'])]
+    const providers = [featuredProvider('xai-oauth', ['grok-4', 'ocade-5'], ['grok-4', 'ocade-5'])]
 
     store.seedKnownModels(providers)
 
     const visible = store.effectiveVisibleKeys(store.$visibleModels.get(), providers)
-    expect(visible.has(modelVisibilityKey('nous', 'hermes-4'))).toBe(false)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-5'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'grok-4'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-5'))).toBe(false)
   })
 
   it('leaves a fresh install unseeded: no stored set, nothing to adopt', async () => {
@@ -363,7 +363,7 @@ describe('seedKnownModels', () => {
 })
 
 describe('setProviderVisibility', () => {
-  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('nous', ['ocade-x', 'ocade-y'])]
+  const providers = [provider('openai', ['gpt-a', 'gpt-b']), provider('xai-oauth', ['ocade-x', 'ocade-y'])]
 
   it('enabling a provider makes every one of its models visible', () => {
     // Start from a hidden-all openai; flip it on.
@@ -388,14 +388,14 @@ describe('setProviderVisibility', () => {
   })
 
   it('leaves other providers untouched (their sentinels survive)', () => {
-    const stored = new Set([emptyProviderSentinelKey('nous')])
+    const stored = new Set([emptyProviderSentinelKey('xai-oauth')])
 
-    // Turn openai fully on; nous must stay hidden.
+    // Turn openai fully on; xai-oauth must stay hidden.
     const next = setProviderVisibility(stored, providers, 'openai', true)
 
-    expect(next.has(emptyProviderSentinelKey('nous'))).toBe(true)
+    expect(next.has(emptyProviderSentinelKey('xai-oauth'))).toBe(true)
     const visible = effectiveVisibleKeys(next, providers)
-    expect(visible.has(modelVisibilityKey('nous', 'ocade-x'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('xai-oauth', 'ocade-x'))).toBe(false)
     expect(visible.has(modelVisibilityKey('openai', 'gpt-a'))).toBe(true)
   })
 
@@ -410,13 +410,13 @@ describe('setProviderVisibility', () => {
 
   it('collapses model families to one key per family when enabling', () => {
     // A base + its -fast sibling collapse to a single family row/key.
-    const ps = [provider('nous', ['model', 'model-fast'])]
+    const ps = [provider('xai-oauth', ['model', 'model-fast'])]
 
-    const next = setProviderVisibility(null, ps, 'nous', true)
+    const next = setProviderVisibility(null, ps, 'xai-oauth', true)
 
-    expect(next.has(modelVisibilityKey('nous', 'model'))).toBe(true)
+    expect(next.has(modelVisibilityKey('xai-oauth', 'model'))).toBe(true)
     // The -fast sibling is represented by its base family, not its own key.
-    expect(next.has(modelVisibilityKey('nous', 'model-fast'))).toBe(false)
+    expect(next.has(modelVisibilityKey('xai-oauth', 'model-fast'))).toBe(false)
   })
 })
 

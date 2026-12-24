@@ -7,7 +7,7 @@ emitter it was typed from — that emitter is the source of truth, the hand-writ
 anything conditional is ``X | None = None``.
 
 A handful of payloads stay ``extra="allow"`` on purpose: their closed shape is owned by another
-module (the skin engine, the pet store, the goal/loop/heartbeat state files, the free-tier bootstrap
+module (the skin engine, the pet store, the goal/loop/heartbeat state files, the setup
 record) or they are watcher signals whose payload is ``{}`` today and may grow. Everything else is
 closed, so a drifted emitter fails the suite (``registry.check_payload`` raises under
 ``OCADE_TEST_ISOLATION``).
@@ -20,8 +20,8 @@ from typing import Literal
 from pydantic import Field
 
 from .base import JsonValue, Payload, WireEnum
-from .common import MessageReaction, PlanGauge, SessionLiveInfo, SubagentStatus, ToolLabel, ToolLabelKind, Usage
-from .config_free_tier_control import FreeTierChallengePayload, SessionControlSnapshot
+from .common import MessageReaction, SessionLiveInfo, SubagentStatus, ToolLabel, ToolLabelKind, Usage
+from .config_control import SessionControlSnapshot
 from .registry import event
 
 
@@ -69,19 +69,10 @@ event("skin.changed", SkinPayload,
 
 
 class SetupReadyPayload(OpenPayload):
-    """``ocade_cli/free_tier_bootstrap.py::SetupRecord.as_payload``."""
+    """``ocade_cli/setup_record.py::SetupRecord.as_payload``."""
 
     provider_configured: bool
     inference_provider: str
-    free_tier_account: bool
-    free_tier_route: bool
-    has_identity: bool
-    other_providers: bool
-    error: str = ""
-    # Present only when the free-tier mint did not happen (``anon_auth.MintFailure.as_payload``).
-    error_code: str | None = None
-    retryable: bool | None = None
-    retry_after: int | None = None
     finished_at: float
 
 
@@ -105,12 +96,7 @@ class OnboardingEndedPayload(Payload):
 event("onboarding.ended", OnboardingEndedPayload,
       doc="A first-run onboarding run ended; sent to every connected window.")
 event("setup.ready", SetupReadyPayload,
-      doc="The free-tier bootstrap finished (broadcast); the desktop's setup gate reads the record.")
-
-
-event("free_tier.challenge", FreeTierChallengePayload,
-      doc="The account service wants a browser challenge cleared before the free-tier token exchange "
-          "(broadcast); the desktop loads ``url`` in a hidden window.")
+      doc="The setup record was built (broadcast); the desktop's setup gate reads the record.")
 
 
 class ErrorPayload(Payload):
@@ -207,40 +193,9 @@ class TurnStatus(WireEnum):
     interrupted = "interrupted"
 
 
-class UsageLimitSuggestion(Payload):
-    """``agent/plan_limits.py::ModelSuggestion`` — a recommended model that still works past the limit."""
-
-    model: str
-    label: str
-    note: str                    # "free" | "included"
-    provider: str = "nous"
-
-
-class UsageLimitCredits(Payload):
-    """``agent/plan_limits.py::CreditsOption`` — ``use_credits`` (turn on Keep going), ``add_credits``, or
-    ``add_credits_and_keep_going`` (both: Keep going is off and there is no balance)."""
-
-    action: str
-
-
-class UsageLimit(Payload):
-    """``agent/plan_limits.py::LimitHit`` — a usage-window plan's limit: what ran out, when it resets, and
-    the one-click ways on (switch to a recommended model, use / add credits)."""
-
-    gauge_id: str
-    scope: str
-    limit_name: str
-    resets_at_ms: int | None = None
-    message: str
-    suggestions: list[UsageLimitSuggestion] = Field(default_factory=list)
-    credits: UsageLimitCredits | None = None
-    current_model: str = ""
-
-
 class ErrorSurface(Payload):
     """``agent/error_surface.py::_surface`` — advisory {layer, code, retryable} (+ identity, + auth hint,
-    + ``resets_at`` epoch seconds when the provider named when its limit lifts, + ``usage_limit`` on a
-    usage-window plan's limit, or ``org_id`` and an external ``billing_url`` on ``free_plan_limit``)."""
+    + ``resets_at`` epoch seconds when the provider named when its limit lifts)."""
 
     layer: str
     code: str
@@ -248,9 +203,6 @@ class ErrorSurface(Payload):
     provider: str | None = None
     model: str | None = None
     resets_at: float | None = None
-    billing_url: str | None = None
-    org_id: str | None = None
-    usage_limit: UsageLimit | None = None
     model_config = Payload.model_config | {"extra": "allow"}
 
 
@@ -261,7 +213,6 @@ class BillingBlock(Payload):
     provider_label: str
     model: str
     billing_url: str | None
-    is_nous: bool
     message: str
     unverified: bool | None = None
 
@@ -356,7 +307,6 @@ class SessionUsagePayload(Payload):
     model: str | None = None
     provider: str | None = None
     fallback_model: str | None = None
-    plan_gauge: PlanGauge | None = None
     prompt_cache_warm_until: float | None = None
 
 
@@ -510,7 +460,7 @@ event("todo.updated", TodoUpdatedPayload, doc="Full todo snapshot after a todo t
 
 
 class NotificationShowPayload(Payload):
-    """``agent/credits_tracker.py::AgentNotice`` via notice_callback, and ``server._await_agent_ready``'s
+    """``agent/agent_notice.py::AgentNotice`` via notice_callback, and ``server._await_agent_ready``'s
     slow-build notice. ``level``: info | warn | error | success; ``kind``: sticky | ttl | agent.
     ``detail``: the full text behind a short ``text`` (the low-disk auto-prune question): Desktop shows
     it in the toast's expandable body, the Ink TUI prints it into the transcript."""
@@ -525,8 +475,7 @@ class NotificationShowPayload(Payload):
 
 
 class NotificationClearPayload(Payload):
-    """``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the
-    Nous route, or its free model suppresses the line). ``account``: the account recovered, for every session
+    """``scope`` names what ended. ``session``: the emitting session no longer needs the notice. ``account``: the account recovered, for every session
     of this backend/profile. A client showing one notice per key for many sessions withdraws only those claims
     and dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright."""
 
@@ -613,17 +562,6 @@ class SessionControlUpdatePayload(Payload):
 
 
 event("session.control.update", SessionControlUpdatePayload, doc="Persisted goal / loop / heartbeat state changed.")
-
-
-class BillingStepUpVerificationPayload(Payload):
-    """``methods_session`` billing.step_up on_verification."""
-
-    verification_url: str
-    user_code: str
-
-
-event("billing.step_up.verification", BillingStepUpVerificationPayload,
-      doc="Device-flow URL + code for the billing scope step-up; the client opens the browser.")
 
 
 # ── side agents (methods_prompt._spawn_side_agent) ────────────────────────────────────────────
@@ -917,8 +855,8 @@ event("groups.changed", GroupsChangedPayload,
 
 
 __all__ = [
-    "BillingBlock", "BillingStepUpVerificationPayload", "BrowserProgressPayload", "ChangeSignalPayload", "ErrorPayload",
-    "ErrorSurface", "FreeTierChallengePayload", "GatewayReadyPayload", "GroupsChangedPayload",
+    "BillingBlock", "BrowserProgressPayload", "ChangeSignalPayload", "ErrorPayload",
+    "ErrorSurface", "GatewayReadyPayload", "GroupsChangedPayload",
     "MessageCompletePayload", "MessageInterimPayload", "MessageReaction", "MessageReactionPayload", "MoaAggregatingPayload",
     "MoaPhasePayload", "MoaProgressPayload", "MoaReferencePayload", "NoticePayload",
     "NotificationClearPayload", "NotificationShowPayload", "OpenPayload", "PaneRevealPayload",

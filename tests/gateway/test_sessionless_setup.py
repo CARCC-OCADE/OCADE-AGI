@@ -94,10 +94,9 @@ async def test_sessionless_progress_survives_completion_and_stale_window_without
     turns = []
     desktop = await _desktop(tmp_path, monkeypatch, turns, configured=False)
     try:
-        def no_inference(**kwargs):
-            raise AssertionError("Setup must never require inference or provision access")
-        monkeypatch.setattr("ocade_cli.welcome_trial.inference_available", no_inference)
-        monkeypatch.setattr("ocade_cli.welcome_trial.claim_desktop_free_tier", no_inference)
+        def no_inference(*args, **kwargs):
+            raise AssertionError("Setup must never require inference")
+        monkeypatch.setattr("ocade_cli.setup_record.provider_configured", no_inference)
         fresh = await _request(desktop, 0, "onboarding.state", {"assume_fresh": True})
         assert fresh["result"] == {"run": True, "eligible": True, "step": "preferences", "started": False}
         started = await _request(desktop, 1, "onboarding.set_run", {"run": True})

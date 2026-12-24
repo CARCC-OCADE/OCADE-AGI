@@ -4,6 +4,10 @@ type ThreadCopy = Translations['assistant']['thread']
 
 // The error card's per-code title and body (lib/error-surface-copy.ts), keyed by error_surface.code.
 export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
+  billing: {
+    title: provider => `${provider} のクレジットが不足しています`,
+    body: provider => `${provider} で有料モデルを使い続けるには、クレジットを追加してください。`
+  },
   cron_session_read_only: {
     title: 'このチャットはスケジュールされたジョブ用です',
     body: 'このチャットはそのジョブの実行専用のため、メッセージは実行されませんでした。送信するには新しいチャットを開始してください。'
@@ -23,10 +27,6 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   auth_permanent: {
     title: provider => `${provider} が API キーを拒否しました`,
     body: () => '保存されたキーが無効か、取り消されています。キーを更新してから、メッセージを再送してください。'
-  },
-  billing: {
-    title: provider => `${provider} のクレジットが不足しています`,
-    body: provider => `${provider} で有料モデルを使い続けるには、クレジットを追加してください。`
   },
   no_reply: {
     title: '返信が届きませんでした',
@@ -73,34 +73,6 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   disk_full: {
     title: 'ディスクがいっぱいです',
     body: 'OCADE はこの会話を保存できませんでした。空き容量を確保してから再試行してください。'
-  },
-  free_tier_disabled: {
-    title: 'サインインしてチャットを続ける',
-    body: 'Nous アカウントでサインインすると、チャットを続けられます。無料です。'
-  },
-  free_tier_rate_limited: {
-    title: '無料枠を使い切りました',
-    body: 'まもなくリセットされます。Nous アカウントでサインインすると、より多くの利用枠を無料で使えます。'
-  },
-  free_tier_at_capacity: {
-    title: '無料枠が混み合っています',
-    body: 'サインインすると待たずに使えます（無料）。または、しばらくしてからもう一度お試しください。'
-  },
-  free_tier_model_not_free: {
-    title: 'このモデルにはサインインが必要です',
-    body: '現在は無料モデルを使用しています。Nous アカウントでサインインすると、より多くのモデルを無料で使えます。'
-  },
-  free_tier_route: {
-    title: '無料モデルに接続できません',
-    body: 'Nous アカウントで無料でサインインするか、NOUS_INFERENCE_BASE_URL の設定を確認してください。'
-  },
-  free_tier_outage: {
-    title: '無料モデルで問題が発生しています',
-    body: '1 分ほどしてからメッセージを再送してください。'
-  },
-  free_tier_refused: {
-    title: 'サインインしてチャットを続ける',
-    body: 'Nous アカウントでのサインインは無料です。'
   },
   launch_credentials_unavailable: {
     title: 'このチャットの API キーが変更されました',

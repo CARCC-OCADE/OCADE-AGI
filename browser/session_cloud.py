@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional
 
 from agent.browser_provider import BrowserProvider
 from ocade_constants import get_ocade_home_override, ocade_home_key
-from tools.tool_backend_helpers import normalize_browser_cloud_provider
+from tools.tool_backend_helpers import MANAGED_PROVIDER, normalize_browser_cloud_provider
 from utils import is_truthy_value
 
 logger = logging.getLogger(__name__)
@@ -224,8 +224,8 @@ def _resolve_provider_uncached() -> tuple[Optional[BrowserProvider], bool]:
         logger.debug("Could not read cloud_provider from config: %s", exc)
     if provider_key in ("local", "camofox"):
         return None, True  # camofox is a plugin with its own tool surface, not a CDP provider
-    if provider_key == "nous":
-        provider_key = "browser-use"  # the managed Nous subscription is served by the Browser Use provider
+    if provider_key == MANAGED_PROVIDER:
+        provider_key = "browser-use"  # the tool gateway's browsers are served by the Browser Use provider
     if provider_key:
         resolved = _instantiate_explicit_provider(provider_key)
         return resolved, resolved is not None

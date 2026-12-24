@@ -117,7 +117,6 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
     import sqlite3
 
     from tests.fakes.fake_llm_provider import Error, FakeLLMServer, Raw, Text
-    from tests.fakes.providers.catalog_oauth import make_jwt
 
     root = Path(__file__).resolve().parents[2]
     home, user = tmp_path / 'state', tmp_path / 'user'
@@ -126,10 +125,9 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
     member_home.mkdir(parents=True)
     old_model = 'deepseek/deepseek-v4.1-flash-1017'
     new_model = 'local-model'
-    token = make_jwt('room-quota')
+    token = 'sk-or-room-quota'
     quota = Raw(json.dumps({
-        'status': 402, 'code': 'usage_window_and_credits_exhausted',
-        'message': 'Included usage is exhausted', 'display_message': 'Daily limit reached',
+        'error': {'code': 402, 'message': 'This request requires more credits. Insufficient credits.'},
     }), status=402)
     exhausted = False
 
@@ -143,13 +141,16 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
             ).fetchall()
         return session[0]
 
-    with (FakeLLMServer(old_reply, api_key=token) as nous,
+    with (FakeLLMServer(old_reply, api_key=token) as hosted,
           FakeLLMServer([Error(status=400, message='Local request rejected'), Text('REPLACEMENT_ROOM_REPLY')],
                         api_key='local-only') as local):
         config = {
             'gateway': {'multiplex_profiles': True},
             'hosted_rooms': {'profiles': {'helper': str(member_home)}},
-            'model': {'provider': 'nous', 'default': old_model, 'context_length': 128000},
+            'model': {'provider': 'hosted-test', 'default': old_model, 'context_length': 128000},
+            'providers': {'hosted-test': {
+                'base_url': hosted.base_url, 'api_key': token, 'api_mode': 'chat_completions',
+            }},
             'platform_toolsets': {'gui': ['terminal']},
             'auxiliary': {'title_generation': {'enabled': False}},
             'terminal': {'cwd': str(home)},
@@ -157,14 +158,6 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
         profile_config = member_home / 'config.yaml'
         for profile in (home, member_home):
             (profile / 'config.yaml').write_text(json.dumps(config), encoding='utf-8')
-            (profile / 'auth.json').write_text(json.dumps({
-                'version': 1, 'providers': {'nous': {
-                    'access_token': token, 'agent_key': token, 'scope': 'inference:invoke',
-                }},
-            }), encoding='utf-8')
-            (profile / '.env').write_text(
-                f'NOUS_INFERENCE_BASE_URL={nous.base_url}\n'
-                f'OCADE_PORTAL_BASE_URL={nous.base_url.removesuffix("/v1")}\n', encoding='utf-8')
         env = child_env() | dict(
             HOME=str(user), USERPROFILE=str(user), OCADE_HOME=str(home), PYTHONPATH=str(root),
             OCADE_SHARED_AUTH_DIR=str(tmp_path / 'shared-auth'),
@@ -202,7 +195,7 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
                 exhausted = True
                 refused = await turn('quota-refusal')
                 assert refused['kind'] == 'turn.failed', refused
-                assert 'Daily limit reached' in refused['payload']['error']
+                assert 'Billing or credits exhausted' in refused['payload']['error']
 
                 replacement = config | {
                     'model': {'provider': 'local-test', 'default': new_model},
@@ -213,13 +206,13 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
                     'platform_toolsets': {'gui': [], 'bot_room': []},
                 }
                 profile_config.write_text(json.dumps(replacement), encoding='utf-8')
-                old_count = len(nous.main_requests())
+                old_count = len(hosted.main_requests())
                 switched = await turn('after-profile-edit')
                 assert switched['kind'] == 'turn.failed', switched
                 assert 'Local request rejected' in switched['payload']['error']
                 recovered = await turn('retry-local-provider')
                 assert recovered['kind'] == 'turn.settled', recovered
-                assert len(nous.main_requests()) == old_count
+                assert len(hosted.main_requests()) == old_count
                 requests = local.main_requests()
                 assert len(requests) == 2
                 assert all(request['model'] == new_model for request in requests)

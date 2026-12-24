@@ -48,7 +48,7 @@ class AuditEvent(enum.Enum):
     WS_TICKET_REJECTED = "ws_ticket_rejected"
     TOKEN_AUTH_SUCCESS = "token_auth_success"
     TOKEN_AUTH_FAILURE = "token_auth_failure"
-    # A peer pass holder's control action forwarded by ``/api/peer``, with the Portal user.
+    # A peer pass holder's control action forwarded by ``/api/peer``, with the signed-in user.
     PEER_CONTROL = "peer_control"
     # RFC 8252 native-app (system-browser + loopback + PKCE) flow.
     NATIVE_AUTHORIZE_START = "native_authorize_start"

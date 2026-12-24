@@ -45,9 +45,6 @@ def ocade_home(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-
-
-
 class TestUploadToPastebin:
     """Test the combined upload with fallback."""
 
@@ -81,8 +78,6 @@ class TestUploadToPastebin:
 
 class TestCaptureLogSnapshot:
     """Test _capture_log_snapshot for log reading and truncation."""
-
-
 
 
     def test_race_truncate_after_resolve_reports_empty(self, ocade_home, monkeypatch):
@@ -173,8 +168,6 @@ class TestMissingLogNote:
         report = collect_debug_report(log_lines=10, dump_text="dump\n")
         assert "--- desktop.log" in report
         assert "not on this host" in report
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -320,11 +313,9 @@ class TestCaptureLogSnapshotRedaction:
         assert full_canary not in snap.full_text
 
 
-
 # ---------------------------------------------------------------------------
 # Debug report collection
 # ---------------------------------------------------------------------------
-
 
 
 # ---------------------------------------------------------------------------
@@ -335,13 +326,11 @@ class TestRunDebugShare:
     """Test the run_debug_share CLI handler."""
 
 
-
-
     def test_share_uploads_one_summary_paste(self, ocade_home, capsys):
         """The public share is a single allowlisted summary paste; no full-log pastes (#46006)."""
         from ocade_cli.debug import run_debug_share
 
-        args = MagicMock(lines=50, expire=7, local=False, nous=False, no_redact=False)
+        args = MagicMock(lines=50, expire=7, local=False, no_redact=False)
         uploaded_content = []
 
         def _mock_upload(content, expiry_days=7):
@@ -354,7 +343,7 @@ class TestRunDebugShare:
         out = capsys.readouterr().out
         assert len(uploaded_content) == 1
         assert "paste.rs/paste1" in out and "Report" in out
-        assert "ocade debug share --nous" in out  # where full logs go instead
+        assert "ocade debug share --local" in out  # where full logs go instead
         summary = uploaded_content[0]
         assert "--- ocade debug summary ---" in summary
         assert "session started" not in summary and "connection lost" not in summary
@@ -397,7 +386,6 @@ class TestRunDebugShareRedaction:
         args.lines = 50
         args.expire = 7
         args.local = False
-        args.nous = False
         args.no_redact = False
 
         captured: list[str] = []
@@ -482,7 +470,7 @@ class TestRunDebugShareRedaction:
             f"    {field}: {yaml_value}\n", encoding="utf-8")
 
         uploaded: list[str] = []
-        args = MagicMock(lines=20, expire=1, local=False, nous=False, no_redact=False)
+        args = MagicMock(lines=20, expire=1, local=False, no_redact=False)
         with patch("ocade_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
              patch("ocade_cli.debug._schedule_auto_delete"), \
              patch("ocade_cli.debug.upload_to_pastebin",
@@ -552,10 +540,10 @@ class TestRunDebugShareRedaction:
     def test_public_paste_carries_the_summary_banner(
         self, ocade_home_with_secret, capsys
     ):
-        """The public paste says what it is: an allowlisted summary, full logs via --nous."""
+        """The public paste says what it is: an allowlisted summary, never the full logs."""
         from ocade_cli.debug import run_debug_share
 
-        args = MagicMock(lines=50, expire=7, local=False, nous=False, no_redact=False)
+        args = MagicMock(lines=50, expire=7, local=False, no_redact=False)
         captured: list[str] = []
 
         def fake_upload(content, expiry_days=7):
@@ -567,12 +555,12 @@ class TestRunDebugShareRedaction:
             run_debug_share(args)
 
         assert len(captured) == 1
-        assert "PUBLIC SUMMARY" in captured[0] and "--nous" in captured[0]
+        assert "PUBLIC SUMMARY" in captured[0] and "Full logs are never uploaded" in captured[0]
 
     def test_no_redact_flag_disables_redaction_and_banner_in_the_private_bundle(
         self, ocade_home_with_secret
     ):
-        """--no-redact leaves the --nous/--local bundle raw and drops its banner; the default
+        """--no-redact leaves the --local bundle raw and drops its banner; the default
         bundle is redacted and bannered."""
         from ocade_cli.debug import collect_share_bundle
 
@@ -589,7 +577,7 @@ class TestRunDebugShareRedaction:
         from ocade_cli.debug import run_debug_share
 
         captured: list[str] = []
-        args = MagicMock(lines=50, expire=7, local=False, nous=False, no_redact=True)
+        args = MagicMock(lines=50, expire=7, local=False, no_redact=True)
         with patch("ocade_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
              patch("ocade_cli.debug.upload_to_pastebin",
                    side_effect=lambda c, expiry_days=7: captured.append(c) or "https://paste.rs/x"):
@@ -604,7 +592,6 @@ class TestRunDebugShareRedaction:
 # ---------------------------------------------------------------------------
 
 
-
 # ---------------------------------------------------------------------------
 # Argparse integration
 # ---------------------------------------------------------------------------
@@ -612,7 +599,6 @@ class TestRunDebugShareRedaction:
 # ---------------------------------------------------------------------------
 # Delete / auto-delete
 # ---------------------------------------------------------------------------
-
 
 
 class TestDeletePaste:
@@ -678,7 +664,6 @@ class TestScheduleAutoDelete:
         for e in entries:
             assert e["expire_at"] > time.time()
             assert e["expire_at"] <= time.time() + 15
-
 
 
     def test_dedupes_same_url(self, ocade_home):
@@ -797,12 +782,6 @@ class TestSweepExpiredPastes:
         assert [e["url"] for e in _load_pending()] == ["https://paste.rs/new"]
 
 
-
-
-
-
-
-
 # ---------------------------------------------------------------------------
 # build_debug_share — structured core used by the dashboard endpoint
 # ---------------------------------------------------------------------------
@@ -815,7 +794,6 @@ class TestBuildDebugShare:
     (dashboard). The dashboard renders ``urls`` as real, copyable links, so the
     contract here is the return value, not stdout.
     """
-
 
 
     def test_redaction_keeps_secrets_out_of_payload(self, ocade_home):
@@ -851,7 +829,7 @@ class TestBuildDebugShare:
 
 
 # ---------------------------------------------------------------------------
-# Shared bundle collection + Nous-S3 path
+# Shared bundle collection
 # ---------------------------------------------------------------------------
 
 class TestCollectShareBundle:
@@ -916,102 +894,12 @@ class TestCollectShareBundle:
         assert access_token not in bundle
 
 
-
-
-class TestBuildNousBundle:
-    def test_envelope_shape_and_gzip(self, ocade_home):
-        import gzip
-        import json as _json
-
-        from ocade_cli.debug import build_nous_bundle
-
-        files = {"report": "hello", "agent.log": "log line"}
-        blob = build_nous_bundle(files, redact=True)
-
-        # It's gzip — magic bytes.
-        assert blob[:2] == b"\x1f\x8b"
-        envelope = _json.loads(gzip.decompress(blob).decode())
-        assert envelope["format"] == "ocade-debug-share/1"
-        assert envelope["redacted"] is True
-        assert envelope["files"] == files
-        assert "created" in envelope
-
-    def test_redacted_false_recorded(self):
-        import gzip
-        import json as _json
-
-        from ocade_cli.debug import build_nous_bundle
-
-        blob = build_nous_bundle({"report": "x"}, redact=False)
-        envelope = _json.loads(gzip.decompress(blob).decode())
-        assert envelope["redacted"] is False
-
-
-class TestRunDebugShareNous:
-    def _args(self, **over):
-        class _A:
-            lines = 50
-            expire = 7
-            local = False
-            nous = True
-            no_redact = False
-            yes = True
-
-        a = _A()
-        for k, v in over.items():
-            setattr(a, k, v)
-        return a
-
-    def test_nous_success_prints_view_url(self, ocade_home, capsys):
-        from ocade_cli.debug import run_debug_share
-
-        res = {
-            "id": "id-1",
-            "viewUrl": "https://support.example.com/diagnostics/id-1",
-            "expiresAt": "2026-06-20T00:00:00Z",
-        }
-        with patch("ocade_cli.dump.run_dump"), patch(
-            "ocade_cli.diagnostics_upload.share_to_nous", return_value=res
-        ) as share:
-            run_debug_share(self._args())
-
-        out = capsys.readouterr().out
-        assert "https://support.example.com/diagnostics/id-1" in out
-        assert "2026-06-20T00:00:00Z" in out
-        # The blob passed to share_to_nous must be gzip bytes.
-        blob = share.call_args[0][0]
-        assert isinstance(blob, (bytes, bytearray)) and blob[:2] == b"\x1f\x8b"
-
-    def test_nous_failure_suggests_local(self, ocade_home, capsys):
-        from ocade_cli.debug import run_debug_share
-
-        with patch("ocade_cli.dump.run_dump"), patch(
-            "ocade_cli.diagnostics_upload.share_to_nous",
-            side_effect=RuntimeError("service down"),
-        ):
-            with pytest.raises(SystemExit) as exc:
-                run_debug_share(self._args())
-        assert exc.value.code == 1
-        err = capsys.readouterr().err
-        assert "--local" in err
-
-    def test_nous_does_not_touch_pastebin(self, ocade_home):
-        from ocade_cli.debug import run_debug_share
-
-        res = {"id": "id-1", "viewUrl": "https://v"}
-        with patch("ocade_cli.dump.run_dump"), patch(
-            "ocade_cli.diagnostics_upload.share_to_nous", return_value=res
-        ), patch("ocade_cli.debug.upload_to_pastebin") as paste:
-            run_debug_share(self._args())
-        paste.assert_not_called()
-
-
 class TestDebugSlashCommand:
-    """`/debug [nous|local]` parsing in the CLI/TUI handler.
+    """`/debug [upload|local]` parsing in the CLI/TUI handler.
 
     The classic CLI and the TUI slash worker both dispatch through
     ``OcadeCLI.process_command`` → ``_handle_debug_command(cmd_original)``,
-    which parses an optional destination word and builds the args namespace
+    which parses the optional words and builds the args namespace
     handed to ``run_debug_share``.
     """
 
@@ -1033,23 +921,20 @@ class TestDebugSlashCommand:
             self._handler()(cmd_original)
         return captured
 
-    @pytest.mark.parametrize("cmd", ["/debug", "/debug nous", "/debug NOUS please",
-                                     "/debug do not upload", "/debug nous no upload"])
+    @pytest.mark.parametrize("cmd", ["/debug", "/debug PLEASE", "/debug do not upload"])
     def test_without_upload_word_prints_notice_and_uploads_nothing(self, cmd, capsys):
         """The privacy notice must precede any upload: no ``upload`` word, no network (#94876)."""
         with patch("ocade_cli.debug.upload_to_pastebin") as paste, \
-             patch("ocade_cli.diagnostics_upload.share_to_nous") as nous, \
              patch("ocade_cli.debug.collect_share_bundle") as collect:
             self._handler()(cmd)
         paste.assert_not_called()
-        nous.assert_not_called()
         collect.assert_not_called()
         out = capsys.readouterr().out
         assert "⚠️" in out and "upload" in out
 
     def test_debug_upload_is_the_consent(self):
         c = self._captured("/debug upload")
-        assert c["nous"] is False and c["local"] is False
+        assert c["local"] is False
         # The explicit `upload` word IS the consent → skip the [y/N] prompt
         # (input() would hang inside prompt_toolkit's event loop).
         assert c["yes"] is True
@@ -1081,14 +966,12 @@ class TestDebugSlashCommand:
         assert "stay public for 1 day(s)" in output
 
     def test_word_parsing_is_case_insensitive(self):
-        c = self._captured("/debug NOUS Upload")
-        assert c["nous"] is True and c["yes"] is True
+        c = self._captured("/debug UPLOAD")
+        assert c["yes"] is True
 
     def test_local_needs_no_upload_word(self):
         c = self._captured("/debug local")
-        assert c["local"] is True and c["nous"] is False
-
-
+        assert c["local"] is True
 
 
 class TestShareConsentGate:
@@ -1102,12 +985,10 @@ class TestShareConsentGate:
     def _args(self, **over):
         from types import SimpleNamespace
 
-        base = dict(lines=50, expire=7, local=False, nous=False,
+        base = dict(lines=50, expire=7, local=False,
                     no_redact=False, yes=False)
         base.update(over)
         return SimpleNamespace(**base)
-
-
 
 
     def test_non_interactive_requires_yes(self, ocade_home, capsys, monkeypatch):
@@ -1141,4 +1022,3 @@ class TestShareConsentGate:
 
         mock_upload.assert_not_called()
         assert "Aborted" not in capsys.readouterr().out
-

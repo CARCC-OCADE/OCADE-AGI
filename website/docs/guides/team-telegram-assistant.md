@@ -375,7 +375,7 @@ On a shared team bot, use Docker as the terminal backend so agent commands run i
 ```bash
 # In ~/.ocade/.env
 TERMINAL_ENV=docker
-TERMINAL_DOCKER_IMAGE=carcc/hermes-sandbox:desktop
+TERMINAL_DOCKER_IMAGE=carcc/ocade-sandbox:desktop
 ```
 
 Or in `~/.ocade/config.yaml`:

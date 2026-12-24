@@ -1,7 +1,6 @@
 """While Web Access starts, ``/api/webapp-access/status`` says which step the Start is on.
 
-Start builds the Webapp bundle (minutes on a first build), registers the sign-in callback with the
-Portal, then writes the config and restarts the gateway, all in one request. The pane polls the
+Start builds the Webapp bundle (minutes on a first build), then writes the config and restarts the gateway, all in one request. The pane polls the
 status meanwhile: ``start_progress`` names the step and when the Start began, so the pane can say
 what is happening, and a pane opened during the build shows that Start running instead of
 offering Start again. It belongs to the gateway being started, so a profile with a gateway of its
@@ -41,11 +40,10 @@ def restarts(monkeypatch):
 
 
 @pytest.fixture()
-def nous(monkeypatch):
+def sign_in(monkeypatch):
     from ocade_cli import webapp_access
 
-    monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: True)
-    monkeypatch.setattr(webapp_access, "_register_nous_sign_in", lambda _callback: None)
+    monkeypatch.setattr("ocade_cli.dashboard_auth.registry.list_interactive_providers", lambda: [object()])
     monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.50")
 
 
@@ -66,9 +64,9 @@ def _status_from_another_window(client, profile: str | None = None) -> dict:
     return answers[0]
 
 
-def test_status_names_each_step_of_a_start_in_flight_and_none_after(client, restarts, nous, monkeypatch):
+def test_status_names_each_step_of_a_start_in_flight_and_none_after(client, restarts, sign_in, monkeypatch):
     import ocade_cli.web_server_gateway as gw
-    from ocade_cli import webapp, webapp_access
+    from ocade_cli import webapp
 
     seen: dict[str, dict] = {}
 
@@ -76,30 +74,25 @@ def test_status_names_each_step_of_a_start_in_flight_and_none_after(client, rest
         seen["build"] = _status_from_another_window(client)["start_progress"]
         return webapp.webapp_dist_dir(project_root)
 
-    def register(_callback):
-        seen["register"] = _status_from_another_window(client)["start_progress"]
-
     def restart(_profile, *, what, label):
         seen["restart"] = _status_from_another_window(client)["start_progress"]
         return {"restart_started": True}
 
     monkeypatch.setattr(webapp, "prepare_webapp_renderer", build)
-    monkeypatch.setattr(webapp_access, "_register_nous_sign_in", register)
     monkeypatch.setattr(gw, "_restart_gateway_after", restart)
     before = time.time()
 
     response = client.post("/api/webapp-access/start", json={"mode": "lan"})
 
     assert response.status_code == 200, response.text
-    assert [seen[name]["step"] for name in ("build", "register", "restart")] == [
-        "building", "registering", "restarting"]
+    assert [seen[name]["step"] for name in ("build", "restart")] == ["building", "restarting"]
     # One Start, one origin: the pane's elapsed time does not restart at each step.
     assert len({seen[name]["started_at"] for name in seen}) == 1
     assert before <= seen["build"]["started_at"] <= time.time()
     assert client.get("/api/webapp-access/status").json()["start_progress"] is None
 
 
-def test_a_failed_build_leaves_no_start_in_flight(client, restarts, nous, monkeypatch):
+def test_a_failed_build_leaves_no_start_in_flight(client, restarts, sign_in, monkeypatch):
     from ocade_cli import webapp
 
     def fail(_project_root, **_options):
@@ -112,7 +105,7 @@ def test_a_failed_build_leaves_no_start_in_flight(client, restarts, nous, monkey
     assert restarts == []
 
 
-def test_a_profile_with_its_own_gateway_never_shows_another_gateways_start(restarts, nous, monkeypatch):
+def test_a_profile_with_its_own_gateway_never_shows_another_gateways_start(restarts, sign_in, monkeypatch):
     """``solo`` runs a gateway of its own and ``served`` is served by the default one: while the
     default gateway's Start builds, ``served`` shows it and ``solo`` shows none."""
     from ocade_cli import webapp
@@ -140,7 +133,7 @@ def test_a_profile_with_its_own_gateway_never_shows_another_gateways_start(resta
     assert seen["solo"] is None
 
 
-def test_a_status_read_during_the_last_step_still_reports_that_start(client, nous, monkeypatch):
+def test_a_status_read_during_the_last_step_still_reports_that_start(client, sign_in, monkeypatch):
     """A second window's status read that starts while the Start restarts the gateway, and whose
     control-socket round trip outlasts the Start, reports the Start it began during: the pane shows
     it running and polls again instead of showing Stopped with Start enabled until its next refetch."""

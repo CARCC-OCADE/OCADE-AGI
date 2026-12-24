@@ -643,7 +643,7 @@ async def download_dashboard_backup(archive: str, profile: Optional[str] = None)
 
 def _spawn_import(archive: str, force: bool, profile: Optional[str] = None, *, keep_host: bool = False,
                   messaging_off: bool = False) -> dict:
-    """``ocade import``; ``keep_host`` (the Ocade Cloud transfer and its undo) also forces it, and
+    """``ocade import``; ``keep_host`` (the transfer and its undo) also forces it, and
     ``messaging_off`` (the transfer only) brings the bots over switched off. The undo point the import
     takes is reported by ``/api/actions/import/status`` once it exists."""
     args = ["import", archive]

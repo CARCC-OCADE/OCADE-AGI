@@ -589,9 +589,6 @@ async def test_internal_event_never_reuses_prompt_pin_from_another_privacy_polic
 # config reads are substituted), not the ``_capture`` stub above.
 # ---------------------------------------------------------------------------
 
-_WELCOME = "https://welcome-api.nousresearch.com/v1"
-
-
 class _TurnAgent:
     """AIAgent stand-in: keeps the resolved route, answers without an API call."""
 
@@ -605,10 +602,7 @@ class _TurnAgent:
         self.session_id = kwargs.get("session_id")
         self.tools = []
         self.request_overrides = dict(kwargs.get("request_overrides") or {})
-        # Mirror AIAgent.__init__: the welcome host pins its one model, and the primary
-        # route is snapshotted for the post-turn fallback classifier.
-        from ocade_cli.anon_auth import pin_model_for_route
-        self.model = pin_model_for_route(self.provider, self.base_url, self.model)
+        # Mirror AIAgent.__init__: the primary route is snapshotted for the post-turn fallback classifier.
         self._primary_runtime = {"model": self.model, "provider": self.provider, "base_url": self.base_url}
 
     def run_conversation(self, user_message, conversation_history=None, task_id=None, **kwargs):
@@ -622,19 +616,11 @@ class _TurnAgent:
         }
 
 
-@pytest.mark.parametrize(
-    "runtime, global_model, expected_model",
-    [
-        ({"api_key": "fake", "provider": "openrouter"}, "default/model", "chan/model"),
-        ({"api_key": "fake", "provider": "nous", "base_url": _WELCOME}, "nous/welcome", "nous/welcome"),
-    ],
-    ids=["named-channel-model", "welcome-host-pins-over-channel-model"],
-)
 @pytest.mark.asyncio
-async def test_channel_override_turns_keep_one_cached_agent_and_the_pin(
-    monkeypatch, runtime, global_model, expected_model,
-):
+async def test_channel_override_turns_keep_one_cached_agent_and_the_pin(monkeypatch):
     import gateway.run as gr
+
+    runtime, global_model = {"api_key": "fake", "provider": "openrouter"}, "default/model"
 
     config = GatewayConfig()
     config.platforms[Platform.DISCORD] = PlatformConfig(
@@ -655,6 +641,6 @@ async def test_channel_override_turns_keep_one_cached_agent_and_the_pin(
 
     entry = runner._agent_cache.get(KEY)
     assert entry is not None, "channel-override turn evicted the session's cached agent"
-    assert entry[0].model == expected_model
+    assert entry[0].model == "chan/model"
     assert _TurnAgent.instances == 1, f"agent rebuilt {_TurnAgent.instances - 1}x across 3 turns"
     assert runner._peek_session_state(KEY).conversation.ephemeral_pin is not None, "context pin cleared"

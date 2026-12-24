@@ -31,7 +31,7 @@ _restart_gateway_after = late("_restart_gateway_after", "ocade_cli.web_server_ga
 _gateway_restart_failure = late("gateway_restart_failure", "ocade_cli.web_server_gateway")
 # One Web Access change at a time in this backend (every Desktop window's pane talks to it): a
 # Start, Stop or Restart waits for the one in flight, from its build through the restart request,
-# so the Portal's callback, the config and the gateway all end on the last change asked for.
+# so the config and the gateway all end on the last change asked for.
 _CHANGE_LOCK = threading.Lock()
 _CHANGE_POLL_SECONDS = 0.05
 # The Starts in flight, by the gateway they turn the Webapp on for, oldest first: each one's step and
@@ -125,7 +125,7 @@ def _gateway_scope(profile: Optional[str], *, config_write: bool):
 
 async def _scoped(profile: Optional[str], fn: Callable[[Optional[str]], Any], *, config_write: bool = False) -> Any:
     """Run ``fn(gateway profile)`` in the gateway's scope off the loop; access errors become 400s.
-    Only a ``config.yaml`` write takes the config lock; registration waits on the portal outside it."""
+    Only a ``config.yaml`` write takes the config lock."""
 
     def _run():
         with _gateway_scope(profile, config_write=config_write) as gateway_profile:
@@ -140,7 +140,7 @@ async def _scoped(profile: Optional[str], fn: Callable[[Optional[str]], Any], *,
 async def _in_gateway_home(gateway: Optional[str], fn: Callable[[], Any]) -> Any:
     """Run ``fn()`` off the loop in the home and secret scope of the *gateway* profile that
     ``_scoped`` resolved, without the skills lock ``_profile_scope`` holds, which every config,
-    skills and tools request takes: for the slow steps (the bundle build, Portal registration),
+    skills and tools request takes: for the slow steps (the bundle build),
     which never touch skills. Access errors become 400s."""
     try:
         return await config_scoped_to_thread(gateway, fn)
@@ -206,14 +206,12 @@ async def start_webapp_access(body: StartBody, profile: Optional[str] = None):
     try:
         async with _one_change_at_a_time():
             # Writes a standalone profile's first port claim, so it takes the config lock.
-            host, port, public_url, callback = await _scoped(
+            host, port, public_url = await _scoped(
                 profile, lambda _gateway: webapp_access.plan(body.mode, body.public_url), config_write=True)
             # The bundle before anything else lasting: a failed build registers, restarts and writes
             # nothing but that port claim.
             record["step"] = "building"
             await _in_gateway_home(gateway, webapp_access.build_bundle)
-            record["step"] = "registering"
-            await _in_gateway_home(gateway, lambda: webapp_access.register(callback))
             record["step"] = "restarting"
             await _scoped(profile, lambda _gateway: webapp_access.serve(host, public_url, port), config_write=True)
             replaces = await _in_gateway_home(gateway, webapp_access.gateway_instance)
@@ -252,7 +250,7 @@ async def stop_webapp_access(profile: Optional[str] = None):
 @router.post("/api/webapp-access/restart")
 async def restart_webapp_access(profile: Optional[str] = None):
     """Apply the saved config to a gateway that has not restarted onto it yet: restart that gateway
-    and nothing else (no Portal registration, no build, no config write)."""
+    and nothing else (no build, no config write)."""
     profile = destructive_profile(profile, "POST /api/webapp-access/restart")
     async with _one_change_at_a_time():
         gateway = await _scoped(profile, lambda gateway: gateway)

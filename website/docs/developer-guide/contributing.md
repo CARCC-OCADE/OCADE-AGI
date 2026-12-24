@@ -282,7 +282,7 @@ or npm does not satisfy, where it would only warn outside the checkout.
 Use a Node version accepted by the corresponding `package.json` engines.
 Native desktop dependencies can also require the platform build toolchain.
 
-Logos and icons are generated from `assets/nous-girl-*.svg` and
+Logos and icons are generated from `assets/icon-master*.svg` and
 `assets/backgrounds/`. `node scripts/generate-icons.mjs` (`just icons`) renders them with the
 OCADE runtime Python (`OCADE_PYTHON`, else `python` on PATH): Pillow and
 resvg-py are core dependencies. Do not commit generated PNG/ICO/ICNS outputs.
@@ -478,4 +478,4 @@ When you ask OCADE to review a PR in a repository that has `.agents/checks/`, te
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+By contributing, you agree that your contributions become part of the software covered by the `LICENSE` file in the repository.

@@ -179,7 +179,7 @@ export type BrandIcon = ComponentType<SVGProps<SVGSVGElement> & { title?: string
 // covers `gist.github.com` and `api.github.com` — only list a subdomain when it
 // belongs to a *different* brand than its parent.
 //
-// Some brands are absent on purpose: Simple Icons has removed Slack, LinkedIn,
+// Some brands are absent on purpose: Simple Icons has removed Slack,
 // OpenAI, Amazon, and CodePen at their owners' request, so those hosts fall
 // through to no glyph rather than a lookalike.
 const BRAND_ICONS: Record<string, BrandIcon> = {

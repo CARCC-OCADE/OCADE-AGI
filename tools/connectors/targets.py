@@ -7,31 +7,28 @@ from typing import Any, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
-CONNECTOR_ACTIONS = ("display", "status", "connect", "reconnect", "rename")
+CONNECTOR_ACTIONS = ("display", "status", "connect", "reconnect")
 MCP_ACTIONS = ("enable", "authorize")
 ALL_ACTIONS = CONNECTOR_ACTIONS + MCP_ACTIONS
 
-_TARGET_FIELDS = frozenset({"name", "mcp", "alias", "to"})
+_TARGET_FIELDS = frozenset({"name", "mcp", "alias"})
 
-ALIAS_PATTERN = r"^[a-z0-9][a-z0-9-]{0,31}$"
-_ALIAS_RE = re.compile(ALIAS_PATTERN)
+_ALIAS_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 _ALIAS_FORMAT = "1-32 lowercase letters, digits or '-', starting with a letter or digit"
 
 
 @dataclass(frozen=True)
 class HostedTarget:
-    """A hosted connector target. ``alias`` names one account of that connector; ``to`` is the
-    new alias of a rename."""
+    """A hosted connector target. ``alias`` names one account of that connector."""
 
     name: str
     alias: Optional[str] = None
-    to: Optional[str] = None
 
 
-def _bad_alias(key: str, value: Optional[str]) -> Optional[str]:
+def _bad_alias(value: Optional[str]) -> Optional[str]:
     if value is None or _ALIAS_RE.fullmatch(value):
         return None
-    return f"'{key}' {value!r} is not a valid account name: use {_ALIAS_FORMAT}."
+    return f"'alias' {value!r} is not a valid account name: use {_ALIAS_FORMAT}."
 
 
 def normalize_targets(raw: Any) -> tuple[list[HostedTarget], list[str], Optional[str]]:
@@ -44,7 +41,7 @@ def normalize_targets(raw: Any) -> tuple[list[HostedTarget], list[str], Optional
     managed: list[HostedTarget] = []
     mcp: list[str] = []
     for item in raw:
-        alias = to = None
+        alias = None
         if isinstance(item, dict):
             unknown = sorted(set(item) - _TARGET_FIELDS)
             if unknown:
@@ -55,10 +52,9 @@ def normalize_targets(raw: Any) -> tuple[list[HostedTarget], list[str], Optional
                 )
             name = str(item.get("name") or "").strip().lower()
             is_mcp = bool(item.get("mcp", False))
-            if is_mcp and ("alias" in item or "to" in item):
-                return [], [], "'alias' and 'to' name hosted connector accounts; an MCP target takes neither."
+            if is_mcp and "alias" in item:
+                return [], [], "'alias' names a hosted connector account; an MCP target does not take it."
             alias = str(item["alias"]).strip() if item.get("alias") is not None else None
-            to = str(item["to"]).strip() if item.get("to") is not None else None
         else:
             name, is_mcp = str(item or "").strip().lower(), False
         if not name:
@@ -67,7 +63,7 @@ def normalize_targets(raw: Any) -> tuple[list[HostedTarget], list[str], Optional
             if name not in mcp:
                 mcp.append(name)
             continue
-        target = HostedTarget(name, alias, to)
+        target = HostedTarget(name, alias)
         if all((t.name, t.alias) != (name, alias) for t in managed):
             managed.append(target)
     return managed, mcp, None
@@ -89,7 +85,7 @@ def validate_action(action: str, managed: list[HostedTarget], mcp: list[str]) ->
             f"action must be one of {', '.join(ALL_ACTIONS)}. "
             f"{', '.join(MCP_ACTIONS)} apply to local MCP servers "
             "(targets {\"name\": ..., \"mcp\": true}); the rest apply to managed connectors. "
-            "Disconnecting an account is done by the user in the Nous Portal dashboard, not "
+            "Disconnecting an account is done by the user, not "
             "through this tool."
         )
     if action in MCP_ACTIONS:
@@ -113,22 +109,14 @@ def validate_action(action: str, managed: list[HostedTarget], mcp: list[str]) ->
 
 
 def _validate_accounts(action: str, managed: list[HostedTarget]) -> Optional[str]:
-    if action != "rename" and any(t.to for t in managed):
-        return "'to' is the new name of an account and applies to action rename only."
     if action == "display" and any(t.alias for t in managed):
         return "display takes connector slugs to suggest (e.g. [\"gmail\"]); accounts are named on connect."
-    if action == "rename":
-        if len(managed) != 1 or not managed[0].alias or not managed[0].to:
-            return ("rename takes exactly one target {\"name\": \"<slug>\", \"alias\": \"<current name>\", "
-                    "\"to\": \"<new name>\"}. Use action status to list each connector's accounts.")
-        # The current name may be the vendor's label of an unnamed account, so only the new one is checked.
-        return _bad_alias("to", managed[0].to)
     if any(t.alias for t in managed) and len(managed) > 1:
         return "a call with an 'alias' takes that one target only; name other accounts in separate calls."
     if action == "reconnect":
-        # Like rename, a repair may address an unnamed account by its label; the account read checks it.
+        # A repair may address an unnamed account by its label; the gateway checks it.
         return None
-    return next((e for t in managed if (e := _bad_alias("alias", t.alias))), None)
+    return next((e for t in managed if (e := _bad_alias(t.alias))), None)
 
 
 def hosted_names() -> Optional[set[str]]:

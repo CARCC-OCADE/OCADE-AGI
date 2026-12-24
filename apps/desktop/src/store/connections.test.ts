@@ -484,13 +484,13 @@ describe('selectConnection', () => {
     expect($connection.get()?.connectionId).toBe('local')
   })
 
-  it.each(['remote', 'cloud'] as const)(
-    'requires protected REST auth on a warm %s socket before replacing the current chat',
-    async kind => {
+  it.each(['401 Unauthorized: no_cookie', '403 Forbidden: session expired'])(
+    'requires protected REST auth on a warm remote socket before replacing the current chat (%s)',
+    async refusal => {
       const oauthRegistry: DesktopConnectionsRegistry = {
         ...registry,
         connections: registry.connections.map(connection =>
-          connection.id === 'homelab' ? { ...connection, kind, authMode: 'oauth' } : connection
+          connection.id === 'homelab' ? { ...connection, authMode: 'oauth' } : connection
         )
       }
 
@@ -506,7 +506,7 @@ describe('selectConnection', () => {
 
       // A kept socket already passed its handshake; opening it succeeds even
       // though fresh REST requests no longer authenticate.
-      const expired = new Error(kind === 'remote' ? '401 Unauthorized: no_cookie' : '403 Forbidden: session expired')
+      const expired = new Error(refusal)
       api.mockRejectedValueOnce(expired)
 
       await expect(selectConnection('homelab', { profile: 'scout' })).rejects.toBe(expired)

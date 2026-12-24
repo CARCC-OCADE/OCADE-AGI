@@ -6,10 +6,8 @@ import { $hiddenStripTabs, $hiddenTreePanes, setTreePaneHidden } from '@/compone
 import { setPaneRouteCollapsed } from '@/components/pane-shell/tree/store-route-collapse'
 import { $focusedSessionIsTile } from '@/store/session-focus'
 import { usePortalShell } from '@/store/shell-variant'
-import { $signInFailed } from '@/store/visitor-access'
 
 import { SimplifiedGlobalNav } from '../chat/sidebar/simplified-global-nav'
-import { $widthClass } from '../redesign/breakpoints'
 import { setChatToolsOffRoute } from '../redesign/chat-tool-panel'
 import { appViewForPath, isOverlayView } from '../routes'
 import { ShellSheetController } from '../shell/shell-sheet-view'
@@ -28,11 +26,6 @@ function NavigationWithChatSidebar(props: Props) {
   const focusedChat = useStore($focusedSessionIsTile)
   const hiddenTabs = useStore($hiddenStripTabs)
   const hiddenPanes = useStore($hiddenTreePanes)
-  // The sign-in recovery screen has the stage to itself (18732:33066). Only a docked sidebar: below
-  // wide it is a sheet the band's menu opens, which the screen leaves be.
-  const recovering = useStore($signInFailed)
-  const wide = useStore($widthClass) === 'wide'
-  const recoveryHoldsSidebar = recovering && wide
   const titlebarHeight = useTitlebarHeight()
   const view = appViewForPath(pathname)
   // Chats show the sidebar; workspace pages take the whole stage. A route overlay covers whichever
@@ -50,14 +43,14 @@ function NavigationWithChatSidebar(props: Props) {
 
   // Route visibility is transient: it collapses the sidebar without unmounting it (so returning to
   // a chat is a flip, not a rebuild) and never touches the user's own hide preference.
-  // The chat's tool panel follows the same layout: a page's right side is its own. The sign-in
-  // recovery takes the sidebar the same way while up. The splashes do not: they point at the
+  // The chat's tool panel follows the same layout: a page's right side is its own. The splashes do not take the
+  // sidebar: they point at the
   // navigation where it sits, and a sidebar that came and went under a row's hover moved the page.
   useLayoutEffect(() => {
     const offChat = covering ? coveredPageLayout : pageLayout
-    setPaneRouteCollapsed('sessions', offChat || recoveryHoldsSidebar)
+    setPaneRouteCollapsed('sessions', offChat)
     setChatToolsOffRoute(offChat)
-  }, [covering, coveredPageLayout, pageLayout, recoveryHoldsSidebar])
+  }, [covering, coveredPageLayout, pageLayout])
   useLayoutEffect(() => {
     setTreePaneHidden('sessions', userHidden)
   }, [userHidden, hiddenPanes])

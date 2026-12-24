@@ -1,6 +1,6 @@
 import { codiconIcon } from '@/components/ui/codicon'
 import type { Translations } from '@/i18n'
-import { Archive, BarChart3, Globe, type IconComponent, Info, KeyRound, Settings2, Zap } from '@/lib/icons'
+import { Archive, Globe, type IconComponent, Info, KeyRound, Settings2, Zap } from '@/lib/icons'
 
 import { SECTIONS } from '../settings/constants'
 import { redesignSettingsLabels, type RedesignSettingsSection } from '../settings/redesign-navigation'
@@ -10,7 +10,6 @@ import type { RedesignNavigationCopy } from '../settings/redesign-navigation-cop
 type SettingsDestinationKey =
   | 'about'
   | 'archivedChats'
-  | 'billing'
   | 'gateway'
   | 'keysSettings'
   | 'keysTools'
@@ -26,12 +25,6 @@ interface SettingsDestination {
 }
 
 const DESTINATIONS: readonly SettingsDestination[] = [
-  {
-    icon: BarChart3,
-    keywords: ['account', 'plan', 'subscription', 'credits', 'upgrade', 'usage', 'account & plan'],
-    key: 'billing',
-    tab: 'billing'
-  },
   {
     icon: Zap,
     keywords: ['accounts', 'sign in', 'oauth', 'login', 'subscription', 'models', 'anthropic', 'openai'],
@@ -77,7 +70,6 @@ const DESTINATIONS: readonly SettingsDestination[] = [
 const REDESIGN_SECTIONS: Partial<Record<SettingsDestinationKey, RedesignSettingsSection>> = {
   about: 'about',
   archivedChats: 'sessions',
-  billing: 'billing',
   gateway: 'gateway'
 }
 

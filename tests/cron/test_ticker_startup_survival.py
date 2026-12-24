@@ -108,9 +108,9 @@ def test_housekeeping_restarts_a_dead_ticker(monkeypatch):
 
 
 def test_supervisor_leaves_a_returning_external_provider_alone():
-    """An external provider's start() (Chronos) arms remote one-shots and RETURNS by design; the
+    """An external provider's start() arms remote one-shots and RETURNS by design; the
     supervisor must not read that as a dead ticker and re-run start() every housekeeping tick
-    (each rerun re-reconciles against NAS and logs a spurious "died without a stop request")."""
+    (each rerun re-reconciles against its service and logs a spurious "died without a stop request")."""
     from cron.scheduler_thread import SupervisedTickerThread
 
     starts = []

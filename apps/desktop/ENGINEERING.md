@@ -138,7 +138,7 @@ backend.
 
 There are three distinct switch shapes, and conflating them is the classic bug:
 
-- A **connection/mode apply** (local ↔ remote ↔ cloud) is the soft re-home:
+- A **connection/mode apply** (local ↔ remote) is the soft re-home:
   shell mounted, gateway-bound stores explicitly wiped, then reconnect. Query
   invalidation alone cannot evict live session stores — wipe them.
 - A **runtime home change** (switching the underlying `OCADE_HOME` profile) is
@@ -157,7 +157,7 @@ backend.
 
 ## Cross everything as an observable ladder
 
-Desktop lives at the seams: versions, profiles, local vs remote vs cloud,
+Desktop lives at the seams: versions, profiles, local vs remote,
 partially installed runtimes, stale caches, older backends. The durable technique
 for all of it is the same — an ordered ladder of candidates:
 
@@ -313,23 +313,3 @@ test:preview-activity-native` exercises real hidden-frame navigation (including
 lease-only rAF and capture), overlapping operations, cancellation and plugin
 completion values in a disposable profile. Add `--minimized` with a running
 window manager to exercise actual iconification rather than hiding the window.
-
-## Nous free tier: state is pulled, never latched in the renderer
-
-The free tier (a Nous identity with no account, `ocade_cli/anon_auth.py`) reaches the renderer
-through one JSON-RPC pair: `free_tier.status` (has_guest, enabled, available,
-notice_pending, model, label) read from local auth state with zero network, and
-`free_tier.ack_notice`, which persists the one-time notice flag on the identity itself. The
-first-launch ready screen and the own-key strip are the SAME state rendered for two situations,
-keyed on `notice_pending`; there is no localStorage latch, so the CLI and the desktop cannot
-disagree about whether the notice was shown. Sign-in goes through the existing
-`POST /api/providers/oauth/nous/start` + poll route, which the dialog long-polls (`?wait=`: the
-backend answers once the session leaves `pending`; the loop never asks again sooner than 2 s, so an
-older backend that answers at once is not hammered). On completion it reports `reason`,
-`account_email`, `model` and `handoff_status` (what the replaced free tier's apps did, with the
-backend's own copy in `lines`); a move still retrying is followed through the
-`/api/providers/oauth/nous/handoff` long-poll until it settles or the dialog closes. Every entry
-point (Billing, status chip, ready screen) opens the one free-tier sign-in dialog, and a Nous sign-in
-from the onboarding picker that moved apps shows the same result screen once onboarding leaves the
-screen (onboarding paints above every dialog). Never branch on
-provider display names: the picker row carries `free_tier_row`, status cards carry `free_tier`.

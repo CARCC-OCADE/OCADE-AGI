@@ -22,7 +22,7 @@ The gateway `gateway ensure` attaches to is **one multiplexing owner per home**:
 is not how the app finds it, and no per-profile `ocade serve --port 0` child is spawned. One
 gateway process serves sessions from several homes (`tui_gateway/AGENTS.md` § Profile scope); a
 served secondary answers through the multiplexer's control socket (`GatewayEndpoint.control_home`).
-Remote connections (SSH, URL+token, Cloud) likewise reach a backend that may serve several profiles
+Remote connections (SSH, URL+token) likewise reach a backend that may serve several profiles
 from one process. Every lifecycle/status/settings REST call carries `?profile=` (or the `profile`
 param) and every new-session tile records an owner route; a backend-side scope fix is probed twice —
 with the profile as the gateway's own launch home and as a secondary served by one process.
@@ -101,13 +101,3 @@ reads/writes a stored pointer), `canonical-chat-creation.test.ts`, `canonical-ch
 Follow [the group contract](../docs/canonical-groups.md): offer a control only when the gateway lists
 its method, send only what the generated contract declares, never fall back to classic execution,
 and give a Send's words back only on the gateway's `admitted: false` proof.
-
-## Free tier surfaces (`src/store/free-tier*.ts`, Billing, statusbar chip, onboarding ready screen)
-
-`$freeTierStatus` mirrors `free_tier.status` (pull; refreshed with the status snapshot and after a
-sign-in). `deriveBillingView` branches on `billing.free_tier_account` BEFORE `logged_in` (status
-`free_tier`: notice + one Sign in, Plan/Model/Connectors summary, no payment or usage rows); the
-`logged_out` notice's Sign in opens the same dialog, never a portal link (a link writes no
-credential). The sign-in dialog is a single claimed owner (first mount wins, like the
-real-profile consent prompt); its states map 1:1 to the poll route's `status` + `reason`. Copy is the ruled free-tier copy: never
-"guest", "anonymous", "claim" or "Nous Portal" in user-facing text.

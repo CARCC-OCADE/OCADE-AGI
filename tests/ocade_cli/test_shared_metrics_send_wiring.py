@@ -74,7 +74,8 @@ def runtime():
 
 
 def _config(**shared):
-    return {"telemetry": {"shared_metrics": shared}}
+    """``shared`` over a configured endpoint: none ships, and without one nothing is sent."""
+    return {"telemetry": {"shared_metrics": {"endpoint": "https://metrics.example.test/v1", **shared}}}
 
 
 @pytest.fixture
@@ -114,6 +115,12 @@ class TestOptIn:
         runtime._export()
         runtime._join_send_thread(timeout=2)
         assert len(capture_sender["passes"]) == 1
+
+    def test_no_send_without_an_endpoint(self, runtime, monkeypatch, capture_sender):
+        _set_config(monkeypatch, _config(enabled=True, send=True, endpoint=""))
+        runtime._export()
+        runtime._join_send_thread(timeout=1)
+        assert capture_sender["passes"] == []
 
     def test_uses_the_resolved_endpoint(self, runtime, monkeypatch, capture_sender):
         _set_config(

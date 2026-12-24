@@ -11,7 +11,7 @@ from tui_gateway import server
 from agent.onboarding import PROFILE_BUILD_FLAG
 from ocade_cli import profiles
 from ocade_cli.config import read_user_config_raw
-from tests.ocade_cli.anon_portal import as_local_desktop_backend
+from tests.tui_gateway.local_desktop import as_local_desktop_backend
 
 
 @pytest.fixture
@@ -36,9 +36,9 @@ def _onboarding(home: Path) -> dict:
 def test_state_answers_run_and_eligible(launched_under_work, monkeypatch):
     root, _work = launched_under_work
     # The user's own "work" profile is install history, so an unset flag is not due, and on the
-    # desktop's local backend nothing carries a first chat: the trial is never claimed on a used machine.
+    # desktop's local backend nothing carries a first chat without a provider.
     as_local_desktop_backend(monkeypatch)
-    for var in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NOUS_API_KEY"):
+    for var in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     assert _call("onboarding.state")["result"] == {"run": False, "eligible": False, "session_id": None, "run_id": None}
 

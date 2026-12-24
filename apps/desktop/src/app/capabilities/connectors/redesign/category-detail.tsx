@@ -26,7 +26,6 @@ export interface ConnectionsCategoryDetailProps {
   onCtaClick: (card: ConnectorCardModel) => void
   onFilterChange: (next: ConnectionsFilterState) => void
   onOpenCard: (card: ConnectorCardModel) => void
-  onPrefetch?: (card: ConnectorCardModel) => void
 }
 
 /**
@@ -43,8 +42,7 @@ export function ConnectionsCategoryDetail({
   onBack,
   onCtaClick,
   onFilterChange,
-  onOpenCard,
-  onPrefetch
+  onOpenCard
 }: ConnectionsCategoryDetailProps) {
   const copy = useConnectionsCopy()
   const scopedFilter: ConnectionsFilterState = { ...filter, categories: [] }
@@ -113,7 +111,6 @@ export function ConnectionsCategoryDetail({
                       key={cardKey(card)}
                       onCta={onCtaClick}
                       onOpen={onOpenCard}
-                      onPrefetch={onPrefetch}
                     />
                   ))}
                 </div>

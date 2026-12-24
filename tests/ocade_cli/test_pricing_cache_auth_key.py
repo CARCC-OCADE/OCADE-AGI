@@ -1,6 +1,6 @@
 """``_pricing_cache`` keys on the credential, not just the base URL.
 
-Nous ``/v1/models`` answers each caller with the catalog their org may reach,
+A governed ``/v1/models`` answers each caller with the catalog their org may reach,
 so an anonymous read, and two different tokens, must not share a cache entry.
 """
 
@@ -13,13 +13,14 @@ import pytest
 
 import ocade_cli.models as models_mod
 from ocade_cli import models_pricing
-from ocade_cli.models_pricing import fetch_models_with_pricing, peek_cached_pricing
+from ocade_cli.models_pricing import fetch_models_with_pricing
 
 BASE = "https://inference-api.example.com"
 
 # What the endpoint serves anonymously vs. to a policy-restricted caller.
 _FULL = ["vendor/allowed", "vendor/blocked"]
 _FILTERED = ["vendor/allowed"]
+_CATALOG_TTL_SECONDS = 300.0
 
 
 @pytest.fixture(autouse=True)
@@ -132,50 +133,25 @@ def test_force_refresh_replaces_only_its_own_entry(catalog):
     assert len(catalog) == 3, "the anonymous entry should have survived"
 
 
-class TestPeekCachedPricing:
-    def test_returns_empty_when_nothing_cached(self):
-        assert peek_cached_pricing(BASE) == {}
-
-    def test_accepts_a_v1_suffixed_url(self, catalog):
-        """The agent holds a /v1-suffixed base URL; fetchers key on the root."""
-        fetch_models_with_pricing(api_key="sk-test", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE + "/v1")) == sorted(_FILTERED)
-
-    def test_prefers_the_authenticated_catalog(self, catalog):
-        fetch_models_with_pricing(api_key="", base_url=BASE)
-        fetch_models_with_pricing(api_key="sk-test", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE)) == sorted(_FILTERED)
-
-    def test_falls_back_to_the_anonymous_catalog(self, catalog):
-        fetch_models_with_pricing(api_key="", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE)) == sorted(_FULL)
-
-    def test_never_fetches(self, catalog):
-        peek_cached_pricing(BASE)
-        assert catalog == []
-
-
-class TestNousCatalogExpiry:
-    """A Nous catalog reflects the org's policy, which an admin can change while
+class TestGovernedCatalogExpiry:
+    """A governed catalog reflects the org's policy, which an admin can change while
     a long-lived process holds the entry."""
 
     def test_entry_expires_so_a_policy_change_is_picked_up(self, catalog, monkeypatch):
-        from ocade_cli.models_pricing import _NOUS_CATALOG_TTL_SECONDS
-
         fetch_models_with_pricing(
             api_key="sk-test", base_url=BASE,
-            cache_ttl_seconds=_NOUS_CATALOG_TTL_SECONDS,
+            cache_ttl_seconds=_CATALOG_TTL_SECONDS,
         )
         assert len(catalog) == 1
 
         now = models_mod.time.monotonic()
         monkeypatch.setattr(
             models_mod.time, "monotonic",
-            lambda: now + _NOUS_CATALOG_TTL_SECONDS + 1,
+            lambda: now + _CATALOG_TTL_SECONDS + 1,
         )
         fetch_models_with_pricing(
             api_key="sk-test", base_url=BASE,
-            cache_ttl_seconds=_NOUS_CATALOG_TTL_SECONDS,
+            cache_ttl_seconds=_CATALOG_TTL_SECONDS,
         )
         assert len(catalog) == 2, "expired entry should be re-read"
 
@@ -187,25 +163,3 @@ class TestNousCatalogExpiry:
         monkeypatch.setattr(models_mod.time, "monotonic", lambda: now + 86_400)
         fetch_models_with_pricing(api_key="sk-test", base_url=BASE)
         assert len(catalog) == 1
-
-    def test_peek_prefers_the_newest_credential(self, per_org_catalog):
-        """After a rotation the older entry is still resident and, being
-        insertion-ordered, comes first."""
-        fetch_models_with_pricing(api_key="tok-a", base_url=BASE, cache_ttl_seconds=300)
-        fetch_models_with_pricing(api_key="tok-b", base_url=BASE, cache_ttl_seconds=300)
-        assert list(peek_cached_pricing(BASE)) == ["org-b/only"]
-
-    def test_peek_skips_an_expired_entry(self, catalog, monkeypatch):
-        """Reading _pricing_cache directly walked straight past the TTL."""
-        from ocade_cli.models_pricing import _NOUS_CATALOG_TTL_SECONDS
-
-        fetch_models_with_pricing(
-            api_key="sk-test", base_url=BASE,
-            cache_ttl_seconds=_NOUS_CATALOG_TTL_SECONDS,
-        )
-        now = models_mod.time.monotonic()
-        monkeypatch.setattr(
-            models_mod.time, "monotonic",
-            lambda: now + _NOUS_CATALOG_TTL_SECONDS + 1,
-        )
-        assert peek_cached_pricing(BASE) == {}

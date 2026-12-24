@@ -191,7 +191,7 @@ function boxBlurV(s, t, w, h, r) {
   }
 }
 /** Gaussian blur approximated by three box blurs (fast at any radius). */
-function gaussian(src, radius) {
+export function gaussian(src, radius) {
   const r = Math.max(0, Math.round(radius))
   if (!r) return copy(src)
   const { width: w, height: h } = src

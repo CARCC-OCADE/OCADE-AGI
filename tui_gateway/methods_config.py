@@ -57,7 +57,7 @@ _READINESS_SHARE_WAIT_SECONDS = 4.0
 # the grace, so overlapping polls still cannot starve the pool (#65151).
 _READINESS_JOIN_GRACE_SECONDS = 0.5
 # setup.status's probe legitimately blocks on the boot bootstrap's record
-# (free_tier_bootstrap.SETUP_READY_WAIT_SECONDS = 8s): its join budget must
+# (setup_record.SETUP_READY_WAIT_SECONDS = 8s): its join budget must
 # cover that wait or every boot poll would answer the retryable error.
 _READINESS_STATUS_SHARE_WAIT_SECONDS = 12.0
 # Retryable-transient code for "the probe is still running / outlived its
@@ -384,38 +384,31 @@ def _readiness_check(rid, params, probe, *, probe_key, wait_seconds):
 def _(rid, params: dict) -> dict:
     """Loose provider check; ``profile`` (optional) scopes it to that profile's home.
 
-    For the launch profile the answer is the boot bootstrap's record (``free_tier_bootstrap``):
-    the call blocks up to ``SETUP_READY_WAIT_SECONDS`` for it, so a client's first poll lands after
-    the free-tier identity exists (or has been refused) rather than racing the mint. A record that
+    For the launch profile the answer is the boot bootstrap's record (``setup_record``):
+    the call blocks up to ``SETUP_READY_WAIT_SECONDS`` for it, so a client's first poll does not race
+    the boot probe. A record that
     says ``False`` is reconciled with the config files first (``reconcile_record``): a provider
     added after boot — the Models page, a picker key, ``ocade setup`` from a shell — flips it
     without a restart. If the record
     is still missing after the wait, or a named profile is asked about, today's live probe answers.
-    The record's fields ride along additively (``ready``, ``free_tier_account``, ``free_tier_route``,
-    ``other_providers``)."""
+    The record's fields ride along additively (``ready``, ``inference_provider``)."""
     try:
-        from ocade_cli.anon_auth import free_tier_route
         from ocade_cli.main import _has_any_provider_configured
-        from ocade_cli.free_tier_bootstrap import wait_for_record
+        from ocade_cli.setup_record import wait_for_record
 
         def probe(profile, scoped):
             record = None if profile else wait_for_record()
             if record is None:
                 # ``ready`` = this process's boot bootstrap has settled (a named profile has no
-                # record of its own; the launch record says whether the free tier is minted).
+                # record of its own).
                 # Since one host backend serves every profile (#118246), the desktop's
                 # named-profile probe lands here too.
                 launch = wait_for_record() if profile else None
                 return {"provider_configured": bool(_has_any_provider_configured(strict_profile_scope=bool(profile))),
-                        **({"ready": True, "free_tier_account": launch.free_tier_account,
-                            "free_tier_route": free_tier_route()} if launch is not None else {}),
+                        **({"ready": True} if launch is not None else {}),
                         **scoped}
-            # ``failure_fields`` rides along only when the free-tier mint did not happen: the code,
-            # the sentence, and whether / when a retry can succeed (``free_tier.provision``).
             return {"provider_configured": record.provider_configured, "ready": True,
-                    "free_tier_account": record.free_tier_account, "free_tier_route": record.free_tier_route,
-                    "other_providers": record.other_providers,
-                    "inference_provider": record.inference_provider, **record.failure_fields(), **scoped}
+                    "inference_provider": record.inference_provider, **scoped}
         return _readiness_check(rid, params, probe, probe_key="status",
                                 wait_seconds=_READINESS_STATUS_SHARE_WAIT_SECONDS)
     except Exception as e:
@@ -467,76 +460,14 @@ def _(rid, params: dict) -> dict:
             if not runtime_has_credentials(runtime):
                 return fail(f"No usable credentials found for {blamed}.{missing_credentials_suffix(blamed)}",
                             runtime.get("source"))
-            from ocade_cli.anon_auth import route_is_welcome_host
-            # free_tier_route is keyed on the SELECTED route (the welcome host serves only nous/welcome), not
-            # on profile state: a paid Nous key beside a free-tier identity must not read as free.
             return {"ok": True, "provider": runtime.get("provider"), "model": model,
                     "source": runtime.get("source"),
-                    "free_tier_route": provider == "nous" and route_is_welcome_host(runtime.get("base_url")),
                     **scoped}
         return _readiness_check(rid, params, probe, probe_key=f"runtime:{requested or ''}",
                                 wait_seconds=_READINESS_SHARE_WAIT_SECONDS)
     except Exception as e:
         from ocade_cli.runtime_readiness import readiness_failure
         return _ok(rid, readiness_failure(e))
-
-
-def _redact_client_text(text: str, cap: int) -> str:
-    """Strict-scrub client text, then cap it. The scrub sees at most 3x the cap: the
-    first line end in [2x, 3x) cap, else a hard 2x-cap cut, so a key cut by the cap
-    still gets redacted but an unbounded (even single-line) RPC param cannot make
-    the superlinear scrub run on megabytes."""
-    from ocade_cli.debug_redaction import redact_debug_support_text
-
-    cut = text.find("\n", 2 * cap, 3 * cap)
-    window = text[: cut + 1] if cut >= 0 else text[: 2 * cap]
-    return redact_debug_support_text(window, max_chars=cap)
-
-
-def _safe_client_label(label: str) -> str:
-    """Alnum/._- () only, ≤64 chars, dot-runs and leading dots collapsed (no traversal shapes)."""
-    safe = "".join(ch for ch in label if ch.isalnum() or ch in "._- ()").strip()[:64]
-    while ".." in safe:
-        safe = safe.replace("..", ".")
-    return safe.lstrip(".").strip()
-
-
-@method("diagnostics.share_nous")
-def _(rid, params: dict) -> dict:
-    """Upload a redacted debug bundle to Nous-internal diagnostics storage — same collection +
-    force-redaction pipeline as ``ocade debug share --nous``; redaction is NOT client-controllable
-    and consent lives with the CALLER (privacy notice first). Structured ``ok``/``error`` envelope so
-    upload failures render inline. Optional: ``error_context`` (-> ``error-context.txt``),
-    ``extra_files`` ({label -> text}), ``log_lines`` (default 200); all force-redacted."""
-    # Outside the try: the except path needs it, and agent.redact is a hard dependency.
-    from ocade_cli.debug_redaction import redact_debug_support_text
-
-    try:
-        from ocade_cli.debug import build_nous_bundle, collect_share_bundle
-        from ocade_cli.diagnostics_upload import share_to_nous
-        log_lines = params.get("log_lines")
-        if not isinstance(log_lines, int) or not (10 <= log_lines <= 2000):
-            log_lines = 200
-        bundle = collect_share_bundle(log_lines=log_lines, redact=True)
-        # Redact complete client values before applying their support-upload caps.
-        error_context = params.get("error_context")
-        if isinstance(error_context, str) and error_context.strip():
-            bundle["error-context.txt"] = _redact_client_text(error_context.strip(), 8_000)
-        # Bounded: at most 4 files, 512KB each, sanitized labels — not an arbitrary upload surface.
-        extra_files = params.get("extra_files")
-        for label, text in list(extra_files.items())[:4] if isinstance(extra_files, dict) else ():
-            safe_label = _safe_client_label(label) if isinstance(label, str) else ""
-            if safe_label and isinstance(text, str) and text.strip():
-                bundle[f"client/{safe_label}"] = _redact_client_text(text, 524_288)
-        res = share_to_nous(build_nous_bundle(bundle, redact=True))
-        view_url = res.get("viewUrl") or res.get("view_url")
-        upload_id = res.get("id")
-        if not view_url and not upload_id:  # an upload the user can't reference is useless to support
-            return _ok(rid, {"ok": False, "error": "upload succeeded but returned no view URL or id"})
-        return _ok(rid, {"ok": True, "view_url": view_url, "upload_id": upload_id,
-                         "expires_at": res.get("expiresAt") or res.get("expires_at")})
-    except Exception as e:
-        return _ok(rid, {"ok": False, "error": redact_debug_support_text(e)})
 
 
 def register(server) -> None:

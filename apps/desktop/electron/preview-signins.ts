@@ -2,7 +2,7 @@
  * Sign the in-app Browser tab (`persist:ocade-preview`) in with the user's real browser profile.
  *
  * Gated by `browser.use_real_profile` and by a LOCAL backend: the real profile lives on the backend host,
- * so a remote/SSH/Cloud connection (another machine) never imports. Main decides "local" from the route's
+ * so a remote/SSH connection (another machine) never imports. Main decides "local" from the route's
  * resolved connection, never from a renderer flag.
  *
  * No cookie decryption here or in the backend: the user's real browser, running on the Ocade-owned profile

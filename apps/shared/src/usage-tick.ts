@@ -1,4 +1,4 @@
-import type { PlanGauge, SessionStats, SessionUsagePayload, Usage } from './gateway-contract.generated.js'
+import type { SessionStats, SessionUsagePayload, Usage } from './gateway-contract.generated.js'
 
 /** The owner's `session.usage` tick (`SessionUsagePayload`, canonical counters at the top level or the classic sidecar ticker's nested `usage`) or its `session.stats` reply (`SessionStats`). */
 export type UsageTickPayload = SessionStats | SessionUsagePayload
@@ -21,7 +21,6 @@ export interface TickUsage {
   input: number
   model?: string
   output: number
-  plan_gauge?: PlanGauge
   prompt: number
   reasoning: number
   total: number
@@ -130,10 +129,6 @@ export function usageFromTick<Nested = Usage>(
 
   const derived: Partial<TickUsage> = { ...usage, ...contextFields(payload), ...rateFields(payload) }
 
-  if (payload.plan_gauge) {
-    derived.plan_gauge = payload.plan_gauge
-  }
-
   const warmUntil = num(payload.prompt_cache_warm_until)
 
   if (warmUntil !== undefined) {
@@ -147,19 +142,15 @@ export function usageFromTick<Nested = Usage>(
   return payload.model ? { ...derived, model: payload.model } : derived
 }
 
-/** Merge a usage payload into the stored one: a partial tick keeps the fields it omits, but the plan gauge and the prompt cache's end follow the latest complete payload. Both builders (`gateway/session_usage.py::tui_usage`, `tui_gateway/server.py::_get_usage`) always send `calls` and send `plan_gauge` only on a window plan and `cache_warm_until` only while the cache window is known, so a complete payload without one means it no longer applies and the old value goes. */
-export function mergeUsage<
-  P extends object,
-  N extends { cache_warm_until?: unknown; calls?: number; plan_gauge?: unknown }
->(previous: P, next: N | null | undefined): P & Partial<N> {
+/** Merge a usage payload into the stored one: a partial tick keeps the fields it omits, but the prompt cache's end follows the latest complete payload. Both builders (`gateway/session_usage.py::tui_usage`, `tui_gateway/server.py::_get_usage`) always send `calls` and send `cache_warm_until` only while the cache window is known, so a complete payload without it means it no longer applies and the old value goes. */
+export function mergeUsage<P extends object, N extends { cache_warm_until?: unknown; calls?: number }>(
+  previous: P,
+  next: N | null | undefined
+): P & Partial<N> {
   const merged = { ...previous, ...next }
 
-  if (next?.calls !== undefined) {
-    for (const key of ['plan_gauge', 'cache_warm_until'] as const) {
-      if (next[key] == null) {
-        delete (merged as Record<string, unknown>)[key]
-      }
-    }
+  if (next?.calls !== undefined && next.cache_warm_until == null) {
+    delete (merged as Record<string, unknown>).cache_warm_until
   }
 
   return merged

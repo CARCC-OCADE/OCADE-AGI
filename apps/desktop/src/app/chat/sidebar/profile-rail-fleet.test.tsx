@@ -74,7 +74,7 @@ vi.mock('@/i18n', () => ({
         title: 'Profiles'
       },
       composer: { switchProfileFailed: (name: string) => `Couldn’t switch to ${name}` },
-      settings: { connections: { kindCloud: 'Cloud', kindLocal: 'This device', kindRemote: 'Remote', kindSsh: 'SSH' } }
+      settings: { connections: { kindLocal: 'This device', kindRemote: 'Remote', kindSsh: 'SSH' } }
     }
   })
 }))

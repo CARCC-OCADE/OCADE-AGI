@@ -1,8 +1,9 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { createTour } from './tour.js'
 
 function split(heading, letters) {
-  heading.setAttribute('aria-label', heading.innerText.replace(/\s+/g, ' ').trim())
+  if (/^H\d$/.test(heading.tagName)) heading.setAttribute('aria-label', heading.innerText.replace(/\s+/g, ' ').trim())
   const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT)
   const nodes = []
   while (walker.nextNode()) nodes.push(walker.currentNode)
@@ -19,6 +20,29 @@ function split(heading, letters) {
     node.replaceWith(...parts)
   }
   return spans
+}
+
+// The world answers the hand: a click sends a wave through the particles, and dragging empty space spins the
+// current shape. Drags that start on text or controls keep their normal meaning, and touch keeps scrolling.
+function touchWorld(world) {
+  let held = null
+  addEventListener('pointerdown', event => {
+    if (event.target.closest('a, button, input, label, dialog')) return
+    world.pulse(event.clientX, event.clientY)
+    if (event.pointerType === 'mouse' && event.button === 0 && !event.target.closest('h1, h2, h3, p, li, dl, blockquote, strong, footer'))
+      held = [event.clientX, event.clientY]
+  }, { passive: true })
+  addEventListener('pointermove', event => {
+    if (!held) return
+    world.drag(event.clientX - held[0], event.clientY - held[1])
+    held = [event.clientX, event.clientY]
+    document.body.classList.add('turning')
+  }, { passive: true })
+  for (const type of ['pointerup', 'pointercancel', 'blur'])
+    addEventListener(type, () => {
+      held = null
+      document.body.classList.remove('turning')
+    })
 }
 
 export function start(sections) {
@@ -94,8 +118,21 @@ export function start(sections) {
   })
   gsap.from(art, { y: '43vh', duration: 1.85, ease: 'power3.out' })
   // Extra scroll each pinned chapter holds; kept short so the page never feels like it drags.
-  const lengths = { origin: 0.5, problem: 0.25, response: 0.4, research: 0.8, roadmap: 0.6, studio: 0.35 }
+  const lengths = { origin: 0.5, signal: 0.8, today: 0.6, problem: 0.35, response: 0.8, research: 0.8, roadmap: 0.6, milestones: 0.6, safety: 0.45, studio: 0.6 }
+  // Where both card chapters fit the screen, the second lies exactly on the first and its cards turn in place.
+  const [problem, response] = ['problem', 'response'].map(id => sections.find(s => s.id === id))
+  let joined = false
+  const pairs = [...problem.querySelectorAll('li, .note')].map((node, i) => [node, response.querySelectorAll('li, .note')[i]])
+  function match() {
+    for (const kind of ['LI', 'P']) {
+      const same = pairs.flat().filter(node => node.tagName === kind)
+      for (const node of same) node.style.minHeight = ''
+      const tall = Math.max(...same.map(node => node.offsetHeight))
+      for (const node of same) node.style.minHeight = tall + 'px'
+    }
+  }
   function size() {
+    match()
     sections.forEach(s => {
       const extra = lengths[s.id] || 0
       const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && extra > 0
@@ -104,19 +141,28 @@ export function start(sections) {
       // the frame with zero available travel and create blank gaps.
       s.style.minHeight = pin ? s.firstElementChild.offsetHeight + extra * innerHeight + 'px' : ''
     })
+    joined = problem.classList.contains('pinned') && response.classList.contains('pinned')
+    response.classList.toggle('joined', joined)
+    const frame = problem.firstElementChild.offsetHeight
+    // Both stay in place for a tenth of a screen, so the change of one for the other cannot show.
+    if (joined) problem.style.minHeight = frame + (lengths.problem + 0.1) * innerHeight + 'px'
+    response.style.marginTop = joined ? -frame - 0.1 * innerHeight + 'px' : ''
   }
   size()
   ScrollTrigger.addEventListener('refreshInit', size)
-  document.fonts.ready.then(() => ScrollTrigger.refresh())
-  for (const section of sections) {
+  const prepare = section => {
     const q = gsap.utils.selector(section)
     const heading = q('h2')[0]
-    if (heading)
+    if (heading && section !== response)
       gsap.from(split(heading, false), {
         opacity: 0,
-        yPercent: 60,
-        stagger: 0.05,
-        duration: 0.9,
+        yPercent: 70,
+        rotationX: -85,
+        z: -140,
+        transformPerspective: 800,
+        transformOrigin: '50% 100% -30px',
+        stagger: 0.06,
+        duration: 1.1,
         ease: 'expo.out',
         scrollTrigger: { trigger: heading, start: 'top 92%', once: true }
       })
@@ -132,9 +178,26 @@ export function start(sections) {
           scrollTrigger: { trigger: item, start: 'top 100%', end: 'top 72%', scrub: 0.5 }
         })
       })
+    // Each chapter tips back into the distance as the next one arrives.
+    // The studio is a full-bleed photograph pinned to its frame, so it stays put.
+    if (section !== hero && section !== sections.at(-1) && section.id !== 'studio' && section !== problem)
+      gsap.to(q('.inner'), {
+        rotationX: 16,
+        z: -320,
+        yPercent: -6,
+        opacity: 0.15,
+        transformPerspective: 1300,
+        transformOrigin: '50% 0%',
+        ease: 'power1.in',
+        scrollTrigger: { trigger: section, start: 'bottom 78%', end: 'bottom 12%', scrub: 0.4 }
+      })
     switch (section.id) {
       case 'origin': {
         const marks = q('.glyphs')
+        // Fly past the planet: the artwork grows and slides aside while the headline falls behind it.
+        const flight = { trigger: section, start: 'top top', end: 'bottom 20%', scrub: 0.5 }
+        gsap.to(art, { scale: 1.42, xPercent: 7, rotation: 5, ease: 'power1.in', scrollTrigger: flight })
+        gsap.fromTo(q('.intro'), { z: 0, rotationX: 0, opacity: 1 }, { z: -260, rotationX: 14, opacity: 0, transformPerspective: 1100, ease: 'power1.in', scrollTrigger: { ...flight, start: 'top -18%', end: 'bottom 48%' } })
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
@@ -143,9 +206,23 @@ export function start(sections) {
             const p = t.progress
             art.dataset.dissolve = p
             gsap.set(marks, { opacity: 1 - p })
-            art.style.opacity = art.classList.contains('live') ? 1 : 1 - 0.85 * p
           }
         })
+        // The hand sinks into the dark after its planet has gone, before the next chapter fills the screen.
+        ScrollTrigger.create({
+          trigger: section,
+          start: 'bottom 96%',
+          end: 'bottom 45%',
+          onUpdate: t => (art.style.opacity = art.dataset.fade = 1 - t.progress)
+        })
+        break
+      }
+      case 'signal': {
+        // The plain word, for visitors without the 3D world: letters gather, and the page moves on through them.
+        const word = q('.signal')[0]
+        const flight = gsap.timeline({ scrollTrigger: { trigger: section, start: 'top 80%', end: 'bottom 30%', scrub: 0.5 } })
+        flight.from(split(word, true), { opacity: 0, z: i => -500 - i * 130, rotationY: i => (i - 2) * 38, transformPerspective: 900, stagger: 0.12, duration: 1, ease: 'power2.out' })
+        flight.to(word, { scale: 2.6, opacity: 0, duration: 1, ease: 'power2.in' }, '+=0.7')
         break
       }
       case 'problem':
@@ -157,79 +234,145 @@ export function start(sections) {
           y: 48
         }))
         break
-      case 'response':
+      case 'response': {
+        const words = split(q('h2')[0], false)
+        const shift = gsap.fromTo(words, { opacity: 0, yPercent: 70, rotationX: -85 }, { opacity: 1, yPercent: 0, rotationX: 0, transformPerspective: 800, transformOrigin: '50% 100% -30px', stagger: 0.06, duration: 0.7, ease: 'expo.out', paused: true })
+        const swap = on => {
+          document.body.classList.toggle('turned', on)
+          if (on) shift.restart()
+        }
+        ScrollTrigger.create({ trigger: section, start: () => (joined ? 'top top-=2%' : 'top 80%'), onEnter: () => swap(true), onLeaveBack: () => swap(false) })
+        const top = () => section.getBoundingClientRect().top + scrollY
         q('li').forEach((li, i) =>
           gsap.from(li, {
             rotationY: 180,
             ease: 'power2.inOut',
             scrollTrigger: {
-              trigger: section,
-              start: () => (section.classList.contains('pinned') ? 'top ' + (42 - i * 4) + '%' : 'top 100%'),
-              end: () => (section.classList.contains('pinned') ? 'top ' + (6 - i * 4) + '%' : 'top 44%'),
-              scrub: 0.45
+              trigger: li,
+              start: () => (joined ? top() + innerHeight * (0.05 + i * 0.045) : 'top 84%'),
+              end: () => (joined ? top() + innerHeight * (0.3 + i * 0.045) : 'top 52%'),
+              scrub: 0.3
             }
           })
         )
         break
+      }
       case 'research': {
-        const items = q('li')
+        const items = q('li'),
+          ring = q('.ring')[0]
         const turn = gsap.timeline({
           scrollTrigger: { trigger: section, start: 'top 15%', end: 'bottom 85%', scrub: 0.55 }
         })
+        // Only the words dim: the dark pad behind each stays, so they read over the particles.
+        const words = items.map(item => [...item.children])
+        gsap.set(words.flat(), { opacity: 0.78 })
         items.forEach((item, i) => {
-          turn.to(
-            item,
-            { color: '#9cfcd9', textShadow: '0 0 12px #4ef2b6', duration: 0.5, yoyo: true, repeat: 1 },
-            i
-          )
+          turn.to(words[i], { opacity: 1, duration: 0.4 }, i - 0.2 * Math.min(i, 1)).to(words[i], { opacity: 0.78, duration: 0.4 }, i + 0.8)
           if (item.offsetWidth < section.clientWidth * 0.5) {
-            turn.to(q('.ring'), { rotation: 72 * (i + 1), duration: 1, ease: 'sine.inOut' }, i)
+            turn.to(ring, { rotation: 72 * (i + 1), duration: 1, ease: 'sine.inOut' }, i)
             turn.to(items, { '--counter': -72 * (i + 1) + 'deg', duration: 1, ease: 'sine.inOut' }, i)
           }
         })
+        turn.to(words.flat(), { opacity: 1, duration: 0.3 })
+        // The loop opens as it arrives, and the visitor leaves through it towards the horizons.
+        const zoom = { v: 0.55 }
+        const put = () => {
+          ring.dataset.zoom = zoom.v
+          gsap.set(ring, { scale: zoom.v })
+        }
+        put()
+        gsap.to(zoom, { v: 1, ease: 'power2.out', onUpdate: put, scrollTrigger: { trigger: section, start: 'top 90%', end: 'top 5%', scrub: 0.4 } })
+        gsap.fromTo(zoom, { v: 1 }, { v: 2.1, ease: 'power2.in', immediateRender: false, onUpdate: put, scrollTrigger: { trigger: section, start: 'bottom 88%', end: 'bottom 15%', scrub: 0.4 } })
         break
       }
       case 'roadmap':
+        // The planets rise one after another, then each swells while it is the one to read.
+        q('.worlds li').forEach((li, i) =>
+          gsap.from(li, { y: 130 + i * 110, ease: 'power2.out', scrollTrigger: { trigger: section, start: 'top 95%', end: 'top ' + (30 - i * 12) + '%', scrub: 0.5 } })
+        )
         q('.orb').forEach((orb, i) =>
-          gsap.fromTo(
-            orb,
-            { scale: 0.82, y: 9 },
-            {
-              scale: 1.13,
-              y: -8,
-              yoyo: true,
-              repeat: 1,
-              ease: 'sine.inOut',
-              scrollTrigger: {
-                trigger: section,
-                start: 'top ' + (30 - i * 33) + '%',
-                end: 'top ' + (-22 - i * 33) + '%',
-                scrub: 0.6
-              }
-            }
-          )
+          gsap.fromTo(orb, { scale: 0.82, y: 9 }, {
+            scale: 1.13,
+            y: -8,
+            yoyo: true,
+            repeat: 1,
+            ease: 'sine.inOut',
+            scrollTrigger: { trigger: section, start: 'top ' + (30 - i * 33) + '%', end: 'top ' + (-22 - i * 33) + '%', scrub: 0.6 }
+          })
         )
         break
       case 'today':
         enter('.product', () => ({ rotationY: -26, z: -140 }))
+        {
+          // One task from the request, typed letter by letter, to the finished file.
+          const panel = q('.product')[0]
+          const top = node => node.getBoundingClientRect().top + scrollY
+          const pinned = () => section.classList.contains('pinned')
+          const work = gsap.timeline({
+            scrollTrigger: {
+              trigger: section,
+              start: () => (pinned() ? top(section) - innerHeight * 0.3 : top(panel) - innerHeight * 0.75),
+              end: () => (pinned() ? top(section) + innerHeight * 0.35 : top(panel) - innerHeight * 0.3),
+              scrub: 0.4
+            }
+          })
+          work.from(q('.ask p'), { opacity: 0, scale: 0.9, duration: 0.3, ease: 'power2.out' })
+          work.from(split(q('.ask p')[0], true), { opacity: 0, duration: 0.05, stagger: 0.03 })
+          work.from(q('.file'), { opacity: 0, scale: 0.7, duration: 0.4, ease: 'back.out(2)' })
+          work.from(q('.steps li'), { opacity: 0, x: -14, duration: 0.5, stagger: 0.55 })
+          work.from(q('.done'), { opacity: 0, y: 26, scale: 0.94, duration: 0.7, ease: 'back.out(1.6)' })
+        }
         break
-      case 'funds':
-        enter('.tiles li', i => ({ rotationX: 45, z: -100 - i * 15 }))
+      case 'milestones':
+      case 'safety': {
+        // One step after another lights up; the line of the timeline runs ahead of them.
+        const steps = q('li')
+        gsap.set(steps, { opacity: 0.75 })
+        const walk = gsap.timeline({ scrollTrigger: { trigger: section, start: 'top 45%', end: 'bottom 95%', scrub: 0.5 } })
+        const path = q('.path')[0]
+        if (path) walk.fromTo(path, { scale: 0 }, { scale: 1, ease: 'none', duration: steps.length }, 0)
+        steps.forEach((step, i) => walk.to(step, { opacity: 1, duration: 0.7 }, i * 0.9))
         break
+      }
       case 'team':
         enter('.person', () => ({ rotationX: -35, y: 55 }))
         break
-      case 'studio':
+      case 'studio': {
         enter('blockquote', () => ({ y: 90, rotationX: 35 }))
+        // Settle on the night desk, then dive into the screen: its code becomes the next chapter's particles.
+        const room = q('.room')
+        gsap.set(room, { xPercent: -50, yPercent: -50, x: 0, y: 0, transformOrigin: '63% 63%' })
+        gsap.fromTo(room, { scale: 1.16 }, { scale: 1, ease: 'power1.out', scrollTrigger: { trigger: section, start: 'top bottom', end: 'top top', scrub: 0.4 } })
+        const dive = { trigger: section, start: 'bottom 112%', end: 'bottom 40%', scrub: 0.4 }
+        gsap.fromTo(room, { scale: 1 }, { scale: 2.7, ease: 'power2.in', immediateRender: false, scrollTrigger: dive })
+        gsap.fromTo(room, { opacity: 1 }, { opacity: 0, ease: 'power2.in', immediateRender: false, scrollTrigger: dive })
+        // The words, not their container: a transform there would move the picture's anchor.
+        gsap.fromTo(q('.chapter, blockquote'), { opacity: 1 }, { opacity: 0, ease: 'power1.in', immediateRender: false, scrollTrigger: { ...dive, end: 'bottom 72%' } })
         break
+      }
       case 'invest':
         enter('.letter', () => ({ rotationX: 22, z: -160 }))
         break
       case 'continue':
-        enter('.end', () => ({ z: -230, y: 80 }))
+        // The planet that came apart at the start is whole again.
+        gsap.from(q('.home'), { scale: 0.12, y: 160, ease: 'power2.out', scrollTrigger: { trigger: section, start: 'top 95%', end: 'top 15%', scrub: 0.5 } })
+        enter('.end > a, .site-footer', () => ({ y: 70 }))
     }
   }
-  document.body.dataset.motion = 'ready'
+  // One chapter per task, so preparing a dozen of them never blocks input or the first paint.
+  const queue = [...sections]
+  const step = () => {
+    prepare(queue.shift())
+    if (queue.length) return setTimeout(step)
+    document.fonts.ready.then(() => ScrollTrigger.refresh())
+    document.body.dataset.motion = 'ready'
+  }
+  step()
+  const tour = createTour(sections, gsap.ticker)
+  scroller.stop = (halt => () => {
+    tour.stop()
+    halt()
+  })(scroller.stop)
   // The 3D studio is the heaviest download (three.js). Skip it on data saver and low-end devices, and fetch
   // it only once the visitor interacts, so it never competes with the first paint.
   const lowEnd = navigator.connection?.saveData || (navigator.deviceMemory || 8) < 4 || (navigator.hardwareConcurrency || 8) < 4
@@ -239,15 +382,22 @@ export function start(sections) {
     if (!context) return
     context.getExtension('WEBGL_lose_context')?.loseContext()
     const { render } = await import('/investor-assets/space.js')
-    const scene = await render(art, document.querySelector('.room'), pointer)
+    const { draw, world } = await render(art, document.querySelector('.room'), pointer)
     // Prioritised: the scene reads layout before this frame's style writes.
-    gsap.ticker.add(scene, false, true)
+    gsap.ticker.add(draw, false, true)
+    ScrollTrigger.addEventListener('refresh', world.measure)
+    touchWorld(world)
   }
+  let asked = false
   const once = () => {
+    if (asked) return
+    asked = true
     for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) removeEventListener(type, once)
     if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1200 })
     else setTimeout(load, 300)
   }
   for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) addEventListener(type, once, { passive: true, once: true })
+  // Desktops have the bandwidth and GPU to start on their own once the page has settled.
+  if (matchMedia('(pointer: fine)').matches) setTimeout(once, 1500)
   return scroller
 }

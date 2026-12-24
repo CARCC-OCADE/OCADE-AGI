@@ -436,7 +436,7 @@ class CLIChatTurnMixin:
                     _cprint(answer_label())
                 if not turn.box_opened:
                     turn.box_opened = True
-                    label = " ☤ Ocade "
+                    label = " ◈ Ocade "
                     if self.show_timestamps:
                         label = f"{label}{datetime.now().strftime(self.timestamp_format)} "
                     w = self._scrollback_box_width(getattr(self.console, "width", 80))
@@ -908,33 +908,14 @@ class CLIChatTurnMixin:
             else:
                 print_reply_box(self, response, mode=mode)
 
-            # Billing CTA pins the single action (Nous → /billing topup, others → billing page) so it
+            # Billing CTA pins the single action (the provider's billing page) so it
             # stays visible instead of scrolling away inside the response prose.
-            _limit = (turn.result or {}).get("usage_limit") if turn.result else None
-            if isinstance(_limit, dict):
-                # Usage-window plan: what to do next, in commands that always work here. Ocade never
-                # switches on its own; the user picks.
-                try:
-                    from agent.plan_limits import limit_next_steps_from_payload
-                    ChatConsole().print(Panel(
-                        limit_next_steps_from_payload(_limit, markup=True),
-                        title="[#CD7F32 bold]⚡ Limit reached[/]", title_align="left", border_style="#CD7F32",
-                        box=rich_box.HORIZONTALS, padding=(1, 4), width=self._scrollback_box_width(),
-                    ))
-                except Exception:
-                    logging.getLogger(__name__).debug("Usage-limit panel rendering failed", exc_info=True)
-            elif (turn.result and turn.result.get("failure_reason") == "billing"
-                  and not turn.result.get("usage_window_message")):
-                # (A window plan's refusal already reads as its own sentence with the way on; an
-                # "Out of credits" box under it would contradict it.)
+            if turn.result and turn.result.get("failure_reason") == "billing":
                 _bb = turn.result.get("billing_block") or {}
-                if _bb.get("is_nous"):
-                    _cta_lines = [t("cli.chat.billing_cta_nous")]
-                else:
-                    _url = _bb.get("billing_url")
-                    _cta_lines = [t("cli.chat.billing_cta_provider",
-                                    provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
-                                  + (f": [bold]{_url}[/]" if _url else ".")]
+                _url = _bb.get("billing_url")
+                _cta_lines = [t("cli.chat.billing_cta_provider",
+                                provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
+                              + (f": [bold]{_url}[/]" if _url else ".")]
                 _cta_lines.append(t("cli.chat.billing_cta_switch"))
                 try:
                     ChatConsole().print(Panel(
@@ -947,19 +928,19 @@ class CLIChatTurnMixin:
 
 
 def print_reply_box(cli, response, *, mode=None):
-    """The settled reply in the active layout's answer box (``☤ Ocade``): a reply this terminal did
+    """The settled reply in the active layout's answer box (``◈ Ocade``): a reply this terminal did
     not stream, its own or one another surface's turn produced (``gateway_tools_notify``)."""
     from cli import ChatConsole, _cprint, _maybe_remap_for_light_mode, _render_final_assistant_content
     mode = cli.final_response_markdown if mode is None else mode
     try:
         from ocade_cli.skin_engine import get_active_skin
         _skin = get_active_skin()
-        label = _skin.get_branding("response_label", "☤ Ocade")
+        label = _skin.get_branding("response_label", "◈ Ocade")
         _resp_color = _maybe_remap_for_light_mode(_skin.get_color("response_border", "#CD7F32"))
         _resp_text = _maybe_remap_for_light_mode(_skin.get_color("banner_text", "#FFF8DC"))
     except Exception:
         logging.getLogger(__name__).debug("reply box skin unreadable; default colours", exc_info=True)
-        label = "☤ Ocade"
+        label = "◈ Ocade"
         _resp_color = _maybe_remap_for_light_mode("#CD7F32")
         _resp_text = _maybe_remap_for_light_mode("#FFF8DC")
     if getattr(cli, "_modern_layout", False):

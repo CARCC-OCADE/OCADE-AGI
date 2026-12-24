@@ -94,23 +94,18 @@ def _reset_outlasts_live_wait(error_context: Optional[dict[str, Any]]) -> bool:
 # (credential, model) pair until an explicit ``ocade auth reset`` clears model_cooldowns (#71970).
 MODEL_ENTITLEMENT_BENCH_SECONDS = 365 * 24 * 60 * 60
 # The longest rate window a provider resets on is a week (Claude ``seven_day``): a 429 model cooldown never
-# outlasts it plus a day of slack, so a bogus ``reset_at`` months out cannot bench a login for months. A
-# usage allowance can be monthly; anything further out than that is an entitlement bench (#156377).
+# outlasts it plus a day of slack, so a bogus ``reset_at`` months out cannot bench a login for months.
 MODEL_WINDOW_COOLDOWN_CAP_SECONDS = 8 * 24 * 60 * 60
-MODEL_USAGE_WINDOW_CAP_SECONDS = 32 * 24 * 60 * 60
-# A usage-window plan limit: this model is refused until the allowance resets; every other model
-# (a Free one, or any while another allowance has room) stays usable on the same credential.
-FAILURE_REASON_USAGE_WINDOW = "usage_window"
+# A stored kindless cooldown can be monthly; anything further out is an entitlement bench (#156377).
+KINDLESS_WINDOW_CAP_SECONDS = 32 * 24 * 60 * 60
 # Kind of a per-model cooldown, stored beside it in ``model_cooldown_kinds`` (#156399): the
 # ``credential_pool_errors`` kinds, the same vocabulary a credential-wide bench records (#18697).
 
 
 def pool_failure_reason(reason: Any, error_context: Optional[dict[str, Any]], billing_unverified: bool) -> str:
-    """The pool's failure reason for a rotation (*reason* is a ``FailoverReason``). A usage-window 402
-    benches only the refused model; an ambiguous billing body is sized as transient, not a 1-hour bench."""
+    """The pool's failure reason for a rotation (*reason* is a ``FailoverReason``).
+    An ambiguous billing body is sized as transient, not a 1-hour bench."""
     from agent.error_classifier import FailoverReason
-    if reason == FailoverReason.billing and (error_context or {}).get("usage_window"):
-        return FAILURE_REASON_USAGE_WINDOW
     if reason == FailoverReason.billing and billing_unverified:
         from agent.credential_pool import FAILURE_REASON_BILLING_UNVERIFIED
         return FAILURE_REASON_BILLING_UNVERIFIED
@@ -127,7 +122,7 @@ def is_entitlement_bench(entry: PooledCredential, model: str, until: float, now:
     kind = (entry.model_cooldown_kinds or {}).get(model)
     if kind in COOLDOWN_KINDS:
         return kind == COOLDOWN_KIND_ENTITLEMENT
-    return until - now > MODEL_USAGE_WINDOW_CAP_SECONDS
+    return until - now > KINDLESS_WINDOW_CAP_SECONDS
 
 
 def model_cooldown_until(entry: PooledCredential, model: Optional[str]) -> Optional[float]:
@@ -241,7 +236,7 @@ class CredentialPoolModelCooldownMixin:
 
         if not model or account_window_spent(error_context):
             return False
-        if failure_reason in ("model_entitlement", FAILURE_REASON_USAGE_WINDOW):
+        if failure_reason == "model_entitlement":
             return True
         return (
             self.provider == "anthropic" and status_code == 429
@@ -272,9 +267,7 @@ class CredentialPoolModelCooldownMixin:
             kind, reset_at, extra = bench_fields(entry.extra, 429, _normalize_error_context(error_context), failure_reason)
             kind = kind or COOLDOWN_KIND_WINDOW
             strike = extra.get("transient_strikes") if kind == COOLDOWN_KIND_TRANSIENT else None
-            cap = MODEL_USAGE_WINDOW_CAP_SECONDS if failure_reason == FAILURE_REASON_USAGE_WINDOW else (
-                MODEL_WINDOW_COOLDOWN_CAP_SECONDS)
-            until = min(now + cap, reset_at or (now + _exhausted_ttl(
+            until = min(now + MODEL_WINDOW_COOLDOWN_CAP_SECONDS, reset_at or (now + _exhausted_ttl(
                 429, sole_credential=self._is_sole_credential(), cooldown_kind=kind, transient_strikes=strike)))
         failed_key = entry.runtime_api_key
         for scoped in list(self._entries):

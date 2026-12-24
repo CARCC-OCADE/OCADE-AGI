@@ -1,9 +1,9 @@
 """Gateway-brokered RFC 8252 (OAuth 2.0 for Native Apps) authorization store.
 
-The desktop cannot be a direct OAuth client of the upstream IDP (the Portal
+The desktop cannot be a direct OAuth client of the upstream IDP (its
 ``client_id`` is per gateway and only accepts the gateway's ``/auth/callback``),
 so the gateway brokers: authorization server *to the desktop*, OAuth client
-*to the Portal*. Desktop PKCE pair (cv_d, cc_d) + state -> ``/auth/native/authorize``
+*to the IDP*. Desktop PKCE pair (cv_d, cc_d) + state -> ``/auth/native/authorize``
 stashes a pending entry (:func:`register_pending`) keyed by an opaque
 ``broker_state`` riding in the gateway's own PKCE cookie -> upstream callback
 or password login mints a one-time code bound to cc_d (:func:`complete_pending`)

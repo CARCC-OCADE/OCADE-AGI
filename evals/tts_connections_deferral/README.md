@@ -23,8 +23,7 @@ TCD_... python3 run.py qwen/qwen3.8-27b 3
 python3 run.py --report
 ```
 
-Inference defaults to the Nous Portal agent key, read fresh from `$OCADE_HOME/auth.json` for every
-cell and passed as a `custom` provider; set `TCD_INFERENCE_URL` + `TCD_INFERENCE_KEY` for another endpoint.
+Inference defaults to OpenRouter with `OPENROUTER_API_KEY` from the environment, passed as a `custom` provider; set `TCD_INFERENCE_URL` + `TCD_INFERENCE_KEY` for another endpoint.
 
 ## Sandboxed multi-arm battery (manage_connections only)
 
@@ -34,7 +33,7 @@ to "Connect the user's app accounts and install MCP servers." (that sentence is 
 D = eager with the reworded sentence. The rewording is applied inside the worker; no default changes.
 
 ```
-python3 relay.py <sock> <log.jsonl> &        # the only network exit; holds the agent key
+python3 relay.py <sock> <log.jsonl> &        # the only network exit; holds the API key
 TCD_TREE=<checkout> TCD_PYTHON=<ocade env python> TCD_RESULTS=<dir> TCD_CELLS=<scratch dir> TCD_RELAY_SOCK=<sock> \
   python3 battery.py anthropic/claude-fable-5.2 --arms=A,B,C --dry      # no model call: proves stubs + sandbox
 TCD_... python3 battery.py qwen/qwen3.8-27b --arms=A,B,C --only=conn_mcp_install --reps=1   # smoke

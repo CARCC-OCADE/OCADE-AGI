@@ -73,15 +73,15 @@ describe('launcher marker', () => {
     expect(profileIsLaunched(config, 'default')).toBe(false)
   })
 
-  it('ignores a marker on a cloud entry or with a malformed plugin id', () => {
+  it('ignores a marker on an entry of an unknown mode or with a malformed plugin id', () => {
     const config = {
       profiles: {
-        cloudy: { mode: 'cloud', url: 'https://x.example', launcher: { plugin: 'openshell' } },
+        stray: { mode: 'retired', url: 'https://x.example', launcher: { plugin: 'openshell' } },
         odd: { mode: 'remote', url: 'http://127.0.0.1:1', launcher: { plugin: '../evil' } }
       }
     }
 
-    expect(profileIsLaunched(config, 'cloudy')).toBe(false)
+    expect(profileIsLaunched(config, 'stray')).toBe(false)
     expect(profileIsLaunched(config, 'odd')).toBe(false)
     expect(normalizeProfileLauncher({ plugin: 'Openshell' })).toBeNull()
     expect(normalizeProfileLauncher('openshell')).toBeNull()
@@ -373,7 +373,7 @@ describe('the host for a launched profile', () => {
     expect(startPrimary).not.toHaveBeenCalled()
 
     // A registered gateway on another computer lists its own profiles, a same-named one included.
-    for (const kind of ['remote', 'cloud', 'ssh']) {
+    for (const kind of ['remote', 'ssh']) {
       expect(await host.answer({ path: '/api/profiles', profile: 'work' }, pinned(kind))).toBeUndefined()
     }
 

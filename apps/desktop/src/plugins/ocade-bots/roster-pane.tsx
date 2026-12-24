@@ -290,7 +290,7 @@ export function BotsPane() {
   const allMeta = useValue($botMeta)
 
   // Resilience (@wesleysimplicio, #13): a failed refresh must not erase a
-  // roster the user already had — mixed local+cloud gateways and remotes
+  // roster the user already had — mixed local+remote gateways and remotes
   // waking from sleep fail transiently. Render the last good snapshot with
   // a notice; the full error card is reserved for "never had a roster".
   const live = Array.isArray(data?.profiles) ? data.profiles : null

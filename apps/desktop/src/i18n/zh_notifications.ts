@@ -30,10 +30,6 @@ export const zhNotifications = {
       label: '定时任务结果',
       description: '定时任务已完成，结果已送达收件箱。'
     },
-    credits: {
-      label: '额度提醒',
-      description: '额度访问被暂停或恢复。'
-    },
     plugin: {
       label: '插件通知',
       description: 'OCADE 在后台时，桌面插件发送了通知。'

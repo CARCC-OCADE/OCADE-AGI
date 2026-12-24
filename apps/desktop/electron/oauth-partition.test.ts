@@ -80,26 +80,16 @@ describe('resolveOauthPartition (#92183 per-connection cookie jars)', () => {
     )
   })
 
-  it('keeps cloud connections on the legacy partition (silent portal cascade needs the shared jar)', () => {
-    const reg = registry('local', [
-      { id: 'cloud-1', kind: 'cloud', url: 'https://agent.nousresearch.com', authMode: 'oauth' }
-    ])
-
-    expect(resolveOauthPartition('https://agent.nousresearch.com/api/status', { registry: reg })).toBe(
-      LEGACY_OAUTH_PARTITION
-    )
-  })
-
   it('keeps token-auth registry remotes on the legacy partition (no cookies involved)', () => {
     const reg = registry('local', [remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' })])
 
     expect(resolveOauthPartition('https://gw-t.example.com', { registry: reg })).toBe(LEGACY_OAUTH_PARTITION)
   })
 
-  it('falls back to the legacy partition for unmatched, portal, and malformed inputs', () => {
+  it('falls back to the legacy partition for unmatched and malformed inputs', () => {
     const reg = registry('local', [remote('conn-a', 'https://gw-a.example.com')])
 
-    expect(resolveOauthPartition('https://portal.nousresearch.com/api/agents', { registry: reg })).toBe(
+    expect(resolveOauthPartition('https://other.example.com/api/agents', { registry: reg })).toBe(
       LEGACY_OAUTH_PARTITION
     )
     expect(resolveOauthPartition('not a url', { registry: reg })).toBe(LEGACY_OAUTH_PARTITION)
@@ -221,12 +211,11 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
     expect(got).not.toBe(LEGACY_OAUTH_PARTITION)
   })
 
-  it('keeps the primary, the local entry, cloud, and token-auth identities on the legacy jar', () => {
+  it('keeps the primary, the local entry, and token-auth identities on the legacy jar', () => {
     const reg = registry('conn-a', [
       { id: 'local', kind: 'local' },
       remote('conn-a', 'https://gw-a.example.com'),
-      remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' }),
-      { id: 'cloud-1', kind: 'cloud', url: 'https://agent.nousresearch.com', authMode: 'oauth' }
+      remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' })
     ])
 
     expect(resolveOauthPartition('https://gw-a.example.com', { registry: reg, connectionId: 'conn-a' })).toBe(
@@ -236,9 +225,6 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
       LEGACY_OAUTH_PARTITION
     )
     expect(resolveOauthPartition('https://gw-t.example.com', { registry: reg, connectionId: 'tok-1' })).toBe(
-      LEGACY_OAUTH_PARTITION
-    )
-    expect(resolveOauthPartition('https://agent.nousresearch.com', { registry: reg, connectionId: 'cloud-1' })).toBe(
       LEGACY_OAUTH_PARTITION
     )
   })
@@ -267,11 +253,7 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
 
   // The unknown-id shortcut must grant a private jar ONLY to the draft
   // shapes that earn one after the save. Before this gate, ANY unsaved id got
-  // its own jar — so a pre-save CLOUD sign-in wrote its portal session into
-  // `persist:ocade-remote-oauth-conn-<id>` while the saved cloud entry kept
-  // reading the shared `persist:ocade-remote-oauth` (the silent per-agent
-  // cascade jar): a successful-looking sign-in that bounces straight back to
-  // signed-out, plus an orphan jar. The invariant below is the contract: for
+  // its own jar while the saved entry kept reading the shared one. The invariant below is the contract: for
   // every draft shape, the jar the login writes equals the jar the saved
   // entry reads.
   it('pins the login-jar == saved-read-jar invariant for every draft shape', () => {
@@ -279,8 +261,7 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
 
     const shapes = [
       ['remote', 'oauth'],
-      ['remote', 'token'],
-      ['cloud', 'oauth']
+      ['remote', 'token']
     ] as const
 
     for (const [kind, authMode] of shapes) {
@@ -295,26 +276,13 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
 
       const savedReg = registry('local', [
         { id: 'local', kind: 'local' },
-        kind === 'remote' ? remote('draft-1', draftUrl, { authMode }) : { id: 'draft-1', kind, url: draftUrl, authMode }
+        remote('draft-1', draftUrl, { authMode })
       ])
 
       const readJar = resolveOauthPartition(draftUrl, { registry: savedReg })
 
       expect(loginJar).toBe(readJar)
     }
-  })
-
-  it('keeps a pending cloud draft on the legacy shared jar (portal cascade)', () => {
-    const reg = registry('local', [{ id: 'local', kind: 'local' }])
-
-    const got = resolveOauthPartition('https://team.ocade.cloud', {
-      registry: reg,
-      connectionId: 'team-cloud',
-      pendingAuthMode: 'oauth',
-      pendingKind: 'cloud'
-    })
-
-    expect(got).toBe(LEGACY_OAUTH_PARTITION)
   })
 
   it('keeps a pending token-auth remote draft on the legacy jar (no cookies)', () => {
@@ -387,7 +355,7 @@ describe('oauthJarsToClearOnRemoval (#98242 stale auth state on re-add)', () => 
     }
   })
 
-  it('leaves the legacy jar alone when a remaining gateway, Cloud or the Portal on that host rides it', () => {
+  it('leaves the legacy jar alone when a remaining gateway or a shared URL on that host rides it', () => {
     const before = registry('conn-b', [
       remote('conn-a', 'https://gw.example.com:9119'),
       remote('conn-b', 'https://gw.example.com:9220')
@@ -395,15 +363,13 @@ describe('oauthJarsToClearOnRemoval (#98242 stale auth state on re-add)', () => 
 
     const after = registry('conn-b', [remote('conn-b', 'https://gw.example.com:9220')])
     const alone = registry('local', [remote('conn-a', 'https://gw.example.com')])
-    const cloud = registry('local', [{ id: 'cloud-1', kind: 'cloud', url: 'https://gw.example.com/agent' }])
 
     expect(oauthJarsToClearOnRemoval('conn-a', before, after)).toEqual([
       { ...ownAll, url: 'https://gw.example.com:9119' }
     ])
-    expect(oauthJarsToClearOnRemoval('conn-a', alone, cloud)).toEqual([ownAll])
     expect(
       oauthJarsToClearOnRemoval('conn-a', alone, registry('local', []), {
-        sharedUrls: ['https://gw.example.com/portal']
+        sharedUrls: ['https://gw.example.com/shared']
       })
     ).toEqual([ownAll])
     // A non-primary oauth gateway on that host has its own jar: the legacy share is still ours.
@@ -415,12 +381,11 @@ describe('oauthJarsToClearOnRemoval (#98242 stale auth state on re-add)', () => 
     const reg = registry('local', [
       remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' }),
       { id: 'ssh-1', kind: 'ssh', host: 'gw.example.com' },
-      { id: 'cloud-1', kind: 'cloud', url: 'https://agent.nousresearch.com', authMode: 'oauth' },
       { id: 'local', kind: 'local' },
       remote('bad', '')
     ])
 
-    for (const id of ['tok-1', 'ssh-1', 'cloud-1', 'local', 'bad', 'missing']) {
+    for (const id of ['tok-1', 'ssh-1', 'local', 'bad', 'missing']) {
       expect(oauthJarsToClearOnRemoval(id, reg, reg)).toEqual([])
     }
 

@@ -46,7 +46,6 @@ import { isTransparentWindow } from './lib/transparent-windows'
 import { startUiPreferencesSync } from './lib/ui-preferences/sync'
 import { installBrowserTabTitle } from './store/browser-tab-title'
 import { installShellAttribute } from './store/shell-variant'
-import { installVisitorAccess } from './store/visitor-access'
 import { ThemeProvider } from './themes/context'
 
 installClipboardShim()
@@ -66,8 +65,6 @@ installShellAttribute()
 // launch, so a broken redesign installer can never crash a classic boot. A session switched back
 // to the redesign installs them then, at most once.
 installPortalBootAttributes()
-// Whether this visitor must sign up before anything runs: settled from the serving page, once.
-installVisitorAccess()
 // Body-portalled surfaces clear the band through this root property, in every window.
 installTitlebarBandProperty()
 

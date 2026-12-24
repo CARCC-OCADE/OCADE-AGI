@@ -11,7 +11,8 @@ from pm.index_config import npm_registry, npm_registry_url
 
 _LAYOUT = json.loads(Path(__file__).with_name("artifact-mirror.json").read_text(encoding="utf-8-sig"))
 KEY_PREFIX = _LAYOUT["prefix"]
-PUBLIC_PREFIX = _LAYOUT["origin"] + "/" + KEY_PREFIX
+# An empty "origin" means no public mirror: every pin then has its upstream URL alone.
+PUBLIC_PREFIX = f"{_LAYOUT['origin']}/{KEY_PREFIX}" if _LAYOUT["origin"] else ""
 
 
 def object_key(sha256: str) -> str:
@@ -21,8 +22,9 @@ def object_key(sha256: str) -> str:
 
 
 def mirror_url(sha256: str) -> str:
+    """The archived copy of *sha256*, or "" when no mirror is configured."""
     object_key(sha256)
-    return PUBLIC_PREFIX + sha256
+    return PUBLIC_PREFIX + sha256 if PUBLIC_PREFIX else ""
 
 
 def pinned_source(url: str, dest: Path, sha256: str) -> Source:
@@ -31,5 +33,5 @@ def pinned_source(url: str, dest: Path, sha256: str) -> Source:
     mirrored = npm_registry_url(url, os.environ)
     # A LAN registry is often plain http (#150032). Only its rewritten URL may use it.
     registry = npm_registry(os.environ) if mirrored != url else ""
-    return Source(mirrored, dest, sha256, fallbacks=() if mirrored == archive else (archive,),
+    return Source(mirrored, dest, sha256, fallbacks=() if archive in ("", mirrored) else (archive,),
                   http_mirror=registry if registry.startswith("http://") else "")

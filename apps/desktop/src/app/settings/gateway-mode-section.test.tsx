@@ -19,14 +19,13 @@ describe('GatewayModeSection in the redesign', () => {
     render(<GatewayModeSection disabled={false} mode="ssh" onSelect={onSelect} />)
 
     expect(cards().map(card => [card.dataset.mode, card.getAttribute('aria-pressed')])).toEqual([
-      ['cloud', 'false'],
       ['remote', 'false'],
       ['ssh', 'true'],
       ['local', 'false']
     ])
 
     fireEvent.click(cards()[0])
-    expect(onSelect).toHaveBeenCalledWith('cloud')
+    expect(onSelect).toHaveBeenCalledWith('remote')
   })
 
   it('offers no pick while the launch environment pins the connection', () => {
@@ -38,7 +37,7 @@ describe('GatewayModeSection in the redesign', () => {
       expect((card as HTMLButtonElement).disabled).toBe(true)
     }
 
-    fireEvent.click(cards()[3])
+    fireEvent.click(cards()[2])
     expect(onSelect).not.toHaveBeenCalled()
   })
 })

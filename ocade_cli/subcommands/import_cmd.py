@@ -17,9 +17,9 @@ def build_import_cmd_parser(subparsers, *, cmd_import: Callable) -> None:
         "--force", "-f", action="store_true", help="Overwrite existing files without confirmation")
     import_parser.add_argument(
         "--keep-host", action="store_true",
-        help="Replace this agent with the backup but keep what its host set up: its Nous Portal "
-        "sign-in, model/provider, tool-gateway, dashboard and scheduler settings, and NOUS_*/OCADE_* "
-        "keys. A full backup of this agent is written first (the undo point). For Ocade Cloud agents")
+        help="Replace this agent with the backup but keep what its host set up: its "
+        "sign-ins, model/provider, tool-gateway, dashboard and scheduler settings, and OCADE_* "
+        "keys. A full backup of this agent is written first (the undo point). For hosted agents")
     import_parser.add_argument(
         "--messaging-off", action="store_true",
         help="With --keep-host: every messaging bot the backup runs (Telegram, Discord, ...) arrives "

@@ -82,7 +82,7 @@ describe('shouldOfferRealProfilePrompt', () => {
   })
 
   it('never offers it for a remote backend (#119398)', () => {
-    for (const remoteKind of ['ssh', 'url', 'cloud'] as const) {
+    for (const remoteKind of ['ssh', 'url'] as const) {
       expect(
         shouldOfferRealProfilePrompt({ ...openGate, connection: { mode: 'remote', remoteKind } as OcadeConnection })
       ).toBe(false)
@@ -105,7 +105,7 @@ describe('shouldOfferRealProfilePrompt', () => {
 
 describe('RealProfileConsentDialog', () => {
   beforeEach(() => {
-    mocks.loadedConfig = { browser: { allow_private_urls: false }, model: { provider: 'nous' } }
+    mocks.loadedConfig = { browser: { allow_private_urls: false }, model: { provider: 'xai-oauth' } }
     mocks.save.mockResolvedValue({ ok: true })
     $realProfilePromptDismissed.set(false)
     $realProfilePromptMuted.set(false)
@@ -133,7 +133,7 @@ describe('RealProfileConsentDialog', () => {
     expect(mocks.save).toHaveBeenCalledWith({ browser: { use_real_profile: true } }, undefined)
     expect(mocks.cache).toHaveBeenCalledWith({
       browser: { allow_private_urls: false, use_real_profile: true },
-      model: { provider: 'nous' }
+      model: { provider: 'xai-oauth' }
     })
     expect(mocks.notify).toHaveBeenCalled()
   })

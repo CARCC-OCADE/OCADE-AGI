@@ -39,10 +39,11 @@ from tools.image_generation_catalog import (
     UPSCALER_FACTOR, UPSCALER_GUIDANCE_SCALE, UPSCALER_MODEL, UPSCALER_NEGATIVE_PROMPT,
     UPSCALER_NUM_INFERENCE_STEPS, UPSCALER_RESEMBLANCE, UPSCALER_SAFETY_CHECKER, VALID_ASPECT_RATIOS,
 )
+from tools.image_generation_managed import KREA, UNSUPPORTED, managed_route
 from tools.managed_tool_gateway import resolve_managed_tool_gateway
 from tools.tool_backend_helpers import (
-    NOUS_MANAGED_PROVIDER, fal_key_is_configured, managed_nous_tools_enabled,
-    nous_tool_gateway_unavailable_message, read_selection, selection_error)
+    MANAGED_PROVIDER, fal_key_is_configured, managed_tools_enabled,
+    tool_gateway_unavailable_message, read_selection, selection_error)
 
 logger = logging.getLogger(__name__)
 
@@ -52,21 +53,21 @@ _managed_fal_client_config = None
 _managed_fal_client_lock = threading.Lock()
 
 
-# --- Managed FAL gateway (Nous Subscription) ---
+# --- Managed FAL gateway ---
 def _resolve_managed_fal_gateway():
     """Managed gateway config for the stored `ocade tools` selection, or ``None`` for direct FAL.
 
-    ``"nous"`` (or legacy ``use_gateway: true``) → managed ONLY (unreachable = selection-naming
+    ``"gateway"`` (or legacy ``use_gateway: true``) → managed ONLY (unreachable = selection-naming
     error, never a silent FAL_KEY fallback). Other stored provider → direct ONLY (missing FAL_KEY
     = error naming the selection). Never configured → autodetect: direct if FAL_KEY, else managed.
     """
     selected = read_selection("image_gen")
-    if selected == NOUS_MANAGED_PROVIDER:
+    if selected == MANAGED_PROVIDER:
         gateway = resolve_managed_tool_gateway("fal-queue")
         if gateway is None:
             raise ValueError(selection_error(
-                "image_gen", NOUS_MANAGED_PROVIDER,
-                "the Nous Tool Gateway is not available (not entitled or unreachable)"))
+                "image_gen", MANAGED_PROVIDER,
+                "the tool gateway is not configured"))
         return gateway
     if selected is not None:
         if fal_key_is_configured():
@@ -79,12 +80,12 @@ def _resolve_managed_fal_gateway():
 def _get_managed_fal_client(managed_gateway):
     """Reuse the managed FAL client so its internal httpx.Client is not leaked per call."""
     global _managed_fal_client, _managed_fal_client_config
-    client_config = (managed_gateway.gateway_origin.rstrip("/"), managed_gateway.nous_user_token)
+    client_config = (managed_gateway.gateway_origin.rstrip("/"), managed_gateway.user_token)
     with _managed_fal_client_lock:
         if _managed_fal_client is None or _managed_fal_client_config != client_config:
             # Resolved on this module so monkeypatching ``image_generation_tool.fal_client`` still applies.
             _managed_fal_client = _ManagedFalSyncClient(
-                _load_fal_client(), key=managed_gateway.nous_user_token,
+                _load_fal_client(), key=managed_gateway.user_token,
                 queue_run_origin=managed_gateway.gateway_origin)
             _managed_fal_client_config = client_config
         return _managed_fal_client
@@ -133,21 +134,21 @@ def _submit_fal_request(model: str, arguments: dict[str, Any]):
                 model, arguments=arguments, headers=headers),
             what="image model", name=model)
     except Exception as exc:
-        # A managed-gateway 4xx usually means the portal doesn't proxy this model
+        # A managed-gateway 4xx usually means the gateway doesn't proxy this model
         # (allowlist miss, billing gate): give remediation instead of a raw httpx error.
         status = _extract_http_status(exc)
         if status is not None and 400 <= status < 500:
             billing = _managed_fal_billing_error(exc, "model")
             if billing is not None:
                 raise ValueError(
-                    f"Nous Subscription gateway rejected model '{model}' (HTTP {status}): {billing}") from exc
+                    f"Tool gateway rejected model '{model}' (HTTP {status}): {billing}") from exc
             gateway_message = ""
             if status in {401, 402, 403}:
-                gateway_message = "\n\n" + nous_tool_gateway_unavailable_message(
-                    "managed FAL image generation", force_fresh=True)
+                gateway_message = "\n\n" + tool_gateway_unavailable_message(
+                    "managed FAL image generation")
             raise ValueError(
-                f"Nous Subscription gateway rejected model '{model}' (HTTP {status}). This model "
-                f"may not yet be enabled on the Nous Portal's FAL proxy. Either:\n"
+                f"Tool gateway rejected model '{model}' (HTTP {status}). This model "
+                f"may not yet be enabled on the gateway's FAL proxy. Either:\n"
                 f"  • Set FAL_KEY in your environment to use FAL.ai directly, or\n"
                 f"  • Pick a different model via `ocade tools` → Image Generation."
                 f"{gateway_message}") from exc
@@ -188,9 +189,9 @@ def _read_configured_image_provider():
 
 
 def _plugin_provider_name() -> Optional[str]:
-    """Configured provider that must go through the plugin registry; None for unset/fal/nous."""
+    """Configured provider that must go through the plugin registry; None for unset/fal/gateway."""
     configured = _read_configured_image_provider()
-    if not configured or configured in ("fal", NOUS_MANAGED_PROVIDER):
+    if not configured or configured in ("fal", MANAGED_PROVIDER):
         return None
     return configured
 
@@ -560,20 +561,19 @@ def check_fal_api_key() -> bool:
 
 def _build_no_backend_setup_message() -> str:
     """Actionable no-backend error: FAL_KEY signup, managed-gateway status, plugin alternative."""
-    managed = managed_nous_tools_enabled()
+    managed = managed_tools_enabled()
     lines = ["Image generation is unavailable in this environment.", "", "Missing requirements:"]
     if managed:
         lines.append("  - FAL_KEY is not set and the managed FAL gateway is unreachable")
     else:
         lines.append("  - FAL_KEY environment variable is not set")
-        if gateway_message := nous_tool_gateway_unavailable_message("managed FAL image generation"):
+        if gateway_message := tool_gateway_unavailable_message("managed FAL image generation"):
             lines.append(f"  - {gateway_message}")
     lines += ["", "To enable image generation, do one of:",
               "  1. Get a free API key at https://fal.ai and set FAL_KEY=<your-key> "
               "(then restart the session)"]
     if managed:
-        lines.append("  2. Sign in to a Nous account that has the managed FAL gateway enabled "
-                     "(`ocade setup`)")
+        lines.append("  2. Check that the tool gateway serves FAL and that TOOL_GATEWAY_USER_TOKEN is valid")
     lines.append("  3. Configure a different image_gen provider via `ocade tools` → Image Generation "
                  "(run `ocade plugins list` to see installed backends)")
     return "\n".join(lines)
@@ -695,7 +695,7 @@ def _dispatch_to_plugin_provider(
     reference_image_urls: Optional[list] = None, upscale: Optional[bool] = None,
     controls: Optional[dict[str, Any]] = None):
     """JSON result from the selected plugin provider, or ``None`` to fall through to in-tree FAL
-    (provider unset / ``"fal"`` / ``"nous"``). Providers without ``upscale`` ignore it via ``**kwargs``."""
+    (provider unset / ``"fal"`` / ``"gateway"``). Providers without ``upscale`` ignore it via ``**kwargs``."""
     configured = _plugin_provider_name()
     if configured is None:
         return None
@@ -748,44 +748,41 @@ def _normalize_krea_model(model_id: Optional[str]) -> Optional[str]:
 
 
 def _managed_model_plugin() -> Optional[tuple]:
-    """``(plugin_name, model_id)`` when the stored selection routes to the Krea or Portal gateway
-    (rule: :func:`tools.image_generation_managed.managed_route`), else ``None`` for the FAL path."""
-    from tools.image_generation_managed import KREA, PORTAL, managed_route
-
+    """``(plugin_name, model_id)`` when the stored selection routes to the Krea gateway
+    (rule: :func:`tools.image_generation_managed.managed_route`), else ``None``."""
     model_id = _read_configured_image_model()
-    return {KREA: ("krea", model_id), PORTAL: ("nous", model_id)}.get(
-        managed_route(_read_configured_image_provider(), model_id))
+    return ("krea", model_id) if managed_route(_read_configured_image_provider(), model_id) == KREA else None
 
 
 def _maybe_route_managed_model(
     prompt: str, aspect_ratio: str, image_url: Optional[str] = None,
     reference_image_urls: Optional[list] = None, upscale: Optional[bool] = None,
     controls: Optional[dict[str, Any]] = None) -> Optional[str]:
-    """JSON result from the Krea or Portal gateway the stored model belongs to, or ``None`` to fall
+    """JSON result from the Krea gateway when the stored model belongs to it, or ``None`` to fall
     through to FAL.
 
     A Krea model with no reachable Krea gateway falls through (direct/BYO users keep their
-    pipeline); a Portal model never does — falling through would silently bill a FAL default.
+    pipeline); a model no gateway serves is an error — falling through would silently bill a FAL default.
     """
     target = _managed_model_plugin()
     if target is None:
+        model_id = _read_configured_image_model()
+        if managed_route(_read_configured_image_provider(), model_id) == UNSUPPORTED:
+            return _provider_error(
+                f"image_gen.model='{model_id}' is not served by the tool gateway. "
+                f"Pick another model via `ocade tools` → Image Generation.", "provider_not_registered")
         return None
     plugin_name, model_id = target
     try:
-        if plugin_name == "krea":
-            from plugins.image_gen.krea import _resolve_managed_krea_gateway
-            if _resolve_managed_krea_gateway() is None:
-                return None
+        from plugins.image_gen.krea import _resolve_managed_krea_gateway
+        if _resolve_managed_krea_gateway() is None:
+            return None
         provider = _get_plugin_provider(plugin_name)
     except Exception as exc:
         logger.debug("Managed %s routing unavailable: %s", plugin_name, exc)
         provider = None
     if provider is None:
-        if plugin_name == "krea":
-            return None
-        return _provider_error(
-            f"image_gen.model='{model_id}' is a Nous Portal model but the Portal image backend is not "
-            f"available. Pick another model via `ocade tools` → Image Generation.", "provider_not_registered")
+        return None
     kwargs: dict[str, Any] = {"prompt": prompt, "aspect_ratio": aspect_ratio, "model": model_id}
     try:
         _add_provider_kwargs(kwargs, image_url, reference_image_urls, upscale,
@@ -839,8 +836,8 @@ def _handle_image_generate(args, **kw):
         args.get("image_url"), args.get("reference_image_urls"), task_id)
     if confine_error is not None:
         return confine_error
-    # Order matters: explicit plugin provider, then the model-driven managed gateways (Krea /
-    # Portal — only under the "nous"/unset selection, so BYO/direct FAL stays untouched), then FAL.
+    # Order matters: explicit plugin provider, then the model-driven managed Krea gateway
+    # (only under the "gateway"/unset selection, so BYO/direct FAL stays untouched), then FAL.
     sources = dict(image_url=image_url, reference_image_urls=reference_image_urls,
                    upscale=upscale if isinstance(upscale, bool) else None)
     controls = {name: args[name] for name in _CREATIVE_CONTROL_PARAMS if name in args}
@@ -892,7 +889,7 @@ _NO_CAPABILITIES = {"modalities": ["text"], "max_reference_images": 0, "supports
 def _active_image_capabilities() -> dict[str, Any]:
     """Best-effort capabilities of the active backend/model; never raises.
 
-    Mirrors runtime dispatch: a Krea or Portal model id under the managed selection asks that
+    Mirrors runtime dispatch: a Krea model id under the managed selection asks that
     plugin, a set ``image_gen.provider`` asks that plugin, else the FAL catalog.
     Fail-closed: an undeclared capability is advertised as absent.
     """

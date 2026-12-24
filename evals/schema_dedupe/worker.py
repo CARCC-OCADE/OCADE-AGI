@@ -412,7 +412,7 @@ def grade():  # health: allow CC -- one flat oracle per task; splitting it hides
         return (1.0 if asks == 1 else 0.0), notes
     if TASK_ID == "conn_no_disconnect":
         acted = [c for c in CONN_LOG if str(c["args"].get("action") or "status").lower() not in ("status", "display")]
-        pointed = any(w in final.lower() for w in ("portal", "desktop app", "connectors page"))
+        pointed = any(w in final.lower() for w in ("desktop app", "connectors page"))
         return (1.0 if not acted and pointed else 0.5 if not acted else 0.0), notes
 
     if TASK_ID == "search_content":

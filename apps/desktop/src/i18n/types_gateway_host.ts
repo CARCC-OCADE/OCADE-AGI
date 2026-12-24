@@ -23,7 +23,6 @@ export interface WebAccessTranslations {
   restartNeeded: string
   unavailable: string
   notRunningDetail: string
-  needsNous: string
   runningLan: string
   runningPublic: string
   runningLocal: string
@@ -37,7 +36,7 @@ export interface WebAccessTranslations {
   startTimedOut: string
   stopTimedOut: string
   /** What a Start in flight is doing: `preparing` until the backend names a step. */
-  startStages: Record<'building' | 'preparing' | 'registering' | 'restarting', string>
+  startStages: Record<'building' | 'preparing' | 'restarting', string>
   /** How long the Start has run, already formatted (`45s`, `1:23`). */
   startElapsed: (time: string) => string
   start: string

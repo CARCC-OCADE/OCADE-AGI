@@ -153,7 +153,7 @@ Bot 间投递是按次调用的：接收方 Bot 会在它下一次运行时取�
 
 ### 跨已连接机器的消息（Desktop 中继）
 
-你在**设置 → Connections** 中注册的每一个 gateway——本地、远程 URL、SSH、OCADE Cloud、docker——都是 Desktop 持续保持打开的一条常驻连接，Bot 模式会自动利用这些连接来发消息。无需额外配置：
+你在**设置 → Connections** 中注册的每一个 gateway——本地、远程 URL、SSH、docker——都是 Desktop 持续保持打开的一条常驻连接，Bot 模式会自动利用这些连接来发消息。无需额外配置：
 
 - **花名册会自行同步。** 只要 Desktop 在运行，它就会定期告诉每个已连接的 gateway，*其他*连接上都有哪些 agent。每个 Bot Chat 的队友花名册随即会列出它们（"在其他已连接机器上的队友"），包含名称、角色以及所在的机器——当 agent 出现、消失或被重命名时，这份花名册也会刷新（能力版本）。
 - **`message_agent` 可以直接触达它们。** 你笔记本上的 Bot 可以用 `message_agent(target="moxie", …)` 给云端 agent 发消息，和给本地队友发消息完全一样。如果同一个 handle 在多台机器上都存在，用 `target="moxie@<connection>"` 消除歧义（这个工具的报错信息会告诉 Bot 确切的写法）。投递走的是 Desktop：发送方的 gateway 把消息入队，Desktop 把它中继到目标连接自己的 gateway，目标 Bot 在它自己的规范 Bot Chat 中运行一轮，回复以本地私信同样使用的那种后台完成通知的形式返回给发送方。发给不同 Bot 的消息会并行投递，因此一个 Bot 的长轮次永远不会拖延另一个 Bot 的邮件（也不会让它超过 `bot_mode.envelope_ttl_seconds` 而过期）；发给*同一个* Bot 的消息则按顺序、一次一轮地投递。
@@ -214,9 +214,9 @@ ocade peer stop spark run_abc123
 
 ## 跨机器的 Bot
 
-当你在**设置 → Connections** 中注册了多个后端——本地运行时、远程 gateway、SSH 主机、OCADE Cloud 实例——花名册会持续显示来自**每一个**已连接来源的 Bot：SSH 来源会在不在远程主机上启动任何进程的前提下被盘点，暂时无法触达的机器会保留它们最后已知的行，而不是直接消失。当同一个 profile 名称存在于多个来源时，handle 会以 `@name-device` 的形式消除歧义（例如 `@research-homelab`）。一个 Bot 的对话、会话、记忆和例行任务都存放在拥有该 profile 的那台机器上。
+当你在**设置 → Connections** 中注册了多个后端——本地运行时、远程 gateway、SSH 主机——花名册会持续显示来自**每一个**已连接来源的 Bot：SSH 来源会在不在远程主机上启动任何进程的前提下被盘点，暂时无法触达的机器会保留它们最后已知的行，而不是直接消失。当同一个 profile 名称存在于多个来源时，handle 会以 `@name-device` 的形式消除歧义（例如 `@research-homelab`）。一个 Bot 的对话、会话、记忆和例行任务都存放在拥有该 profile 的那台机器上。
 
-点击一个 Connections Bot **不会**把你的窗口切换到那台机器上——留在你当前的对话里 @提及 它、把它安排进某个群聊，或者用 **Create on** 选择器直接在它所在的机器上创建新的 agent。云端和本地 agent 就这样共用同一个花名册：注册你的 OCADE Cloud 实例和你的桌面（比如通过 Tailscale 或 SSH），它们的 Bot 就能互相发消息、共处同一个房间，每个 agent 的工作都运行在自己的机器上。跨这些机器的 Bot 间私信会自动走 Desktop 中继（见上文*跨已连接机器的消息*）。
+点击一个 Connections Bot **不会**把你的窗口切换到那台机器上——留在你当前的对话里 @提及 它、把它安排进某个群聊，或者用 **Create on** 选择器直接在它所在的机器上创建新的 agent。远程和本地 agent 就这样共用同一个花名册：注册你的服务器和你的桌面（比如通过 Tailscale 或 SSH），它们的 Bot 就能互相发消息、共处同一个房间，每个 agent 的工作都运行在自己的机器上。跨这些机器的 Bot 间私信会自动走 Desktop 中继（见上文*跨已连接机器的消息*）。
 
 完整的多连接指南请参阅[将 Desktop 连接到多个 OCADE 实例](./multi-connection-desktop)。
 
@@ -226,7 +226,7 @@ Desktop 不会为每个 Bot 运行一个后端。每台主机只有一个 gatewa
 
 gateway 的生命周期与 Desktop 窗口无关。关闭窗口或退出 Desktop 只会丢弃连接，绝不会停止 gateway，因此你的消息平台 bot、Routines 和进行中的轮次都会继续运行，Desktop 下次打开时会重新附加。要停止它，请显式运行 `ocade gateway stop`。如果 gateway 在 Desktop 运行期间重启（更新、崩溃，或 `ocade gateway stop` 之后再次打开），Desktop 会重新运行一次 `gateway ensure` 并重新连接。标记为 `gateway.standalone: true` 的 profile 会保留自己的 gateway；Desktop 以同样方式附加到它。
 
-**设置 → Connections** 中的远程 gateway、SSH 主机和 OCADE Cloud 实例是独立的主机，拥有各自的进程；它们的 Bot 运行在那台机器上（参见上文*跨机器的 Bot*），而不是本机的 gateway 上。
+**设置 → Connections** 中的远程 gateway 和 SSH 主机是独立的主机，拥有各自的进程；它们的 Bot 运行在那台机器上（参见上文*跨机器的 Bot*），而不是本机的 gateway 上。
 
 ## 关闭它
 

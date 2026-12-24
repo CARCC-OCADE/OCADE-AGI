@@ -1,4 +1,4 @@
-# OCADE ☤
+# OCADE ◈
 
 
 
@@ -18,7 +18,7 @@
 
 
 
-支持任意模型——[Nous Portal](https://portal.nousresearch.com)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `ocade model` 即可切换——无需改代码，无锁定。
+支持任意模型——[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `ocade model` 即可切换——无需改代码，无锁定。
 
 
 
@@ -125,44 +125,6 @@ ocade doctor       # 诊断问题
 
 
 📖 **[完整文档 →](https://ocade.in/docs/)**
-
-
-
----
-
-
-
-## 省去到处收集 API Key — Nous Portal
-
-
-
-OCADE 始终允许你使用任意服务商，这点不会改变。但如果你不想为模型、网页搜索、图像生成、TTS、云浏览器分别去申请五个不同的 API Key，**[Nous Portal](https://portal.nousresearch.com)** 用一个订阅就能覆盖全部：
-
-
-
-- **300+ 模型** — 用 `/model <name>` 随时切换
-
-- **Tool Gateway** — 网页搜索、图像生成（FAL）、文本转语音（OpenAI）、云浏览器（Browser Use），全部通过订阅托管。无需额外注册任何账户。
-
-
-
-全新安装时一条命令即可：
-
-
-
-```bash
-
-ocade setup --portal
-
-```
-
-
-
-它会通过 OAuth 登录、把 Nous 设为推理服务商，并启用 Tool Gateway。随时用 `ocade portal info` 查看路由状态。完整说明见 [Tool Gateway 文档](https://ocade.in/docs/user-guide/features/tool-gateway)。
-
-
-
-你随时可以按工具单独切回自己的 API Key — Gateway 是按工具粒度生效的，不是一刀切。
 
 
 

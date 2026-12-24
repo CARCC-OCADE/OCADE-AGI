@@ -17,7 +17,7 @@ from ocade_cli.plugin_catalog import entry_from_mapping
 
 
 def _entry(name: str, tier: str = "official"):
-    return entry_from_mapping({"name": name, "repo": "https://github.com/Carcc/hermes-official-plugins",
+    return entry_from_mapping({"name": name, "repo": "https://github.com/Carcc/ocade-official-plugins",
                                "sha": "a" * 40, "description": "d", "maintainer": "CARCC", "tier": tier,
                                "default": True}, name)
 
@@ -440,7 +440,7 @@ def test_a_version_spec_default_is_a_default_only_on_the_ocade_it_names(monkeypa
     key those cores would ignore). The verdict is requires_ocade's: an unknown version (a local build) passes."""
     from ocade_cli import plugins_manifest
     monkeypatch.setattr(plugins_manifest, "running_ocade_version", lambda: running)
-    entry = entry_from_mapping({"name": "weixin", "repo": "https://github.com/Carcc/hermes-official-plugins",
+    entry = entry_from_mapping({"name": "weixin", "repo": "https://github.com/Carcc/ocade-official-plugins",
                                 "sha": "a" * 40, "description": "d", "maintainer": "CARCC",
                                 "tier": "official", "default": ">=0.23.6"}, "weixin")
     assert entry.default is is_default

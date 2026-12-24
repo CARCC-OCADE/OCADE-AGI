@@ -81,7 +81,7 @@ function emptyEditor(kind: DesktopConnectionKind): EditorState {
   }
 }
 
-/** Dedupe key for a remote/cloud gateway URL: trim, drop trailing slashes, lowercase. */
+/** Dedupe key for a remote gateway URL: trim, drop trailing slashes, lowercase. */
 export function normalizeGatewayUrl(url: string): string {
   return url.trim().replace(/\/+$/, '').toLowerCase()
 }
@@ -116,7 +116,7 @@ export function sshCompositeKey(composite: string): string {
  * The renderer-side duplicate rule, mirrored by the main process
  * (normalizeConnectionInput enforces the same keys in the save path):
  *  - at most ONE local entry, ever;
- *  - remote/cloud entries are duplicates when their normalized URLs match;
+ *  - remote entries are duplicates when their normalized URLs match;
  *  - ssh entries are duplicates on user@host:port + remote profile.
  * Returns the existing entry the candidate collides with, or null.
  */
@@ -128,7 +128,7 @@ export function findDuplicateConnection(
     return connections.find(c => c.kind === 'local' && c.id !== editor.id) ?? null
   }
 
-  if (editor.kind === 'remote' || editor.kind === 'cloud') {
+  if (editor.kind === 'remote') {
     const key = normalizeGatewayUrl(editor.url)
 
     if (!key) {
@@ -138,7 +138,7 @@ export function findDuplicateConnection(
     return (
       connections.find(
         c =>
-          (c.kind === 'remote' || c.kind === 'cloud') && c.id !== editor.id && normalizeGatewayUrl(c.url || '') === key
+          c.kind === 'remote' && c.id !== editor.id && normalizeGatewayUrl(c.url || '') === key
       ) ?? null
     )
   }
@@ -198,8 +198,8 @@ function useRegistryChanges(
 
 /**
  * The connections registry section of Settings → Gateways: manage the named
- * agent sources (local runtime + any number of remote gateways / Ocade Cloud
- * instances / SSH hosts). Storage-level management — the active/primary
+ * agent sources (local runtime + any number of remote gateways and
+ * SSH hosts). Storage-level management — the active/primary
  * switchover UX is the connection-mode controls above this section.
  */
 interface ConnectionsRegistrySectionProps {
@@ -240,20 +240,20 @@ export function ConnectionsRegistrySection({ advanced, advancedCount = 0 }: Conn
 
   const remote = useRemoteSetup({
     host: 'registry',
-    enabled: editor?.kind === 'remote' || editor?.kind === 'cloud',
+    enabled: editor?.kind === 'remote',
     onNotice: notify,
     // The registry draft can sign in BEFORE it is saved: the login carries
     // the draft's identity so the main process settles the id the save will
     // reuse and writes the session into the jar the saved connection reads.
     // The kind/authMode gate in oauth-partition.ts decides WHICH jar that is:
-    // a cookie-auth remote draft gets its own; cloud and token drafts share
+    // a cookie-auth remote draft gets its own; token drafts share
     // the legacy jar, exactly what they resolve to after the save. Pin the
     // settled id into the draft so Save reuses it.
     oauthLoginIdentity: () => ({
       connectionId: editor?.id ?? null,
       label: editor?.label ?? '',
       kind: editor?.kind,
-      authMode: editor?.kind === 'cloud' ? 'oauth' : remoteAuthModeRef.current
+      authMode: remoteAuthModeRef.current
     }),
     onOAuthLoginSettled: settledId => {
       setEditor(prev => (prev && !prev.id ? { ...prev, id: settledId } : prev))
@@ -297,7 +297,7 @@ export function ConnectionsRegistrySection({ advanced, advancedCount = 0 }: Conn
     setDupeError(null)
     remote.reset({
       url: saved?.url || '',
-      authMode: next?.kind === 'cloud' ? 'oauth' : saved?.authMode || 'token',
+      authMode: saved?.authMode || 'token',
       tokenSet: saved?.tokenSet ?? false,
       tokenPreview: saved?.tokenPreview ?? null
     })
@@ -340,9 +340,9 @@ export function ConnectionsRegistrySection({ advanced, advancedCount = 0 }: Conn
           payload.id = editor.id
         }
 
-        if (editor.kind === 'remote' || editor.kind === 'cloud') {
+        if (editor.kind === 'remote') {
           payload.url = remote.payload.remoteUrl
-          payload.authMode = editor.kind === 'cloud' ? 'oauth' : remote.credentials.authMode
+          payload.authMode = remote.credentials.authMode
 
           if (editor.kind === 'remote' && remote.payload.remoteToken) {
             payload.token = remote.payload.remoteToken
@@ -511,8 +511,6 @@ export function ConnectionsRegistrySection({ advanced, advancedCount = 0 }: Conn
       for (const row of results) {
         if (row.ok) {
           notify({ title: row.label, message: row.detail || s.updateAllDone })
-        } else if (row.skipped && row.reason === 'cloud-managed') {
-          notify({ title: row.label, message: s.updateSkippedCloud })
         } else if (row.skipped && row.reason === 'darwin-drain-unsupported' && row.detail) {
           // A deliberate per-row skip (e.g. a macOS SSH remote whose running
           // serve Desktop cannot safely stop) — informational, not a failure.
@@ -526,10 +524,9 @@ export function ConnectionsRegistrySection({ advanced, advancedCount = 0 }: Conn
     } finally {
       setUpdatingAll(false)
     }
-  }, [bridge, s.updateAllDone, s.updateAllFailed, s.updateSkippedCloud])
+  }, [bridge, s.updateAllDone, s.updateAllFailed])
 
   const kindMeta: ConnectionKindMeta = {
-    cloud: { desc: s.kindCloudDesc, label: s.kindCloud },
     local: { desc: s.kindLocalDesc, label: s.kindLocal },
     remote: { desc: s.kindRemoteDesc, label: s.kindRemote },
     ssh: { desc: s.kindSshDesc, label: s.kindSsh }

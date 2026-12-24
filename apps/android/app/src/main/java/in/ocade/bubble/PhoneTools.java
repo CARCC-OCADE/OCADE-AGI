@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.os.Build;
@@ -23,9 +25,80 @@ import org.json.JSONObject;
 final class PhoneTools {
     private final AccessibilityService service;
     private final List<AccessibilityNodeInfo> elements = new ArrayList<>();
+    private volatile boolean stopped;
 
     PhoneTools(AccessibilityService service) {
         this.service = service;
+    }
+
+    void stop() {
+        stopped = true;
+    }
+
+    void resume() {
+        stopped = false;
+    }
+
+    /** Waits in short pieces, so Stop never waits for it. */
+    private void pause(long ms) throws InterruptedException {
+        for (long left = ms; left > 0 && !stopped; left -= 50) Thread.sleep(Math.min(left, 50));
+    }
+
+    /** What the phone itself says about the element a step touches (see Guard). */
+    Guard.Facts facts(String name, JSONObject args) {
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        AccessibilityNodeInfo focus = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        String focused = focus == null ? "" : label(focus) + " " + (focus.getHintText() == null ? "" : focus.getHintText()) + " " + (focus.getViewIdResourceName() == null ? "" : focus.getViewIdResourceName());
+        AccessibilityNodeInfo target = null;
+        if (args.has("index") && args.optInt("index", -1) >= 0 && args.optInt("index") < elements.size()) target = elements.get(args.optInt("index"));
+        else if (args.has("x") && args.has("y")) target = at(args.optInt("x"), args.optInt("y"));
+        else if (name.equals("type_text")) target = focus;
+        if (target != null) target.refresh(); // judged by what it says now, not when the screen was read
+        boolean secret = target != null && target.isPassword();
+        return new Guard.Facts(target == null ? "" : label(target) + (name.equals("type_text") && target.getHintText() != null ? " " + target.getHintText() : ""), root == null ? "" : appName(String.valueOf(root.getPackageName())), focused, secret);
+    }
+
+    /** The words on an element, or on what it contains: a button's label often sits on a child. */
+    private static String label(AccessibilityNodeInfo node) {
+        if (node.isPassword()) return "password";
+        String own = words(node);
+        if (!own.isEmpty()) return own;
+        StringBuilder inside = new StringBuilder();
+        for (int i = 0; i < node.getChildCount() && inside.length() < 120; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) inside.append(label(child)).append(' ');
+        }
+        return inside.toString().trim();
+    }
+
+    /** An icon button often has an empty text and its name in the description. */
+    private static String words(AccessibilityNodeInfo node) {
+        CharSequence text = node.getText() != null && node.getText().length() > 0 ? node.getText() : node.getContentDescription();
+        return text == null ? "" : text.toString();
+    }
+
+    private AccessibilityNodeInfo at(int x, int y) {
+        AccessibilityNodeInfo best = null;
+        long area = Long.MAX_VALUE;
+        Rect r = new Rect();
+        for (AccessibilityNodeInfo node : elements) {
+            node.getBoundsInScreen(r);
+            long size = (long) r.width() * r.height();
+            if (r.contains(x, y) && size < area) {
+                best = node;
+                area = size;
+            }
+        }
+        return best;
+    }
+
+    private String appName(String packageName) {
+        PackageManager pm = service.getPackageManager();
+        try {
+            return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString().toLowerCase(Locale.ROOT);
+        } catch (PackageManager.NameNotFoundException e) {
+            return packageName;
+        }
     }
 
     /** Runs one tool; returns {ok, output}. */
@@ -39,7 +112,7 @@ final class PhoneTools {
                 case "press": return ok(press(args.getString("key")));
                 case "open_app": return ok(openApp(args.getString("name")));
                 case "wait":
-                    Thread.sleep((long) (Math.min(args.optDouble("seconds", 1), 10) * 1000));
+                    pause((long) (Math.min(args.optDouble("seconds", 1), 10) * 1000));
                     return ok("waited");
                 default: return new Object[] {false, "unknown tool " + name};
             }
@@ -72,8 +145,8 @@ final class PhoneTools {
     private void walk(AccessibilityNodeInfo node, StringBuilder out, int depth) {
         if (node == null || depth > 40 || elements.size() >= 200) return;
         if (node.isVisibleToUser()) {
-            CharSequence text = node.getText() != null ? node.getText() : node.getContentDescription();
-            boolean useful = (text != null && text.length() > 0) || node.isClickable() || node.isEditable() || node.isCheckable();
+            String text = node.isPassword() ? "(the person types here: password)" : words(node);
+            boolean useful = !text.isEmpty() || node.isClickable() || node.isEditable() || node.isCheckable();
             if (useful) {
                 Rect r = new Rect();
                 node.getBoundsInScreen(r);
@@ -81,7 +154,7 @@ final class PhoneTools {
                     elements.add(node);
                     String kind = node.getClassName() == null ? "View" : node.getClassName().toString().replaceAll(".*\\.", "");
                     out.append('[').append(elements.size() - 1).append("] ").append(kind)
-                        .append(" '").append(text == null ? "" : text.toString().replace('\n', ' ')).append("' (")
+                        .append(" '").append(text.replace('\n', ' ')).append("' (")
                         .append(r.centerX()).append(',').append(r.centerY()).append(')');
                     if (node.isEditable()) out.append(" editable");
                     if (node.isCheckable()) out.append(node.isChecked() ? " on" : " off");
@@ -151,7 +224,7 @@ final class PhoneTools {
             @Override public void onCancelled(GestureDescription d) { latch.countDown(); }
         }, null);
         latch.await(5, TimeUnit.SECONDS);
-        Thread.sleep(400);
+        pause(250);
         return done[0];
     }
 
@@ -179,14 +252,27 @@ final class PhoneTools {
         String wanted = name.trim().toLowerCase(Locale.ROOT);
         ResolveInfo best = null;
         for (ResolveInfo info : pm.queryIntentActivities(launcher, 0)) {
-            String label = info.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
-            if (label.equals(wanted)) { best = info; break; }
-            if (best == null && label.contains(wanted)) best = info;
+            String label = info.loadLabel(pm).toString().toLowerCase(Locale.ROOT), english = englishLabel(pm, info).toLowerCase(Locale.ROOT);
+            if (label.equals(wanted) || english.equals(wanted)) { best = info; break; }
+            if (best == null && (label.contains(wanted) || english.contains(wanted))) best = info;
         }
         if (best == null) throw new IllegalArgumentException("no app named " + name + " is installed");
         Intent open = pm.getLaunchIntentForPackage(best.activityInfo.packageName);
         if (open == null) throw new IllegalStateException(name + " cannot be opened");
         service.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         return "opened " + best.loadLabel(pm);
+    }
+
+    /** The app's name in English: the model may say "Settings" on a phone that shows सेटिंग. */
+    private String englishLabel(PackageManager pm, ResolveInfo info) {
+        int id = info.activityInfo.labelRes != 0 ? info.activityInfo.labelRes : info.activityInfo.applicationInfo.labelRes;
+        if (id == 0) return "";
+        try {
+            Configuration english = new Configuration(service.getResources().getConfiguration());
+            english.setLocale(Locale.ENGLISH);
+            return service.createPackageContext(info.activityInfo.packageName, 0).createConfigurationContext(english).getText(id).toString();
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException e) {
+            return ""; // removed a moment ago, or its texts cannot be read: the name on the screen still counts
+        }
     }
 }

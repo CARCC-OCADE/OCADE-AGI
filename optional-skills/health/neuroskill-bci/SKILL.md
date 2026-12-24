@@ -2,6 +2,7 @@
 name: neuroskill-bci
 description: "Use live BCI cognitive and mood state from NeuroSkill."
 platforms: [linux, macos, windows]
+author: OCADE
 version: 1.0.0
 license: MIT
 metadata:

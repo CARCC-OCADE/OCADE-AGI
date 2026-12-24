@@ -2,7 +2,6 @@ import { atom } from 'nanostores'
 
 import { translateNow } from '@/i18n'
 import { gatewayRefusalDetail, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { isTimeoutError } from '@/lib/with-timeout'
 import { type ErrorToastCategory, recordFriction } from '@/store/desktop-metrics'
 import { requestBackendRestart, requestRoute } from '@/store/recovery-requests'
@@ -226,8 +225,7 @@ const ERROR_SUMMARIES: ErrorSummaryRule[] = [
     category: 'rpc_out_of_sync',
     test: msg => isOutOfSyncRpcParams(msg),
     summarize: () => translateNow('notifications.errors.rpcOutOfSync'),
-    // A Webapp served by Ocade Cloud has no updater: reloading picks up the agent's new app.
-    action: () => (servedByOcadeCloud() ? RECOVERY_ACTIONS.reload() : RECOVERY_ACTIONS.openUpdates())
+    action: () => RECOVERY_ACTIONS.openUpdates()
   },
   {
     category: 'restart_required',

@@ -30,7 +30,6 @@ export interface ConnectorCardTranslations {
   authorizedToolsUnavailable: string
   required: string
   namedAccount: (app: string, alias: string) => string
-  renameAccount: string
   directory: ConnectorDirectoryTranslations
 }
 
@@ -45,30 +44,4 @@ export interface ConnectorDirectoryTranslations {
   finishInBrowser: string
   /** A tile whose sign-in failed; clicking it starts the same sign-in again. */
   signInFailed: string
-}
-
-export interface ConnectorAccountsTranslations {
-  heading: string
-  count: (count: number) => string
-  addAnother: string
-  aliasLabel: string
-  aliasHint: string
-  aliasInvalid: string
-  aliasTaken: string
-  add: string
-  rename: string
-  renameLabel: (name: string) => string
-  renameGone: string
-  remove: string
-  removeTitle: (app: string, name: string) => string
-  removeBody: string
-  retiredCount: (count: number) => string
-  status: {
-    expired: string
-    failed: string
-    inactive: string
-    pending: string
-    retired: string
-    revoked: string
-  }
 }

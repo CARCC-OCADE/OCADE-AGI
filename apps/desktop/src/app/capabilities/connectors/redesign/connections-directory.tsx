@@ -1,10 +1,11 @@
 import './connections.css'
 
-import { memo, type ReactNode, useDeferredValue, useMemo } from 'react'
+import { memo, useDeferredValue, useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ConnectorLogo } from '@/components/ui/connector-logo'
+import { useI18n } from '@/i18n'
 import { connectorIconUrl } from '@/lib/connector-tools'
 import { cn } from '@/lib/utils'
 
@@ -32,25 +33,21 @@ export interface ConnectorAppRowProps {
   card: ConnectorCardModel
   onCta: (card: ConnectorCardModel) => void
   onOpen: (card: ConnectorCardModel) => void
-  onPrefetch?: (card: ConnectorCardModel) => void
 }
 
 /** One app line: the 50px mark, a name and one clipped description, then its action. */
-export const ConnectorAppRow = memo(function ConnectorAppRow({ busy, card, onCta, onOpen, onPrefetch }: ConnectorAppRowProps) {
+export const ConnectorAppRow = memo(function ConnectorAppRow({ busy, card, onCta, onOpen }: ConnectorAppRowProps) {
   const copy = useConnectionsCopy()
   const kind = cardCtaKind(card)
   const category = categoryOfCard(card)
-  const description =
-    card.description?.trim() ||
-    (category === 'other' ? copy.sections.other : copy.categories[category].subtitle)
+  const description = category === 'other' ? copy.sections.other : copy.categories[category].subtitle
   const label = busy ? copy.card.waiting : copy.card[kind]
 
   return (
-    <div className="conn-app-row" onMouseEnter={() => onPrefetch?.(card)}>
+    <div className="conn-app-row">
       <button
         className="conn-app-trigger"
         onClick={() => onOpen(card)}
-        onFocus={() => onPrefetch?.(card)}
         type="button"
       >
         <span className="conn-logo-tile">
@@ -154,12 +151,10 @@ export interface ConnectionsDirectoryRedesignProps {
   hostedFailed?: boolean
   loading?: boolean
   mode: ConnectionInterfaceMode
-  notices?: ReactNode
   onAddServer?: () => void
   onCtaClick: (card: ConnectorCardModel) => void
   onFilterChange: (next: ConnectionsFilterState) => void
   onOpenCard: (card: ConnectorCardModel) => void
-  onPrefetch?: (card: ConnectorCardModel) => void
   onRetryHosted?: () => void
   onSelectCategory: (category: ConnectionCategoryId) => void
 }
@@ -178,22 +173,24 @@ export function ConnectionsDirectoryRedesign({
   hostedFailed = false,
   loading = false,
   mode,
-  notices,
   onAddServer,
   onCtaClick,
   onFilterChange,
   onOpenCard,
-  onPrefetch,
   onRetryHosted,
   onSelectCategory
 }: ConnectionsDirectoryRedesignProps) {
   const copy = useConnectionsCopy()
+  const { t } = useI18n()
   const deferredQuery = useDeferredValue(filter.query)
+
   const sections = useMemo(
     () => groupCardsForMainPage(cards, mode, deferredQuery === filter.query ? filter : { ...filter, query: deferredQuery }),
     [cards, mode, filter, deferredQuery]
   )
+
   const showSkeleton = loading && cards.length === 0
+
   const addAction =
     onAddServer === undefined ? undefined : (
       <Button
@@ -216,8 +213,6 @@ export function ConnectionsDirectoryRedesign({
           <p className="conn-subtitle">{copy.page.subtitle}</p>
         </header>
       )}
-
-      {notices ? <div className="conn-notices">{notices}</div> : null}
 
       {hostedFailed ? (
         <div className="conn-banner conn-banner-error" role="alert">
@@ -246,6 +241,12 @@ export function ConnectionsDirectoryRedesign({
 
       {showSkeleton ? (
         <DirectorySkeleton />
+      ) : cards.length === 0 ? (
+        hostedFailed ? null : (
+          <div className="conn-empty">
+            <p className="conn-empty-body">{t.connectorsPage.page.emptyTitle}</p>
+          </div>
+        )
       ) : sections.length === 0 ? (
         <DirectoryEmpty
           filter={filter}
@@ -286,7 +287,6 @@ export function ConnectionsDirectoryRedesign({
                           key={cardKey(card)}
                           onCta={onCtaClick}
                           onOpen={onOpenCard}
-                          onPrefetch={onPrefetch}
                         />
                       ))}
                     </div>

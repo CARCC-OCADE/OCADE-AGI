@@ -15,8 +15,6 @@ CARCC operates `ocade.in` and its subdomains. The ones OCADE uses:
 |---|---|
 | [ocade.in](https://ocade.in/) | Investor page, documentation and desktop web app |
 | `releases.ocade.in` | Release artifacts: Desktop packages and updates, the Termux APT repository, installer mirrors |
-| [portal.nousresearch.com](https://portal.nousresearch.com/) | Nous Portal: account sign-in, subscriptions, billing |
-| `inference-api.nousresearch.com` | The Nous inference API OCADE calls when you use the Nous provider (no web page) |
 
 Outside `ocade.in`:
 
@@ -57,4 +55,4 @@ If an installer, download, image, or "portal" is hosted anywhere other than the 
 3. **Check the host name** against the rule above: if it is not `ocade.in` or a subdomain of it, and not one of the accounts listed here, it isn't ours.
 4. Optionally flag it in the CARCC Discord or an issue so others see it, but note that impersonation campaigns are external abuse: they're handled by platform reports, not code changes.
 
-OCADE is MIT-licensed and free to self-host. Nobody legitimate will ever ask you to pay for the open-source agent itself, claim "your account has credits waiting", or DM you an alternate download link.
+Nobody legitimate will ever ask you to pay for the agent itself, claim "your account has credits waiting", or DM you an alternate download link.

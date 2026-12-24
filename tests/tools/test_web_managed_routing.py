@@ -10,8 +10,6 @@ import httpx
 
 @pytest.fixture
 def local_gateway(monkeypatch):
-    from tools import managed_tool_gateway
-
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -39,12 +37,10 @@ def local_gateway(monkeypatch):
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "test-nous-token")
+    monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "test-gateway-token")
     monkeypatch.setenv("PERPLEXITY_GATEWAY_URL", base + "/perplexity")
     monkeypatch.setenv("FIRECRAWL_GATEWAY_URL", base)
     monkeypatch.setenv("PERPLEXITY_BASE_URL", base + "/direct")
-    # Only entitlement is stubbed: route and credential resolution remain real.
-    monkeypatch.setattr(managed_tool_gateway, "managed_nous_tools_enabled", lambda **kw: True)
 
     # CI omits the firecrawl extra; stand in for the SDK, still over real HTTP.
     class FirecrawlSDK:
@@ -71,11 +67,11 @@ def local_gateway(monkeypatch):
 @pytest.mark.parametrize(
     "selection,direct_key,expected_paths",
     [
-        ({"backend": "nous"}, False, ["/perplexity/search", "/v2/search"]),
-        ({"backend": "nous"}, True, ["/direct/search"]),
-        ({"backend": "nous", "search_backend": "perplexity"}, True, ["/direct/search"]),
+        ({"backend": "gateway"}, False, ["/perplexity/search", "/v2/search"]),
+        ({"backend": "gateway"}, True, ["/direct/search"]),
+        ({"backend": "gateway", "search_backend": "perplexity"}, True, ["/direct/search"]),
         ({"search_backend": "perplexity"}, False, []),
-        ({"backend": "nous", "search_backend": "perplexity"}, False, []),
+        ({"backend": "gateway", "search_backend": "perplexity"}, False, []),
         ({"backend": "perplexity"}, False, []),
         ({"backend": "firecrawl", "search_backend": "perplexity"}, False, []),
         ({}, False, ["/perplexity/search", "/v2/search"]),
@@ -99,7 +95,7 @@ def test_only_managed_search_may_use_billed_fallback(
         monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
     register_all_web_providers()
     expected = [
-        (path, "Bearer test-direct-key" if path == "/direct/search" else "Bearer test-nous-token")
+        (path, "Bearer test-direct-key" if path == "/direct/search" else "Bearer test-gateway-token")
         for path in expected_paths
     ]
     for attempt in (1, 2):
@@ -121,33 +117,81 @@ def test_only_managed_search_may_use_billed_fallback(
 
 def test_managed_search_without_identity_names_the_gateway(monkeypatch, tmp_path, local_gateway):
     from ocade_cli.config import atomic_config_write
-    from tools import managed_tool_gateway, web_tools
+    from tools import web_tools
     from tests.tools.conftest import register_all_web_providers
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    atomic_config_write(tmp_path / "config.yaml", {"web": {"backend": "nous", "keyless_rescue": False}})
+    atomic_config_write(tmp_path / "config.yaml", {"web": {"backend": "gateway", "keyless_rescue": False}})
     monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
     monkeypatch.delenv("TOOL_GATEWAY_USER_TOKEN", raising=False)
-    monkeypatch.setattr(managed_tool_gateway, "managed_nous_tools_enabled", lambda **kw: False)
     register_all_web_providers()
 
     error = json.loads(web_tools.web_search_tool("local fixture", limit=3))["error"]
-    assert "no usable Nous identity" in error and "ocade tools" in error
+    assert "tool gateway is not configured" in error and "ocade tools" in error
     assert "PERPLEXITY_API_KEY" not in error
     assert local_gateway == []
 
 
-def test_unentitled_managed_search_gets_fast_search_but_no_billed_fallback(monkeypatch, tmp_path, local_gateway):
+def test_managed_primary_failure_without_a_firecrawl_gateway_is_not_rerouted(monkeypatch, tmp_path, local_gateway):
+    """No Firecrawl gateway and no keyless rescue: the managed Perplexity failure is the answer."""
     from ocade_cli.config import atomic_config_write
-    from tools import managed_tool_gateway, web_tools
+    from tools import web_tools
     from tests.tools.conftest import register_all_web_providers
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    atomic_config_write(tmp_path / "config.yaml", {"web": {"backend": "nous", "keyless_rescue": False}})
+    atomic_config_write(tmp_path / "config.yaml", {"web": {"backend": "gateway", "keyless_rescue": False}})
     monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
-    monkeypatch.setattr(managed_tool_gateway, "managed_nous_tools_enabled", lambda **kw: False)
+    monkeypatch.delenv("FIRECRAWL_GATEWAY_URL", raising=False)
     register_all_web_providers()
 
-    # The fixture 503s the Perplexity route; an entitled caller would then be served by /v2/search.
     assert json.loads(web_tools.web_search_tool("local fixture", limit=3))["success"] is False
     assert [(path, body.get("search_type")) for path, _, body in local_gateway] == [("/perplexity/search", "fast")]
+
+
+def test_perplexity_gateway_alone_autodetects_search_only_and_keeps_keyless_rescue(monkeypatch, tmp_path, local_gateway):
+    from ocade_cli.config import atomic_config_write
+    from plugins.web import keyless_mcp
+    from tools import web_tools
+    from tests.tools.conftest import register_all_web_providers
+
+    monkeypatch.setenv("OCADE_HOME", str(tmp_path))
+    atomic_config_write(tmp_path / "config.yaml", {"web": {"keyless_rescue": True}})
+    monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
+    monkeypatch.delenv("FIRECRAWL_GATEWAY_URL", raising=False)
+    rescued = {"success": True, "data": {"web": [{"title": "ring", "url": "https://ring.test", "description": "", "position": 1}]}}
+    monkeypatch.setattr(keyless_mcp, "search_with_failover", lambda *a, **kw: dict(rescued, data=dict(rescued["data"])))
+    register_all_web_providers()
+
+    assert web_tools.check_firecrawl_api_key() is False
+    assert web_tools._get_extract_backend() != "perplexity"
+    result = json.loads(web_tools.web_search_tool("local fixture", limit=3))
+    assert result["data"]["rescued_from"] == "perplexity"
+    assert [(path, body.get("search_type")) for path, _, body in local_gateway] == [("/perplexity/search", "fast")]
+
+
+def test_gateway_eligibility_follows_the_served_profile(monkeypatch, tmp_path, local_gateway):
+    """Multiplex A→B→A: only profile A's .env holds the gateway bearer; each profile answers from its own."""
+    from agent.secret_scope import set_multiplex_active
+    from gateway.run import _profile_runtime_scope
+    from tools import web_tools
+
+    root = tmp_path / ".ocade"
+    profile_a, profile_b = root / "profiles" / "a", root / "profiles" / "b"
+    for home, env in ((profile_a, "TOOL_GATEWAY_USER_TOKEN=token-a\n"), (profile_b, "")):
+        home.mkdir(parents=True)
+        (home / ".env").write_text(env)
+        (home / "config.yaml").write_text("web:\n  keyless_fallback: false\n")
+    (root / "config.yaml").write_text("")
+    monkeypatch.setenv("OCADE_HOME", str(root))
+    monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
+    monkeypatch.delenv("FIRECRAWL_GATEWAY_URL", raising=False)
+    set_multiplex_active(True)
+    try:
+        seen = []
+        for home in (profile_a, profile_b, profile_a):
+            with _profile_runtime_scope(home):
+                seen.append(web_tools._get_search_backend())
+    finally:
+        set_multiplex_active(False)
+    assert seen[0] == seen[2] == "perplexity"
+    assert seen[1] != "perplexity"

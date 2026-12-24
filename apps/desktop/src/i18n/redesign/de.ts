@@ -10,7 +10,7 @@ export const deRedesign: RedesignOverlay = {
     collectedMilestones:
       'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Routinen',
     sending:
-      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an Nous. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
+      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an den in der Konfiguration festgelegten Metrik-Endpunkt. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
     sendDesc:
       'Nur Zählwerte, einmal täglich mit einer zufälligen ID für diesen Agenten gesendet. Niemals Ihre Nachrichten, Dateien, Pfade oder Fehlertexte.',
     consentBody:
@@ -18,25 +18,12 @@ export const deRedesign: RedesignOverlay = {
     collectedActivity: 'Chats: Dauer, Ergebnis, Fehlertyp, aktive Zeit pro Tag'
   },
   connectorsPage: {
-    dialog: {
-      disconnectBody:
-        'Das Konto wird für alle Agenten getrennt, die dasselbe Nous-Konto verwenden, nicht nur für diesen Agenten. Sie können es jederzeit wieder verbinden.',
-      nousLine: 'Nous-Apps folgen Ihrem Konto, nicht dem Agenten.',
-      appSwitch: (name: string) => `Der Agent darf ${name} verwenden`,
-      rulesSignIn: 'Melden Sie sich an, um festzulegen, was der Agent hier darf.'
-    },
-    accounts: {
-      removeBody:
-        'Das verbundene Konto wird für alle Agenten entfernt, die dasselbe Nous-Konto verwenden, nicht nur für diesen Agenten. Ihre anderen Konten bleiben verbunden.'
-    },
     page: {
       noMatchBody: 'Keine Treffer. Fügen Sie Ihren eigenen MCP-Server hinzu, damit der Agent mehr Tools bekommt.'
     },
     tools: {
       summaryTitle: (name: string) => `Was der Agent mit ${name} tun darf`,
-      summaryPreviewTitle: (name: string) => `Was der Agent mit ${name} tun könnte, sobald Sie verbunden sind`,
-      goneBody:
-        'Der Agent kann ihn nicht mehr aufrufen. Die Zeile bleibt, bis Sie sie entfernen, damit nichts verschwindet.'
+      summaryPreviewTitle: (name: string) => `Was der Agent mit ${name} tun könnte, sobald Sie verbunden sind`
     }
   },
   common: {
@@ -65,8 +52,6 @@ export const deRedesign: RedesignOverlay = {
         `Meldet Sie von der gespeicherten Remote-Browser-Session ab und öffnet dann ${signInLabel}. Verwenden Sie den lokalen Rechner, um stattdessen zum integrierten Backend zu wechseln.`,
       remoteFailureHint:
         'Überprüfen Sie die Rechner-URL und die Anmeldung in den Rechnereinstellungen, oder wechseln Sie zum lokalen Rechner.',
-      cloudDownDescription:
-        'Der von Nous verwaltete Cloud-Agent, mit dem sich diese App verbindet, meldet einen Serverfehler. Er kann von hier aus nicht neu gestartet werden – prüfen Sie seinen Status, wechseln Sie zum lokalen Rechner oder wenden Sie sich an den Support.',
       signedInMessage: 'Wird mit dem Remote-Rechner neu verbunden…',
       signInToRemoteGateway: 'Am Remote-Rechner anmelden'
     }
@@ -115,10 +100,6 @@ export const deRedesign: RedesignOverlay = {
       titleSet: (title, queued) => `Chat-Titel gesetzt: ${title}${queued ? ' (wartet auf den Start des Chats)' : ''}`,
       titleCleared: 'Chat-Titel entfernt.'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'Damit laden Sie ein Debug-Paket in den internen Nous-Speicher hoch (kein öffentliches Paste). Es enthält Systeminfos (Betriebssystem, Versionen, Provider, welche API-Keys konfiguriert sind – niemals die Keys selbst) sowie vollständige Logs des Agenten, des OCADE-Dienstes und der Desktop-App (bis zu 512 KB je Datei), die sehr wahrscheinlich Gesprächsinhalte, Tool-Ausgaben und Dateipfade enthalten. Geheimnisse werden vor dem Upload geschwärzt. Das Paket ist nur für Nous-Mitarbeitende und freigeschaltete Discord-Moderatoren einsehbar und wird nach 14 Tagen automatisch gelöscht.'
   },
   keybinds: {
     categories: {
@@ -224,7 +205,7 @@ export const deRedesign: RedesignOverlay = {
     connections: {
       title: 'Registrierte Rechner',
       intro:
-        'Verwalten Sie dieses Gerät und jeden Rechner mit OCADE, den es über Remote-, SSH- oder Cloud-Verbindungen erreichen kann.',
+        'Verwalten Sie dieses Gerät und jeden Rechner mit OCADE, den es über Remote- oder SSH-Verbindungen erreichen kann.',
       stagedNote:
         'Jeder Rechner bleibt verbunden. Agenten, Chats, Nachrichten und Routinen bleiben auf ihrem Rechner, und Chats kann alle gleichzeitig anzeigen.',
       launchModeTitle: 'Beim Start zu Chats auf dem zuletzt verwendeten Rechner zurückkehren',
@@ -278,16 +259,11 @@ export const deRedesign: RedesignOverlay = {
         'Standardmäßig lokal. Verwenden Sie Remote, wenn diese App OCADE an einem anderen Ort ausführen soll. Verbinden Sie einen Rechner, um seine Agenten zu entdecken.',
       localTitle: 'Lokaler Rechner',
       localDesc: 'OCADE läuft auf diesem Computer.',
-      cloudDesc: 'Für Sie gehostet. Nichts zu installieren.',
       remoteDesc: 'OCADE auf einem Server, den Sie betreiben.',
       sshDesc: 'Mit einem Rechner über SSH verbinden.',
       remoteTitle: 'Remote-Rechner',
       remoteAuthHint:
         'Gehostete Rechner verwenden OAuth oder Benutzername und Passwort; selbst gehostete können ein Session-Token verwenden.',
-      cloudSavedTitle: 'Gespeicherte Cloud-Rechner',
-      cloudSavedDesc:
-        'Verwenden Sie einen gespeicherten Rechner, ohne Ihren Standard zu ändern. Melden Sie sich unten an, um Instanzen hinzuzufügen. Namen und Anmeldung verwalten Sie in der Liste der gespeicherten Verbindungen.',
-      cloudUseSaved: 'Rechner verwenden',
       probing: 'Authentifizierungsmethode dieses Rechners wird geprüft…',
       probeError:
         'Dieser Rechner ist noch nicht erreichbar. Prüfen Sie die URL – die Authentifizierungsmethode erscheint, sobald er antwortet.',
@@ -313,9 +289,7 @@ export const deRedesign: RedesignOverlay = {
       applyFailed: 'Rechnereinstellungen konnten nicht angewendet werden',
       saveFailed: 'Rechnereinstellungen konnten nicht gespeichert werden',
       webappHostTitle: 'OCADE-Rechner',
-      envOverrideTitle: 'Diese Verbindung wurde durch den Start von OCADE festgelegt.',
-      cloudSignedInDesc:
-        'Sie sind angemeldet. Wählen Sie unten einen Agenten; die Session wird automatisch aktualisiert.'
+      envOverrideTitle: 'Diese Verbindung wurde durch den Start von OCADE festgelegt.'
     },
     profileScope: {
       editsProfile: profile => `Änderungen auf dieser Seite gelten für den Agenten „${profile}“.`
@@ -357,18 +331,6 @@ export const deRedesign: RedesignOverlay = {
       appliesDesc:
         'Gilt für neue Chats. Verwenden Sie die Modellauswahl im Composer, um im aktiven Chat schnell zu wechseln.',
       mainAppliedMessage: model => `Neue Chats verwenden ${model}.`
-    },
-    billing: {
-      errors: {
-        remoteSpendingReconnect: (who: string) =>
-          `${who} Verbinden Sie sich unter Einstellungen -> Rechner erneut, um dieses Gerät neu zu autorisieren.`,
-        sessionRevoked: {
-          message: 'Ihre Session wurde abgemeldet. Melden Sie sich unter Einstellungen → Rechner erneut an.'
-        },
-        transport: {
-          message: 'Die Abrechnungsanfrage ist fehlgeschlagen, bevor sie OCADE erreicht hat.'
-        }
-      }
     },
     vault: {
       otpHint:
@@ -1034,16 +996,6 @@ export const deRedesign: RedesignOverlay = {
   },
   onboarding: {
     headerTitle: 'Richten wir Ihren Agenten ein'
-  },
-  freeTier: {
-    busyBody: wait =>
-      `OCADE konnte Ihre Anmeldung nicht abschließen, weil der Nous-Dienst ausgelastet ist. Versuchen Sie es in ${wait} erneut. Ihr Chat bleibt so lange erhalten.`,
-    unreachableBody:
-      'OCADE konnte den Nous-Dienst nicht erreichen, um Ihre Anmeldung abzuschließen. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut. Ihr Chat bleibt erhalten.',
-    setupFailed: {
-      locked:
-        'Dieser Chat kann ohne Anmeldung nicht fortgesetzt werden. Melden Sie sich an oder legen Sie ein kostenloses Nous-Konto an, um weiterzumachen.'
-    }
   },
   interfaceMode: {
     hint: 'Ändert, was angezeigt wird, nicht was der Agent kann.',

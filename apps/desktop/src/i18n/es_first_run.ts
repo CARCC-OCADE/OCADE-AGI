@@ -11,8 +11,6 @@ export const esFirstRun: FirstRunCopy = {
     model: 'Elige un modelo',
     ready: 'Tu modelo está listo.',
     providerNeeded: 'Conecta un proveedor o usa el modelo gratuito antes de enviar un mensaje.',
-    freeModel: 'Usar el modelo gratuito',
-    freeUnavailable: 'El modelo gratuito no está disponible aquí. Conecta un proveedor o elige uno más tarde.',
     providers: 'Conectar un proveedor',
     finish: 'Finalizar la configuración',
     skip: 'Omitir la configuración',

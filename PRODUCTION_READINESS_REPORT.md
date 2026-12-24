@@ -150,12 +150,12 @@ an explicit operational exception until a CARCC-owned index is provisioned.
 
 Primary proprietary LICENSE covers only exclusively owned original material. Inherited core
 MIT terms and mandatory third-party/font notices remain in force. New private-file helpers
-are explicitly scoped in PROPRIETARY_SCOPE.md; inherited calling files are not falsely
+are governed by LICENSE; inherited calling files are not falsely
 relicensed. No legally redundant mandatory license notice was identified for deletion.
 
 ## Acceptance calculation
 
-PROGRESS.md tracks 12 equally weighted acceptance groups. Only recoverable backup/local
+Acceptance uses 12 equally weighted acceptance groups. Only recoverable backup/local
 Git baseline is fully complete: 1/12 = 8.3%. Partial work is not counted as a complete group.
 This is a conservative verification percentage, not a subjective capability score.
 Launch requires complete source/privacy review, remaining advisories and implementation

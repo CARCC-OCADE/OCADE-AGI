@@ -104,7 +104,7 @@ class Scope:
     ``owner`` and ``can_administer`` are keyword-only. A local scope may omit them: the owner is
     the local person (the actor when it is a person, else :data:`LOCAL_OWNER`) and it may
     administer. A hosted scope must name both, as its identity verifier read them from a signed
-    claim; who administers is decided there (in Ocade Cloud: a personal agent's owner, and the
+    claim; who administers is decided there (for example a personal agent's owner, and the
     org's owners and admins for an agent owned by the org or a group), never here."""
 
     tenant: str

@@ -21,6 +21,16 @@ export async function studyPage(root, ctx) {
     try { localStorage.setItem(KEY, JSON.stringify(data)) } catch { say('This browser is out of space. Remove a large source.') }
   }
   const book = () => data.books[data.current] || data.books[0]
+  // Another tab changed the notebooks: take them in, so the next save here does not write over them.
+  const onStorage = e => {
+    if (!sourceList.isConnected) return removeEventListener('storage', onStorage)
+    if (e.key !== KEY) return
+    const { id } = book()
+    data.books = load().books
+    data.current = Math.max(0, data.books.findIndex(b => b.id === id))
+    drawAll()
+  }
+  addEventListener('storage', onStorage)
 
   const sourceList = el('ul', { className: 'study-sources', ariaLabel: 'Sources' })
   const answer = el('div', { className: 'study-answer', ariaLive: 'polite' })
@@ -68,7 +78,7 @@ export async function studyPage(root, ctx) {
     save(); drawSources()
   } })
   const paste = async () => {
-    const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source' })
+    const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source', long: true })
     if (text) { book().sources.push({ name: text.slice(0, 40) + (text.length > 40 ? '…' : ''), text: text.slice(0, MAX_TEXT) }); save(); drawSources() }
   }
 

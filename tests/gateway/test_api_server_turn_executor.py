@@ -41,23 +41,6 @@ async def test_live_api_turns_leave_the_default_pool_to_session_reads():
 
 
 @pytest.mark.asyncio
-async def test_cron_fire_body_keeps_contextvars_off_the_default_pool():
-    import contextvars
-
-    var = contextvars.ContextVar("probe_scope", default="unset")
-    var.set("profile-a")
-    seen = {}
-
-    def _fire(job, *, adapters, loop):
-        seen.update(job=job, scope=var.get(), adapters=adapters)
-        return "fired"
-
-    out = await api_runs.on_turn_executor(_fire, "job-1", adapters={"a": 1}, loop=asyncio.get_running_loop())
-    assert out == "fired"
-    assert seen["scope"] == "profile-a" and seen["job"] == "job-1" and seen["adapters"] == {"a": 1}
-
-
-@pytest.mark.asyncio
 async def test_adapter_disconnect_leaves_no_api_turn_thread_behind():
     from gateway.config import PlatformConfig
     from gateway.platforms.api_server import APIServerAdapter

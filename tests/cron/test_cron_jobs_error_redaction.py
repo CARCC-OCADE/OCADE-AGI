@@ -6,7 +6,7 @@ and get backed up or synced, so every write of raw failure text goes through the
 
 import pytest
 
-from cron.jobs import create_job, get_job, mark_job_run, note_fire_forward_failure
+from cron.jobs import create_job, get_job, mark_job_run
 
 # Built at runtime so no token-shaped literal sits in the tree.
 _KEY = "sk-" + "or-v1-" + "a1b2c3d4" * 8
@@ -103,13 +103,6 @@ def test_delivery_error_is_redacted_in_jobs_json(tmp_cron_dir):
 
     assert _KEY not in get_job(job["id"])["last_delivery_error"]
     assert _KEY not in _jobs_json(tmp_cron_dir)
-
-
-def test_fire_forward_failure_detail_is_redacted(tmp_cron_dir):
-    job = create_job(prompt="watch prices", schedule="every 1h")
-    assert note_fire_forward_failure(job["id"], _PROVIDER_ERROR) is True
-
-    assert _KEY not in get_job(job["id"])["last_fire_error"]["detail"]
 
 
 def test_ordinary_error_text_is_kept_verbatim(tmp_cron_dir):

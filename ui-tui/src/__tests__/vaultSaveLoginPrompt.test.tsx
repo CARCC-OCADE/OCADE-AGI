@@ -48,7 +48,7 @@ function mount(onReady: (identifier: string, password: string) => void, node?: R
   stdout.on('data', chunk => frames.push(chunk.toString()))
 
   const instance = renderSync(
-    node ?? <VaultSaveLoginPrompt cols={80} onReady={onReady} site="www.linkedin.com" t={DEFAULT_THEME} />,
+    node ?? <VaultSaveLoginPrompt cols={80} onReady={onReady} site="www.example.com" t={DEFAULT_THEME} />,
     {
       patchConsole: false,
       stdin: stdin as unknown as NodeJS.ReadStream,
@@ -67,7 +67,7 @@ describe('VaultSaveLoginPrompt (#109101)', () => {
     const { frames, instance } = mount(onReady)
 
     await settle()
-    expect(screenText(frames)).toContain('Save your www.linkedin.com login')
+    expect(screenText(frames)).toContain('Save your www.example.com login')
     expect(onReady).not.toHaveBeenCalled()
 
     instance.unmount()

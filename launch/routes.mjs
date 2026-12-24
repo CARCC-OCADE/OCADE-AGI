@@ -9,13 +9,29 @@ const APP_CSP =
 // The canvas frame (app/canvas.js): loaded sandboxed without allow-same-origin, it renders the page the app
 // posts to it. Its own policy allows inline code but no network, so a page cannot send anything anywhere.
 // MADEE sends libraries (three.js) as text with an import map, since this frame cannot fetch anything.
-const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>addEventListener('message', e => {
+// The policy has no word for peer connections, which could carry data out, so they are taken away before the page is
+// written. A frame inside the page would have fresh ones: it is removed before it can load.
+const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>(() => {
+  const { apply } = Reflect, { defineProperty } = Object, { observe } = MutationObserver.prototype, { remove, querySelectorAll, attachShadow } = Element.prototype
+  const { querySelectorAll: inRoot } = DocumentFragment.prototype, each = Array.prototype.forEach
+  const fix = (o, k, value) => { if (o && k in o) defineProperty(o, k, { value, writable: false, configurable: false }) }
+  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection', 'RTCIceGatherer', 'WebTransport']) fix(window, k)
+  const FRAMES = 'iframe, frame, object, embed, fencedframe'
+  const clean = root => apply(each, apply(root === document ? Document.prototype.querySelectorAll : inRoot, root, [FRAMES]), [f => apply(remove, f, [])])
+  const watch = root => { apply(observe, new Watcher(() => clean(root)), [root, { childList: true, subtree: true }]) }
+  const Watcher = MutationObserver
+  watch(document)
+  fix(Element.prototype, 'attachShadow', function (init) { const root = apply(attachShadow, this, [init]); watch(root); return root })
+  for (const o of [Element.prototype, ShadowRoot.prototype]) fix(o, 'setHTMLUnsafe')
+  fix(Document, 'parseHTMLUnsafe')
+})()
+addEventListener('message', e => {
   if (e.source !== parent || typeof e.data?.html !== 'string') return
   const libs = e.data.libs || {}, url = {}, imports = {}
   for (const k in libs) url[k] = URL.createObjectURL(new Blob([libs[k]], { type: 'text/javascript' }))
   for (const [spec, k] of Object.entries(e.data.imports || {})) if (url[k]) imports[spec] = url[k]
   const map = Object.keys(imports).length ? '<script type="importmap">' + JSON.stringify({ imports }) + '<' + '/script>' : ''
-  document.open(); document.write(map + e.data.html); document.close()
+  document.open(); document.write(map + e.data.html.replace(/shadowroot/gi, 'data-shadowroot')); document.close()
 }, { once: true })</script>`
 const CANVAS_CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals"
 // The docs link /docs/llms.txt (the llms.txt convention): a short map of the site for coding agents.
@@ -34,17 +50,40 @@ const ENGINE = {
   'ocade-compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
 }
 const RELEASES = 'https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/'
+// SHA-256 of the Android release key's certificate (public). Empty until the owner has made the key: apps/android/README.md.
+const ANDROID_KEYS = []
 const DOWNLOADS = {
   '/download/windows': RELEASES + 'OCADE-Companion-Windows.exe',
   '/download/macos': RELEASES + 'OCADE-Companion-macOS.zip',
   '/download/android': RELEASES + 'OCADE-Android.apk'
 }
+/** SHA256SUMS of the current downloads, as { file: hash }. The Connect screen shows it beside each download. */
+async function checksums() {
+  const response = await fetch(RELEASES + 'SHA256SUMS', { cf: { cacheTtl: 300 } }).catch(() => null)
+  const text = response?.ok ? await response.text() : ''
+  const sums = Object.fromEntries([...text.matchAll(/^([0-9a-f]{64}) [ *]([\w.-]+)$/gm)].map(([, hash, file]) => [file, hash]))
+  return Response.json(sums, { status: response?.ok ? 200 : 503, headers: { 'cache-control': response?.ok ? 'public, max-age=300' : 'no-store', 'x-content-type-options': 'nosniff' } })
+}
+const shortcutIcon = [{ src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png' }]
 const webManifest = JSON.stringify({
+  id: '/app',
   name: 'OCADE',
   short_name: 'OCADE',
+  description: 'Chat with OCADE and give your computer and phone tasks.',
   start_url: '/app',
   scope: '/',
   display: 'standalone',
+  launch_handler: { client_mode: 'navigate-existing' },
+  categories: ['productivity'],
+  shortcuts: [
+    { name: 'New chat', url: '/app#/online', icons: shortcutIcon },
+    { name: 'New task', url: '/app#/control', icons: shortcutIcon },
+    { name: 'Stop', description: 'Stop every task now', url: '/app#/stop', icons: shortcutIcon }
+  ],
+  share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data',
+    params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'files', accept: ['image/*', 'application/pdf', 'text/*', '.docx', '.xlsx', '.pptx', '.csv'] }] } },
+  // Web apps may only register names that start with web+; ocade:// belongs to the Companion and the Android app.
+  protocol_handlers: [{ protocol: 'web+ocade', url: '/app?open=%s' }],
   background_color: '#070b0a',
   theme_color: '#070b0a',
   icons: [
@@ -298,6 +337,15 @@ async function routeSite(request, env, url, ctx) {
   }
   if (/^\/(investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
+  if (path === '/mcp') return toolkit(request)
+  // A service returns here after sign-in. The code moves behind the #, where it reaches no log and no referrer;
+  // the signed-in app finishes the exchange (plugin-finish), so this page alone can do nothing with it.
+  if (path === '/plugins/callback') {
+    const back = new URLSearchParams()
+    for (const k of ['code', 'state', 'iss']) if (url.searchParams.get(k)) back.set(k, url.searchParams.get(k).slice(0, 4000))
+    if (!back.get('state')) back.set('state', '-')
+    return new Response(null, { status: 302, headers: { location: url.origin + '/app#/apps/connected?' + back, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
+  }
   if (path === '/api/waitlist') return waitlist(request, env, url, SUPABASE)
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
   // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
@@ -316,12 +364,20 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
   if (path.startsWith('/s/')) return sharedPage(request, path.slice(3))
   if (path === '/canvas')
+    // cross-origin: the frame has no origin of its own, so Firefox refuses it under same-origin. It is an empty page
+    // and frame-ancestors still lets only this site show it.
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })
+      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
   if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
-  if (path === '/manifest.webmanifest')
+  if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
+  // Tells Android that the OCADE app and this site belong together, so the app shows ocade.in/app without an address bar.
+  if (path === '/.well-known/assetlinks.json')
+    return Response.json(ANDROID_KEYS.map(key => ({ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'in.ocade.bubble', sha256_cert_fingerprints: [key] } })), { headers: { 'cache-control': 'public, max-age=300' } })
+  if (path === '/download/checksums.json') return checksums()
+  // The service worker answers this inside the installed app; without it only the text of the share is lost.
+  if (path === '/share-target') return Response.redirect(url.origin + '/app#/online', 303)
   if (Object.hasOwn(DOWNLOADS, path)) return Response.redirect(DOWNLOADS[path], 302)
   // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
   if (
@@ -351,7 +407,7 @@ async function routeSite(request, env, url, ctx) {
     return
   }
   if (
-    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/robots.txt', '/sitemap.xml', '/site.webmanifest'].includes(path) ||
+    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml'].includes(path) ||
     path === '/portal.css' ||
     path.startsWith('/investor-assets/') ||
     ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)

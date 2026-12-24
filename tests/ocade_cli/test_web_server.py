@@ -1152,7 +1152,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         (``provider_configured: false``: nothing carried inference at boot) must follow at once, with
         the ``setup.ready`` broadcast, or the web chat stays gated on "need setup" until a restart
         (setup.status answers from the record)."""
-        from ocade_cli import free_tier_bootstrap as fb
+        from ocade_cli import setup_record as fb
 
         fb.reset_for_tests()
         monkeypatch.setattr("ocade_cli.model_cost_guard.expensive_model_warning", lambda *_a, **_k: None)
@@ -1160,8 +1160,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         broadcasts = []
         monkeypatch.setattr(fb, "_broadcast", broadcasts.append)
         with fb._lock:
-            fb._record = fb.SetupRecord(provider_configured=False, inference_provider="", free_tier_account=False,
-                                        has_identity=False, other_providers=False)
+            fb._record = fb.SetupRecord(provider_configured=False, inference_provider="")
             fb._started = True
             fb._done.set()
         try:
@@ -1172,7 +1171,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             )
             assert resp.status_code == 200 and resp.json()["ok"] is True
             record = fb.current_record()
-            assert record.provider_configured is True and record.other_providers is True
+            assert record.provider_configured is True
             assert record.inference_provider == "custom"
             assert broadcasts == [record]
         finally:
@@ -1279,8 +1278,8 @@ CONFIG_SCHEMA = ProviderConfigSchema(
                     "pairing_id": "pair-restart-fails",
                     "poll_token": "poll-secret",
                     "suggested_username": "ocade_pair_restart_fails_bot",
-                    "deep_link": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
-                    "qr_payload": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
+                    "deep_link": "https://t.me/newbot/OcadeSetupBot/ocade_pair_restart_fails_bot",
+                    "qr_payload": "https://t.me/newbot/OcadeSetupBot/ocade_pair_restart_fails_bot",
                     "expires_at": "2027-05-18T00:00:00.000Z",
                 }
             assert method == "GET"
@@ -2416,7 +2415,6 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """Empty model list must return \"\" so the caller degrades gracefully."""
         from ocade_cli.models import pick_silent_default_model
 
-        assert pick_silent_default_model([], "nous") == ""
         assert pick_silent_default_model([], "") == ""
         assert pick_silent_default_model([], "openrouter") == ""
 
@@ -2794,20 +2792,11 @@ class TestNewEndpoints:
         """Each provider row carries a server-computed readiness `status`.
 
         Regression: the GUI pilled every zero-env-var row "Ready" — including
-        logged-out Nous Subscription rows, xAI TTS without Grok OAuth, and
+        xAI TTS without Grok OAuth and
         never-installed KittenTTS/Piper. The endpoint now reports the honest
         state so keyless ≠ ready.
         """
         from ocade_cli import tools_config
-        from ocade_cli.nous_account import NousPortalAccountInfo
-
-        # Logged out of Nous Portal → managed subscription rows need sign-in.
-        monkeypatch.setattr(
-            "ocade_cli.nous_subscription.get_nous_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
-                logged_in=False, source="none", fresh=False, paid_service_access=None
-            ),
-        )
         # No xAI credentials → the Grok OAuth-backed row needs sign-in.
         from ocade_cli import tools_config_post_setup
 
@@ -2826,48 +2815,11 @@ class TestNewEndpoints:
         # Genuinely-free keyless row stays Ready.
         assert by_name["Microsoft Edge TTS"]["status"] == "ready"
         # Keyless ≠ ready for gated rows:
-        assert by_name["Nous Subscription"]["status"] == "needs_auth"
         assert by_name["xAI TTS"]["status"] == "needs_auth"
         assert by_name["KittenTTS"]["status"] == "needs_setup"
         assert by_name["Piper"]["status"] == "needs_setup"
         # Keyed row with the key unset:
         assert by_name["ElevenLabs"]["status"] == "needs_keys"
-
-
-    def test_select_managed_nous_provider_reports_needs_nous_auth(self, monkeypatch):
-        """Selecting a managed Nous row while logged out flags needs_nous_auth.
-
-        Regression: the GUI PUT wrote browser.cloud_provider + use_gateway
-        but skipped the Portal entitlement handshake the CLI runs inline
-        (ensure_nous_portal_access) — so the row never activated and nothing
-        told the user to sign in. The endpoint now reports the entitlement
-        gap so the client can drive the existing Nous OAuth flow.
-        """
-        from ocade_cli.nous_account import NousPortalAccountInfo
-
-        monkeypatch.setattr(
-            "ocade_cli.nous_subscription.get_nous_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
-                logged_in=False, source="none", fresh=False, paid_service_access=None
-            ),
-        )
-
-        resp = self.client.put(
-            "/api/tools/toolsets/browser/provider",
-            json={"provider": "Nous Subscription (Browser Use cloud)"},
-        )
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["ok"] is True
-        assert data["needs_nous_auth"] is True
-        assert data["feature"] == "browser"
-        # The selection is still persisted — activation is what's gated.
-        # Managed rows store the single 'nous' provider string (the runtime
-        # maps it to the Browser Use cloud through the Nous Tool Gateway).
-        from ocade_cli.config import load_config
-        cfg = load_config()
-        assert cfg["browser"]["cloud_provider"] == "nous"
-        assert "use_gateway" not in cfg["browser"]
 
 
     # -- Web capability split (search vs extract backends) ------------------

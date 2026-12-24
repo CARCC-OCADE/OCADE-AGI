@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import threading
 
-from ocade_companion import team, tools
+import pytest
+
+from ocade_companion import agent, team, tools
 
 
 def test_parts_run_then_advisor_and_monitor(monkeypatch):
@@ -71,6 +73,7 @@ def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
     monkeypatch.setattr(agent, "_plan", plan)
     monkeypatch.setattr(agent, "call", lambda *a, **k: {})
     monkeypatch.setattr(agent.tools, "preview", lambda path: "same")
+    monkeypatch.setattr(agent.approve, "decide", lambda *a: "allow")
     monkeypatch.setattr(agent.tools, "run", lambda name, args: (True, "saved"))
     status, _ = agent.work("t", "id", "goal", run=None, log=lambda *_: None)
     texts = [[p.get("text", "") for p in c["parts"]] for c in sent[1:]]
@@ -81,8 +84,6 @@ def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
 
 def test_parts_that_share_a_resource_never_overlap(monkeypatch):
     """Ten workers run at once, but the two that both edit budget.docx take turns on it."""
-    import time
-
     active, peak, overlap = set(), [0], []
     guard = threading.Lock()
     parts = [{"goal": f"part {i}", "screen": False, "uses": ["Budget.docx"] if i < 2 else [f"file{i}"]} for i in range(10)]
@@ -96,7 +97,7 @@ def test_parts_that_share_a_resource_never_overlap(monkeypatch):
                 overlap.append(goal)
             active.add(goal)
             peak[0] = max(peak[0], len(active))
-        time.sleep(0.05)
+        threading.Event().wait(0.05)  # health: allow HX013 -- each part must take some time for overlaps to show
         with guard:
             active.discard(goal)
         return "done", role
@@ -149,6 +150,18 @@ def test_swarm_agents_never_take_the_persons_mouse(_settings, monkeypatch):
     assert tools.run("click", {"x": 1, "y": 1}) == (True, "clicked")  # a single agent still may
 
 
+def test_background_only_tasks_never_take_the_front_window_or_the_mouse(monkeypatch):
+    taken = []
+    for name in tools.SCREEN:
+        monkeypatch.setitem(tools.ACTIONS, name, lambda name=name, **_: taken.append(name) or "done")
+    tried = iter([{"functionCall": {"name": name, "args": {}}} for name in sorted(tools.SCREEN)] + [{"functionCall": {"name": "finish", "args": {"summary": "ok"}}}])
+    monkeypatch.setattr(agent, "_plan", lambda *_: {"role": "model", "parts": [next(tried)]})
+    monkeypatch.setattr(agent, "call", lambda *_a, **_k: {})
+    monkeypatch.setattr(agent.approve, "decide", lambda *_: "allow")
+    agent.run_task("t", {"id": "quiet", "goal": "g", "permission": "full", "background": True}, log=lambda *_: None)
+    assert taken == [] and "quiet" not in tools.QUIET
+
+
 def test_cursor_glides_to_the_control_invoke_pressed(_settings, monkeypatch):
     import json
 
@@ -183,6 +196,7 @@ class _Control:
     ControlTypeName = "ButtonControl"
     BoundingRectangle = _Rect()
     NativeWindowHandle = 77
+    keeps = True
 
     def GetTopLevelControl(self):
         return self
@@ -196,10 +210,12 @@ class _Control:
     def GetValuePattern(self):
         return self if self.patterns else None
 
-    def Invoke(self):
+    def Invoke(self, waitTime):
+        assert waitTime == 0  # the package would otherwise sleep half a second after every action
         self.done.append("invoke")
 
-    def SetValue(self, value):
+    def SetValue(self, value, waitTime):
+        self.Value = value if self.keeps else ""
         self.done.append(("set", value))
 
 
@@ -216,6 +232,24 @@ def test_controls_without_patterns_get_window_messages(monkeypatch):
     screen._act(full, "set", "x")
     assert full.done == [("set", "x")] and len(sent) == 2
     assert screen.target() == (150, 220)
+    full.keeps = False
+    with pytest.raises(RuntimeError, match="did not keep the text"):  # a value the app dropped is not a success
+        screen._act(full, "set", "y")
+    screen.target()
+
+
+def test_ordinary_windows_buttons_are_pressed_without_the_app_coming_forward(monkeypatch):
+    """Their own message, never UI Automation's Invoke or Toggle; a tick that did not change is not called done."""
+    from ocade_companion import screen
+
+    box = _Control("Ready")
+    box.ClassName, box.NativeWindowHandle, box.ToggleState = "WindowsForms10.BUTTON.app.0", 7, 0
+    box.GetTogglePattern = lambda: box
+    monkeypatch.setattr(screen, "_send", lambda control, message, text="": setattr(box, "ToggleState", 1) or True)
+    assert screen._press(box, "toggle", "", "CheckBox 'Ready'") == "toggle CheckBox 'Ready'" and box.done == []
+    monkeypatch.setattr(screen, "_send", lambda *_: True)
+    with pytest.raises(RuntimeError, match="did not change"):
+        screen._press(box, "toggle", "", "CheckBox 'Ready'")
 
 
 def test_every_swarm_role_has_its_own_colour():

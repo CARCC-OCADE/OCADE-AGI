@@ -50,7 +50,12 @@ function cipherKey() {
     .then((raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
   return aes;
 }
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+// Byte by byte: a paused chat (see chat() in index.ts) is too long to spread into one call.
+const b64 = (bytes: Uint8Array) => {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+};
 const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export async function seal(secret: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));

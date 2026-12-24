@@ -75,7 +75,6 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'user-guide/features/overview',
-        'user-guide/features/tool-gateway',
         {
           type: 'category',
           label: 'Core',
@@ -98,6 +97,7 @@ const sidebars: SidebarsConfig = {
             'user-guide/features/plugins',
             'user-guide/features/built-in-plugins',
             'user-guide/features/plugin-catalog',
+            'user-guide/features/app-plugins',
           ],
         },
         {
@@ -703,7 +703,6 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'integrations/index',
-        'integrations/nous-portal',
         'integrations/providers',
         'integrations/buzz',
         'integrations/nemo-relay',
@@ -719,7 +718,6 @@ const sidebars: SidebarsConfig = {
       label: 'Guides & Tutorials',
       collapsed: true,
       items: [
-        'guides/run-ocade-with-nous-portal',
         'guides/tips',
         'guides/secure-ocade-on-a-work-machine',
         'guides/local-llm-on-mac',
@@ -727,7 +725,6 @@ const sidebars: SidebarsConfig = {
         'guides/team-telegram-assistant',
         'guides/python-library',
         'guides/use-mcp-with-ocade',
-        'guides/manage-ocade-cloud-with-mcp',
         'guides/use-soul-with-ocade',
         'guides/use-voice-mode-with-ocade',
         'guides/automate-with-cron',
@@ -827,13 +824,11 @@ const sidebars: SidebarsConfig = {
             'developer-guide/browser-supervisor',
             'developer-guide/acp-internals',
             'developer-guide/cron-internals',
-            'developer-guide/chronos-managed-cron-contract',
             'developer-guide/egress-internals',
             'developer-guide/gateway-monitoring',
             'developer-guide/relay-connector-contract',
             'developer-guide/relay-shared-metrics',
             'developer-guide/streaming-tts',
-            'developer-guide/billing-lifecycle',
             'developer-guide/trajectory-format',
           ],
         },

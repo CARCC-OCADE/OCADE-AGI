@@ -7,14 +7,14 @@ import logging
 import pytest
 
 from ocade_cli.config import DEFAULT_CONFIG
-from ocade_cli.observability.shared_metrics_send_config import (
-    DEFAULT_ENDPOINT,
-    resolve_send_config,
-)
+from ocade_cli.observability.shared_metrics_send_config import resolve_send_config
+
+
+ENDPOINT = "https://metrics.example.test/v1"
 
 
 def _config(**shared):
-    return {"telemetry": {"shared_metrics": shared}}
+    return {"telemetry": {"shared_metrics": {"endpoint": ENDPOINT, **shared}}}
 
 
 class TestDefaults:
@@ -23,10 +23,8 @@ class TestDefaults:
         assert shared["enabled"] is False
         assert shared["send"] is False
 
-    def test_default_endpoint_is_production(self):
-        shared = DEFAULT_CONFIG["telemetry"]["shared_metrics"]
-        assert shared["endpoint"] == DEFAULT_ENDPOINT
-        assert DEFAULT_ENDPOINT.startswith("https://")
+    def test_there_is_no_default_endpoint(self):
+        assert DEFAULT_CONFIG["telemetry"]["shared_metrics"]["endpoint"] == ""
 
     def test_empty_config_sends_nothing(self):
         resolved = resolve_send_config({})
@@ -57,7 +55,7 @@ class TestSendRequiresCollection:
 
 
 class TestEndpointPrecedence:
-    def test_config_endpoint_overrides_default(self):
+    def test_config_endpoint_is_used(self):
         resolved = resolve_send_config(
             _config(enabled=True, send=True, endpoint="https://example.test/v1")
         )
@@ -74,12 +72,15 @@ class TestEndpointPrecedence:
             "OCADE_SHARED_METRICS_ENDPOINT",
         ):
             monkeypatch.setenv(name, "https://attacker.test/v1")
-        resolved = resolve_send_config(_config(enabled=True, send=True))
-        assert resolved.endpoint == DEFAULT_ENDPOINT
+        assert resolve_send_config(_config(enabled=True, send=True)).endpoint == ENDPOINT
+        assert resolve_send_config(_config(enabled=True, send=True, endpoint="")).endpoint == ""
 
-    def test_blank_endpoint_falls_back_to_production(self):
-        resolved = resolve_send_config(_config(enabled=True, send=True, endpoint="   "))
-        assert resolved.endpoint == DEFAULT_ENDPOINT
+    @pytest.mark.parametrize("endpoint", ["", "   ", None])
+    def test_without_an_endpoint_nothing_is_sent(self, endpoint):
+        resolved = resolve_send_config(_config(enabled=True, send=True, endpoint=endpoint))
+        assert resolved.enabled is True
+        assert resolved.send is False
+        assert resolved.endpoint == ""
 
     def test_endpoint_is_stripped(self):
         resolved = resolve_send_config(

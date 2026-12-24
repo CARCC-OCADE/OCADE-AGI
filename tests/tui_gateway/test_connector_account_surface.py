@@ -1,4 +1,4 @@
-"""Account-owned connector RPCs come only from the desktop Connectors page, so their gateway requests
+"""Account-owned connector RPCs come only from the desktop, so their gateway requests
 name the ``desktop`` surface even on a backend started without ``OCADE_DESKTOP`` (a URL, SSH-less or
 cloud backend the app attached to)."""
 
@@ -13,8 +13,7 @@ from tui_gateway import server
 def remote_backend(monkeypatch):
     monkeypatch.delenv("OCADE_DESKTOP", raising=False)
     monkeypatch.setattr("tools.connectors.connectors_available", lambda: True)
-    monkeypatch.setattr("tools.connectors.ensure_guest_identity", lambda: None)
-    monkeypatch.setattr("tools.connectors.managed.ensure_guest_identity", lambda: None)
+    monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "t")
     live._open.clear()
     yield
     live._open.clear()
@@ -25,27 +24,24 @@ def _dispatch(method, params):
 
 
 def test_account_reads_and_connects_name_the_desktop(remote_backend, monkeypatch):
-    from tools.connectors.gateway.errors import GatewayUnavailable
-
     agents = []
-
-    def read_tools(slug, *, client, refresh):
-        agents.append(user_agent())
-        raise GatewayUnavailable("gone", code="connector_not_found")
 
     class Client:
         def __init__(self, **_):
             pass
 
+        def list_connectors(self):
+            agents.append(user_agent())
+            return []
+
         def connections(self, names, **_):
             agents.append(user_agent())
             return {"results": [{"connector": n, "status": "active"} for n in names]}
 
-    monkeypatch.setattr("tools.connectors.portal.client.PortalConnectorClient.require_authentication", lambda self: None)
-    monkeypatch.setattr("tools.connectors.portal.tools_cache.read_tools", read_tools)
     monkeypatch.setattr("tools.connectors.gateway.client.ConnectorClient", Client)
 
-    assert _dispatch("connectors.tools", {"slug": "gmail", "refresh": False})["error"]["code"] == 4041
+    listed = _dispatch("connectors.list", {"owner": {"type": "account"}})
+    assert "result" in listed, listed
     connected = _dispatch("connectors.connect", {"owner": {"type": "account"}, "connectors": ["gmail"]})
     assert "result" in connected, connected
     assert user_agent().split(" (")[1].startswith("cli;")  # nothing leaks out of the request

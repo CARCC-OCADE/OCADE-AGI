@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
 import { ComposerStatusStack } from '@/app/chat/composer/status-stack'
-import { CreateAccountCard } from '@/app/chat/sidebar/portal/create-account-card'
 import { UsageStatsCard } from '@/app/chat/sidebar/portal/usage-stats-card'
 import { SharedMetricsConsentDialog } from '@/components/shared-metrics/consent-dialog'
 import { en } from '@/i18n/en'
@@ -21,10 +20,8 @@ import { $renameSplash } from '@/store/rename-splash'
 import { $sharedMetricsConsent, $sharedMetricsDetailsOpen, type SharedMetricsConsent } from '@/store/shared-metrics'
 import { $shellChoice } from '@/store/shell-variant'
 import { $usageStatsOfferPlace } from '@/store/usage-stats-offer'
-import { $visitorAccess } from '@/store/visitor-access'
 
 import { discoveryCopy } from './discovery-copy'
-import { firstTimeCopy } from './first-time-copy'
 import { NotificationBell } from './notification-tray'
 import { usageStatsCopy } from './usage-stats-copy'
 
@@ -79,7 +76,6 @@ function renderApp() {
         <div data-slot="new-session-split">
           <button type="button">New chat</button>
         </div>
-        <CreateAccountCard />
         <UsageStatsCard />
       </div>
       <ComposerStatusStack queue={null} sessionId="chat" />
@@ -125,8 +121,6 @@ afterEach(() => {
   $sharedMetricsDetailsOpen.set(false)
   $firstTimeSplash.set(null)
   $renameSplash.set(null)
-  $visitorAccess.set({ kind: 'open' })
-  vi.unstubAllGlobals()
 })
 
 describe('usage-stats offer placement', () => {
@@ -152,29 +146,6 @@ describe('usage-stats offer placement', () => {
     await waitFor(() => expect($sharedMetricsConsent.get()?.decided).toBe(true))
     expect(card()).toBeNull()
     expect(strip()).toBeNull()
-  })
-})
-
-describe('the sidebar’s foot while sign up is required', () => {
-  const account = firstTimeCopy('en').account
-
-  it('offers Create an Account first, and the usage-stats question only once sign up is behind them', async () => {
-    $visitorAccess.set({ kind: 'sign_up_required', signUpUrl: 'https://portal.example/sign-up' })
-    const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://ocade.example/#/', assign })
-    const first = renderApp()
-
-    const offer = await screen.findByRole('button', { name: name => name.startsWith(account.title) })
-    await waitFor(() => expect($sharedMetricsConsent.get()?.decided).toBe(false))
-    expect(card()).toBeNull()
-    fireEvent.click(offer)
-    expect(assign).toHaveBeenCalledTimes(1)
-    first.unmount()
-
-    $visitorAccess.set({ kind: 'open' })
-    renderApp()
-    await waitFor(() => expect(card()).not.toBeNull())
-    expect(screen.queryByRole('button', { name: name => name.startsWith(account.title) })).toBeNull()
   })
 })
 

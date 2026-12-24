@@ -115,30 +115,13 @@ export const en: Translations = {
     dismiss: "Dismiss",
     sharedMetricsTitle: "Help improve OCADE?",
     sharedMetricsBody:
-      "Shared metrics are bounded counters, never prompts, files, paths or error text. Sharing sends them to Nous once a day.",
+      "Shared metrics are bounded counters, never prompts, files, paths or error text. Sharing sends them to the endpoint in your config once a day.",
     sharedMetricsReaskBody:
       "Asking once more: an earlier version could save \"No thanks\" before you saw this question.",
-    sharedMetricsShare: "Share with Nous",
+    sharedMetricsShare: "Share metrics",
     sharedMetricsOff: "No thanks",
     sharedMetricsDetails: "Details",
     sharedMetricsSaveFailed: "Couldn't save your choice",
-    dashboardMovingMeta: "Legacy dashboard / Retirement",
-    dashboardMovingNotice: "This dashboard moves to the OCADE web app on {date}.",
-    dashboardMovingTitle: "Your dashboard is moving",
-    dashboardMovingBody:
-      "Your agents, chats, skills and routines come with you. Use the same sign-in.",
-    dashboardMovingMachineTitle: "Your cloud machine",
-    dashboardMovingMachineDetail: "Keep working in the new app",
-    dashboardMovingMachineReady: "Ready",
-    dashboardMovingMachineStarting: "Starting",
-    dashboardMovingMachineDown: "Offline",
-    dashboardMovingMachineNotAvailable: "Not available yet",
-    dashboardMovingMachineNotAvailableDetail:
-      "The web app is not on this machine yet",
-    dashboardMovingSettingsTitle: "Advanced settings",
-    dashboardMovingSettingsDetail: "Available in Agent settings",
-    dashboardMovingOpen: "Open in web app",
-    dashboardMovingLater: "Later",
   },
 
   // ── System page: Memory section ──
@@ -492,7 +475,7 @@ export const en: Translations = {
     hideFromSidebar: "Hide from sidebar",
     catalogHeading: "Plugin catalog",
     catalogHint:
-      "Curated, Nous-reviewed plugins pinned to exact commits. Install from here for supply-chain-safe versions.",
+      "Curated, reviewed plugins pinned to exact commits. Install from here for supply-chain-safe versions.",
     catalogSearchPlaceholder: "Search catalog...",
     catalogEmpty: "No catalog entries match.",
     catalogEmptyDocsLink: "Learn about OCADE plugins",
@@ -765,7 +748,7 @@ export const en: Translations = {
         "Share on X opens a pre-filled post in a new tab. Click Copy image first if you want the 1200×630 badge attached — X lets you paste it right into the tweet composer. Download PNG saves the file for use anywhere.",
       clipboard_unsupported:
         "Clipboard image copy not supported in this browser — use Download instead.",
-      tweet_text: "Just unlocked {tier_part}\"{name}\" in OCADE ☤",
+      tweet_text: "Just unlocked {tier_part}\"{name}\" in OCADE ◈",
     },
   },
 

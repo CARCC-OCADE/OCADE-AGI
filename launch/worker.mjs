@@ -1,5 +1,5 @@
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-  ['/', '/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'].map(p => `<url><loc>https://ocade.in${p}</loc></url>`).join('') + '</urlset>'
+  ['/', '/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves'].map(p => `<url><loc>https://ocade.in${p}</loc></url>`).join('') + '</urlset>'
 const login = '<button class="primary" data-login>Sign in with Google</button>'
 const pages = new Map([
   [
@@ -15,6 +15,8 @@ function harden(response) {
   if (response.status === 101) return response
   const hardened = new Response(response.body, response)
   hardened.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  // What the Permissions page offers, for this site only; everything else is off, also for anything embedded.
+  hardened.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), clipboard-write=(self), usb=(), payment=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()')
   hardened.headers.set('X-Content-Type-Options', 'nosniff')
   if (!hardened.headers.has('Referrer-Policy')) hardened.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   if (!(hardened.headers.get('Content-Security-Policy') || '').includes('frame-ancestors')) hardened.headers.set('X-Frame-Options', 'DENY')
@@ -56,7 +58,6 @@ async function handle(request, env, ctx) {
       headers['Cache-Control'] = 'public, max-age=3600'
       return serve(sitemap, 'application/xml')
     }
-    if (path === '/site.webmanifest') return serve(assets['/investor-assets/site.webmanifest'] && atob(assets['/investor-assets/site.webmanifest'][1]), 'application/manifest+json')
     if (path === '/') {
       headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
       headers['Content-Security-Policy'] =

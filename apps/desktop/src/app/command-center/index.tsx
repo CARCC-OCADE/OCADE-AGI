@@ -1,4 +1,3 @@
-import { useStore } from '@nanostores/react'
 import { compactNumber } from '@ocade/shared'
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -30,7 +29,6 @@ import { cn } from '@/lib/utils'
 import { getActionStatus, getLogs, getStatus, getUsageAnalytics, restartGateway, updateOcade } from '@/ocade'
 import type { ActionStatusResponse, AnalyticsResponse, SessionInfo, StatusResponse } from '@/ocade'
 import { upsertDesktopActionTask } from '@/store/activity'
-import { $cloudOwnsUpdates } from '@/store/cloud-updates'
 import { $pinnedSessionIds, pinSession, SIDEBAR_SESSIONS_PAGE_SIZE, unpinSession } from '@/store/layout'
 import { notify } from '@/store/notifications'
 import { $sessionProfilesTruncated, $sessions, sessionPinId } from '@/store/session'
@@ -126,12 +124,8 @@ function RowIconButton({
   )
 }
 
-/** The System card's Update button. Ocade Cloud updates its agents itself, so it has none there. */
+/** The System card's Update button. */
 function UpdateOcadeButton({ label, onClick }: { label: string; onClick: () => void }) {
-  if (useStore($cloudOwnsUpdates).backend) {
-    return null
-  }
-
   return (
     <Button onClick={onClick} size="xs" variant="textStrong">
       {label}

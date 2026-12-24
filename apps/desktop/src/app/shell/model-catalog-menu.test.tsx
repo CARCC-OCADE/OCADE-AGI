@@ -149,102 +149,6 @@ describe('the current row effort', () => {
   })
 })
 
-describe('usage-window plan rows', () => {
-  it('says a spent all-model allowance once, never as a note on every row', async () => {
-    getGlobalModelOptions.mockResolvedValue({
-      providers: [
-        {
-          authenticated: true,
-          models: ['example/model-b', 'example/model-free:free'],
-          name: 'Nous',
-          plan_usage: {
-            gauges: [{ label: 'day', left_fraction: 0, scope: 'all', style: 'red' }],
-            kind: 'usage_window'
-          },
-          slug: 'nous',
-          usage_free_models: ['example/model-free:free'],
-          usage_multipliers: { 'example/model-b': 3 }
-        }
-      ]
-    })
-    renderMenu({ model: 'example/model-free:free', provider: 'nous' })
-
-    await screen.findByText('Free')
-    // The gateway's multiplier in the old tag slot; no basis sent, so no basis line. A spent all-model
-    // allowance shows once under the provider, not on each row.
-    expect(screen.getByText('3×')).toBeTruthy()
-    expect(screen.queryByText(/1× =/)).toBeNull()
-    expect(screen.getByText('Daily limit reached', { exact: false })).toBeTruthy()
-    expect(screen.queryByText('used up')).toBeNull()
-  })
-
-  it('shows the basis line once and words a top-tier limit once, never per row', async () => {
-    getGlobalModelOptions.mockResolvedValue({
-      providers: [
-        {
-          authenticated: true,
-          models: ['example/model-b', 'example/model-a', 'example/model-free:free'],
-          name: 'Nous',
-          plan_usage: {
-            credits_pay: true,
-            gauges: [
-              { label: 'day', left_fraction: 0.5, scope: 'all', style: 'green' },
-              { label: 'top_tier', left_fraction: 0, scope: 'top_tier', style: 'red' }
-            ],
-            kind: 'usage_window'
-          },
-          slug: 'nous',
-          usage_basis: 'example/model-a',
-          usage_basis_name: 'Model A',
-          usage_free_models: ['example/model-free:free'],
-          usage_multipliers: { 'example/model-a': 1, 'example/model-b': 0.5 },
-          // Tier words: ignored.
-          usage_levels: { 'example/model-b': 'top_tier' }
-        }
-      ]
-    })
-    renderMenu({ model: 'example/model-free:free', provider: 'nous' })
-
-    await screen.findByText('0.5×')
-    expect(screen.getByText('1×')).toBeTruthy()
-    expect(screen.getAllByText('1× = Model A price')).toHaveLength(1)
-    expect(screen.queryByText('Large')).toBeNull()
-    expect(screen.queryByText('uses credits')).toBeNull()
-    expect(screen.getByText('· Large models now use your credits (pay as you go)', { exact: false })).toBeTruthy()
-  })
-})
-
-describe('usage-window plan sections', () => {
-  it('a pinned current model the catalog omits goes under Other models, never under Recommended', async () => {
-    getGlobalModelOptions.mockResolvedValue({
-      providers: [
-        {
-          authenticated: true,
-          models: ['example/model-a', 'example/model-b'],
-          name: 'Nous',
-          plan_usage: {
-            featured_model_ids: ['example/model-a'],
-            gauges: [{ label: 'day', left_fraction: 0.5, scope: 'all', style: 'green' }],
-            kind: 'usage_window'
-          },
-          slug: 'nous'
-        }
-      ]
-    })
-    renderMenu({ model: 'custom/model-x', provider: 'nous' })
-
-    const recommended = await screen.findByText('Recommended')
-    const other = screen.getByText('Other models')
-    const pick = screen.getByText(/model[- ]a/i)
-    const pinned = screen.getByText(/model[- ]x/i)
-    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-
-    expect(follows(recommended, pick)).toBe(true)
-    expect(follows(pick, other)).toBe(true)
-    expect(follows(other, pinned)).toBe(true)
-  })
-})
-
 describe('the reasoning-effort badge (#51833)', () => {
   it('renders the effort as its own Badge chip beside the name, never inside it', async () => {
     renderMenu({ effort: 'high', model: 'gemini-2.5-flash', provider: 'google' })
@@ -599,7 +503,7 @@ describe('the current model the catalog omits (#57534)', () => {
       providers: [{ models: ['openai/gpt-4o-mini'], name: 'OpenRouter', slug: 'openrouter' }]
     })
 
-    renderMenu({ model: 'qwen/qwen-2.5-72b-instruct', provider: 'nous' })
+    renderMenu({ model: 'qwen/qwen-2.5-72b-instruct', provider: 'xai-oauth' })
 
     await screen.findByText('GPT-4o-mini')
     expect(screen.queryByText('Qwen 2.5 72B Instruct')).toBeNull()
@@ -777,12 +681,12 @@ describe('the catalog renders per-model pricing', () => {
     getGlobalModelOptions.mockResolvedValue({
       providers: [
         {
-          models: ['anthropic/claude-sonnet-5', 'nous/hermes-4'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          models: ['anthropic/claude-sonnet-5', 'x-ai/grok-4'],
+          name: 'xAI Grok',
+          slug: 'xai-oauth',
           pricing: {
             'anthropic/claude-sonnet-5': { input: '$1.60', output: '$8.00', cache: '$0.16', free: false },
-            'nous/hermes-4': { input: 'free', output: 'free', cache: null, free: true }
+            'x-ai/grok-4': { input: 'free', output: 'free', cache: null, free: true }
           }
         }
       ]
@@ -799,20 +703,19 @@ describe('the catalog renders per-model pricing', () => {
     expect(screen.getByText('free')).not.toBeNull()
   })
 
-  it('shows $/Mtok input/output and the sale tag when the provider ships pricing', async () => {
+  it('shows $/Mtok input/output and the cached-read price when the provider ships pricing', async () => {
     getGlobalModelOptions.mockResolvedValue({
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'xAI Grok',
+          slug: 'xai-oauth',
           pricing: {
             'anthropic/claude-sonnet-5': {
               input: '$1.60',
               output: '$8.00',
               cache: '$0.16',
-              free: false,
-              discount_percent: 20
+              free: false
             }
           }
         }
@@ -822,18 +725,18 @@ describe('the catalog renders per-model pricing', () => {
     renderMenu()
 
     await screen.findByText('$1.60/$8.00')
-    expect(screen.queryByText('−20%')).not.toBeNull()
+    expect(screen.queryByText('·$0.16')).not.toBeNull()
   })
 
   it('renders a free label for free-tier models', async () => {
     getGlobalModelOptions.mockResolvedValue({
       providers: [
         {
-          models: ['nous/hermes-4'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          models: ['x-ai/grok-4'],
+          name: 'xAI Grok',
+          slug: 'xai-oauth',
           pricing: {
-            'nous/hermes-4': { input: 'free', output: 'free', cache: null, free: true }
+            'x-ai/grok-4': { input: 'free', output: 'free', cache: null, free: true }
           }
         }
       ]
@@ -849,8 +752,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'xAI Grok',
+          slug: 'xai-oauth',
           pricing: {
             'anthropic/claude-sonnet-5': {
               input: '$1.60',
@@ -876,8 +779,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5', 'anthropic/claude-sonnet-5-fast'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'xAI Grok',
+          slug: 'xai-oauth',
           pricing: {
             'anthropic/claude-sonnet-5-fast': {
               input: '$0.80',
@@ -900,8 +803,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous'
+          name: 'xAI Grok',
+          slug: 'xai-oauth'
         }
       ]
     })

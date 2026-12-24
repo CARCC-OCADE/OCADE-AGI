@@ -1,4 +1,4 @@
-# OCADE Desktop ☤
+# OCADE Desktop ◈
 
 
 
@@ -320,11 +320,11 @@ Before changing the app, read:
 
 
 
-Desktop supports a managed local backend, explicit remote gateways, and OCADE
+Desktop supports a managed local backend and explicit remote gateways
 
-Cloud connections. Remote and cloud modes use the same remote-capability path;
+over URL or SSH. Remote modes use the same remote-capability path;
 
-authentication and discovery differ, not the renderer feature model.
+authentication differs, not the renderer feature model.
 
 
 

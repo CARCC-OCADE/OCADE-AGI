@@ -92,8 +92,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const ribbon = el('div', { className: 'office-ribbon' })
 
   // ---------- persistence and undo ----------
-  let saveTimer
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(file), 400) }
+  const save = () => persist.soon()
   const snapshot = () => JSON.stringify({ sheets: book.sheets, names: book.names, active: book.sheets.indexOf(sheet) })
   const restore = s => { const o = JSON.parse(s); book.sheets = o.sheets; book.names = o.names; sheet = book.sheets[Math.min(o.active, book.sheets.length - 1)]; refresh() }
   /** Every edit goes through here: one undo step, recalculation, save, redraw. */
@@ -809,11 +808,13 @@ export function sheetEditor(root, ctx, file, persist) {
     openMenu(anchor, items.filter(Boolean))
     setTimeout(() => anchor.remove(), 100)
   }
-  const noteDialog = async () => { const t = await ask({ title: 'Note on ' + addr(sel.r, sel.c), input: 'Note', value: cell(sel.r, sel.c)?.n || '', ok: 'Save note' }); if (t != null) change(() => { const k = B.key(sel.r, sel.c); sheet.cells[k] = { ...(sheet.cells[k] || { v: '' }), n: t || undefined }; if (!t) delete sheet.cells[k].n }, 'Note') }
+  const noteDialog = async () => { const k = B.key(sel.r, sel.c); const t = await ask({ title: 'Note on ' + addr(sel.r, sel.c), input: 'Note', value: cell(sel.r, sel.c)?.n || '', ok: 'Save note' }); if (t != null) change(() => { sheet.cells[k] = { ...(sheet.cells[k] || { v: '' }), n: t || undefined }; if (!t) delete sheet.cells[k].n }, 'Note') }
   const dialog = (title, body, okLabel, onOk) => {
+    // The close event comes late: by then the person may be typing in the name box, so the buttons do not wait for it.
+    const done = () => { if (d.isConnected) { d.close(); d.remove(); keys.focus({ preventScroll: true }) } }
     const d = el('dialog', { className: 'office-dialog' }, el('h3', { textContent: title }), ...body,
-      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => d.close() }), el('button', { type: 'button', className: 'btn primary', textContent: okLabel, onclick: () => { if (onOk() !== false) d.close() } })))
-    d.onclose = () => { d.remove(); keys.focus({ preventScroll: true }) }
+      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => done() }), el('button', { type: 'button', className: 'btn primary', textContent: okLabel, onclick: () => { if (onOk() !== false) done() } })))
+    d.onclose = done
     document.body.append(d)
     d.showModal()
     return d
@@ -1042,8 +1043,8 @@ export function sheetEditor(root, ctx, file, persist) {
     tabs.replaceChildren(
       el('button', { type: 'button', className: 'sh-tab-add', ariaLabel: 'Add sheet', title: 'New sheet (Shift+F11)', textContent: '+', onclick: () => { const s = change(() => { const n = B.newSheet(B.uniqueName(book, 'Sheet' + (book.sheets.length + 1))); book.sheets.push(n); return n }, 'Add sheet'); switchSheet(s) } }),
       ...book.sheets.filter(s => !s.hidden).map(s => {
-        const b = el('button', { type: 'button', role: 'tab', className: 'sh-tab', ariaSelected: String(s === sheet), textContent: s.name, onclick: () => switchSheet(s),
-          ondblclick: () => renameSheet(s), oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [
+        const b = el('button', { type: 'button', role: 'tab', className: 'sh-tab', ariaSelected: String(s === sheet), textContent: s.name, onclick: e => (e.detail === 2 ? renameSheet(s) : switchSheet(s)), // Firefox sends no dblclick to a tab the first click redrew
+          oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [
             { text: 'Rename…', run: () => renameSheet(s) },
             { text: 'Duplicate', run: () => { const copyS = change(() => { const c = structuredClone(s); c.name = B.uniqueName(book, s.name + ' copy'); book.sheets.splice(book.sheets.indexOf(s) + 1, 0, c); return c }, 'Duplicate sheet'); switchSheet(copyS) } },
             { text: 'Move left', disabled: !book.sheets.indexOf(s), run: () => change(() => { const i = book.sheets.indexOf(s); [book.sheets[i - 1], book.sheets[i]] = [book.sheets[i], book.sheets[i - 1]] }, 'Move sheet') },
@@ -1150,7 +1151,9 @@ export function sheetEditor(root, ctx, file, persist) {
   computeHidden(); prep(); drawTabs(); drawCharts(); draw()
   setTimeout(() => keys.focus({ preventScroll: true }), 0)
   return {
-    destroy: () => { clearTimeout(saveTimer); persist(file) },
+    destroy() {},
+    busy: () => Boolean(editing),
+    settle: () => commit(null),
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }
   }

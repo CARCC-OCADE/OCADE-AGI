@@ -32,7 +32,7 @@ display:
 
 | Skin | Description | Agent branding | Visual character |
 |------|-------------|----------------|------------------|
-| `default` | Classic OCADE — gold and kawaii | `OCADE` | Warm gold borders, cornsilk text, kawaii faces in spinners. The familiar caduceus banner. Clean and inviting. |
+| `default` | Classic OCADE — gold and kawaii | `OCADE` | Warm gold borders, cornsilk text, kawaii faces in spinners. The OCADE mark in the banner. Clean and inviting. |
 | `ares` | War-god theme — crimson and bronze | `Ares Agent` | Deep crimson borders with bronze accents. Aggressive spinner verbs ("forging", "marching", "tempering steel"). Custom sword-and-shield ASCII art banner. |
 | `mono` | Monochrome — clean grayscale | `OCADE` | All grays — no color. Borders are `#555555`, text is `#c9d1d9`. Ideal for minimal terminal setups or screen recordings. |
 | `slate` | Cool blue — developer-focused | `OCADE` | Royal blue borders (`#4169e1`), soft blue text. Calm and professional. No custom spinner — uses default faces. |
@@ -46,7 +46,7 @@ display:
 
 The Desktop app lists your CLI skins next to its own themes in **Settings → Appearance**, with a few differences:
 
-- `default` (and `/skin default`) means the Desktop default theme, **Nous**. A stock `display.skin: default` therefore never repaints Desktop, and a runtime switch to `default` from the CLI/TUI or `config.yaml` moves a Desktop pick back to Nous.
+- `default` (and `/skin default`) means the Desktop default theme. A stock `display.skin: default` therefore never repaints Desktop, and a runtime switch to `default` from the CLI/TUI or `config.yaml` moves a Desktop pick back to that default.
 - The classic gold look is a separate Desktop theme named `classic` (**Classic OCADE**). Pick it in Appearance, or run `/skin classic`, `/skin gold` or `/skin ocade` in a Desktop chat. It follows the light/dark toggle: gold on navy in dark mode, the CLI's light-terminal goldenrod palette in light mode.
 - `classic` is a reserved Desktop theme name, like the other Desktop built-ins (`mono`, `slate`, …). A user skin file with one of those names keeps the Desktop palette there; its `customCSS` still applies.
 
@@ -102,8 +102,8 @@ Text strings used throughout the CLI interface.
 |-----|-------------|---------|
 | `agent_name` | Name shown in banner title and status display | `OCADE` |
 | `welcome` | Welcome message shown at CLI startup | `Welcome to OCADE! Type your message or /help for commands.` |
-| `goodbye` | Message shown on exit | `Goodbye! ☤` |
-| `response_label` | Label on the response box header | ` ☤ OCADE ` |
+| `goodbye` | Message shown on exit | `Goodbye! ◈` |
+| `response_label` | Label on the response box header | ` ◈ OCADE ` |
 | `prompt_symbol` | Symbol before the user input prompt (bare token, renderers add a trailing space) | `❯` |
 | `help_header` | Header text for the `/help` command output | `(^_^)? Available Commands` |
 
@@ -114,7 +114,7 @@ Text strings used throughout the CLI interface.
 | `tool_prefix` | string | Character prefixed to tool output lines in the CLI | `┊` |
 | `tool_emojis` | dict | Per-tool emoji overrides for spinners and progress (`{tool_name: emoji}`) | `{}` |
 | `banner_logo` | string | Rich-markup ASCII art logo (replaces the default OCADE_AGENT banner) | `""` |
-| `banner_hero` | string | Rich-markup hero art (replaces the default caduceus art) | `""` |
+| `banner_hero` | string | Rich-markup hero art (replaces the default OCADE mark) | `""` |
 | `customCSS` | string | Raw CSS injected into the desktop app and web dashboard while the skin is active (GUI surfaces only; ignored by the CLI/TUI). Capped at 32 KiB. | `""` |
 
 ## Custom skins
@@ -265,15 +265,6 @@ Find it on [pinokio.computer](https://pinokio.computer) and install with one cli
 
 ```bash
 npx -y ocade-mod
-```
-
-**Option 3 — Manual:**
-
-```bash
-git clone https://github.com/cocktailpeanut/hermes-mod.git
-cd ocade-mod/app
-npm install
-npm start
 ```
 
 ### Usage

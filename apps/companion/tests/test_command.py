@@ -1,15 +1,18 @@
 """The universal tools: a shell command and a local stdio MCP server."""
 
+import platform
 import sys
 import textwrap
 
 from ocade_companion import command, tools
 
+WINDOWS = platform.system() == "Windows"
+
 
 def test_run_command_runs_in_the_workspace(tmp_path):
     tools.use_workspace(str(tmp_path))
-    out = command.run_command("echo hello > made.txt && cat made.txt")
-    assert out.startswith("exit 0") and "hello" in out and (tmp_path / "made.txt").exists()
+    out = command.run_command("echo नमस्ते > made.txt; cat made.txt")  # bash and PowerShell
+    assert out.startswith("exit 0") and "नमस्ते" in out and (tmp_path / "made.txt").exists()
     assert command.run_command("exit 3").startswith("exit 3")
 
 
@@ -57,7 +60,7 @@ def test_a_terminal_task_runs_the_command_directly_and_reports_its_output(tmp_pa
     tools.use_workspace(str(tmp_path))
     reports = []
     monkeypatch.setattr(agent, "call", lambda route, body, token: reports.append((route, body)) or {})
-    task = {"id": "t1", "goal": "echo from-the-web", "scope": ["terminal:sh"]}
+    task = {"id": "t1", "goal": "echo from-the-web", "scope": ["terminal:cmd" if WINDOWS else "terminal:sh"]}
     status, out = agent.run_task("tok", task)
     assert status == "done" and "from-the-web" in out and out.startswith("exit 0")
     assert reports == [("report", {"task_id": "t1", "status": "done", "result": out})]

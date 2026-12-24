@@ -1,23 +1,16 @@
 import { queryClient } from '@/lib/query-client'
 import { readJson, writeJson } from '@/lib/storage'
 import { type ProfileScope, profileScopeKey } from '@/ocade'
-import { $freeTierStatus } from '@/store/free-tier'
 
 import type { LocalServerInput } from '../types'
 
-import { CONNECTOR_LIFETIMES, type ConnectorRead, CONNECTORS_QUERY_ROOT } from './keys'
+import { CONNECTORS_QUERY_ROOT } from './keys'
 
-export type PersistedRead = 'servers' | ConnectorRead
+export type PersistedRead = 'list' | 'servers'
 
-const persists = (read: PersistedRead): boolean => read === 'servers' || CONNECTOR_LIFETIMES[read].persist
-
-const STORAGE_PREFIX = 'ocade.connectors.v4.'
-
-const IDENTITY_KEY = 'ocade.connectors.identity.v4'
+const STORAGE_PREFIX = 'ocade.connectors.v5.'
 
 const PERSIST_MAX_BYTES = 256 * 1024
-
-type PersistedIdentity = 'guest' | 'signed-in'
 
 interface PersistedEntry {
   at: number
@@ -26,27 +19,11 @@ interface PersistedEntry {
 
 type PersistedValue = PersistedEntry['data']
 
-interface PersistedBlob {
-  catalog?: PersistedEntry
-  identity: PersistedIdentity
-  list?: PersistedEntry
-  servers?: PersistedEntry
-  tools?: Record<string, PersistedEntry>
-}
+type PersistedBlob = Partial<Record<PersistedRead, PersistedEntry>>
 
 const keyFor = (scopeKey: string) => `${STORAGE_PREFIX}${scopeKey}`
 
-const identityOf = (hasGuest: boolean): PersistedIdentity => (hasGuest ? 'guest' : 'signed-in')
-
-function currentIdentity(): PersistedIdentity | null {
-  const status = $freeTierStatus.get()
-
-  return status ? identityOf(status.has_guest) : readJson<PersistedIdentity>(IDENTITY_KEY)
-}
-
-const READS: ReadonlySet<PersistedValue> = new Set(Object.keys(CONNECTOR_LIFETIMES))
-
-function size(value: PersistedBlob | PersistedEntry): number {
+function size(value: PersistedEntry): number {
   try {
     return JSON.stringify(value)?.length ?? 0
   } catch {
@@ -54,39 +31,10 @@ function size(value: PersistedBlob | PersistedEntry): number {
   }
 }
 
-function readBlob(scopeKey: string): PersistedBlob | null {
+function readBlob(scopeKey: string): PersistedBlob {
   const blob = readJson<PersistedBlob>(keyFor(scopeKey))
 
-  if (!(blob instanceof Object) || Array.isArray(blob)) {
-    return null
-  }
-
-  return blob.identity === currentIdentity() ? blob : null
-}
-
-const SLOTS = {
-  catalog: 'catalog',
-  list: 'list',
-  servers: 'servers'
-} satisfies Partial<Record<PersistedRead, keyof PersistedBlob>>
-
-type SlotRead = keyof typeof SLOTS
-
-function entryOf(blob: PersistedBlob, read: PersistedRead, slug: string | undefined): PersistedEntry | undefined {
-  if (!persists(read)) {
-    return undefined
-  }
-
-  if (read === 'tools') {
-    return slug ? blob.tools?.[slug] : undefined
-  }
-
-  if (!(read in SLOTS)) {
-    return undefined
-  }
-
-  // SAFETY: guarded by `read in SLOTS` on the line above, and every slot holds a PersistedEntry.
-  return blob[SLOTS[read as SlotRead]] as PersistedEntry | undefined
+  return blob instanceof Object && !Array.isArray(blob) ? blob : {}
 }
 
 export interface QuerySeed<T> {
@@ -94,13 +42,8 @@ export interface QuerySeed<T> {
   initialDataUpdatedAt?: number
 }
 
-export function seedOptions<T>(scopeKey: ProfileScope, read: PersistedRead, slug?: string): QuerySeed<T> {
-  if (currentIdentity() === null) {
-    return {}
-  }
-
-  const blob = readBlob(profileScopeKey(scopeKey))
-  const entry = blob ? entryOf(blob, read, slug) : undefined
+export function seedOptions<T>(scope: ProfileScope, read: PersistedRead): QuerySeed<T> {
+  const entry = readBlob(profileScopeKey(scope))[read]
 
   if (!entry || !Number.isFinite(entry.at) || entry.data === undefined || entry.data === null) {
     return {}
@@ -110,87 +53,33 @@ export function seedOptions<T>(scopeKey: ProfileScope, read: PersistedRead, slug
   return { initialData: entry.data as T, initialDataUpdatedAt: entry.at }
 }
 
-function trimmed(blob: PersistedBlob): PersistedBlob {
-  let tools = blob.tools
-
-  while (tools !== undefined && size({ ...blob, tools }) > PERSIST_MAX_BYTES) {
-    const oldest = Object.entries(tools).sort((a, b) => a[1].at - b[1].at)[0]
-
-    if (!oldest) {
-      break
-    }
-
-    const rest = { ...tools }
-    delete rest[oldest[0]]
-    tools = rest
+function store(scopeKey: string, read: PersistedRead, entry: PersistedEntry): void {
+  if (size(entry) <= PERSIST_MAX_BYTES) {
+    writeJson(keyFor(scopeKey), { ...readBlob(scopeKey), [read]: entry })
   }
-
-  return { ...blob, tools }
 }
 
-function store(scopeKey: string, read: PersistedRead, slug: string | undefined, entry: PersistedEntry): void {
-  const identity = currentIdentity()
+/** The profile scope of a connector-list query key, null for any other query. */
+function listScopeOf(queryKey: readonly unknown[]): null | string {
+  const [root, scopeKey, read] = queryKey
 
-  if (identity === null || !persists(read) || size(entry) > PERSIST_MAX_BYTES) {
-    return
-  }
-
-  const blob = readBlob(scopeKey) ?? { identity }
-
-  if (read === 'tools') {
-    if (!slug) {
-      return
-    }
-
-    blob.tools = { ...blob.tools, [slug]: entry }
-  } else {
-    // SAFETY: `read` is not 'tools' here, and every other PersistedRead has a slot.
-    blob[SLOTS[read as SlotRead]] = entry
-  }
-
-  writeJson(keyFor(scopeKey), trimmed({ ...blob, identity }))
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- SAFETY: a react-query key is typed `readonly unknown[]`; this line is the one boundary that parses it.
+  return root === CONNECTORS_QUERY_ROOT && read === 'list' && typeof scopeKey === 'string' ? scopeKey : null
 }
-
-interface ReadTarget {
-  read: PersistedRead
-  scopeKey: string
-  slug: string | undefined
-}
-
-/* oxlint-disable anti-slop/no-runtime-typeof -- SAFETY: a react-query key is typed `readonly unknown[]`; this function is the one boundary that parses one into a ReadTarget. */
-function targetOf(queryKey: readonly unknown[]): null | ReadTarget {
-  const [root, scopeKey, read, slug] = queryKey
-
-  if (typeof scopeKey !== 'string') {
-    return null
-  }
-
-  if (root !== CONNECTORS_QUERY_ROOT || !READS.has(read)) {
-    return null
-  }
-
-  // SAFETY: READS holds exactly the CONNECTOR_LIFETIMES keys, and `read` is one of them by the check above.
-  return { read: read as ConnectorRead, scopeKey, slug: typeof slug === 'string' ? slug : undefined }
-}
-/* oxlint-enable anti-slop/no-runtime-typeof */
 
 const WRITE_DELAY_MS = 500
 
-interface PendingWrite extends ReadTarget {
-  entry: PersistedEntry
-}
-
 export function startConnectorPersistence(): () => void {
-  const pending = new Map<string, PendingWrite>()
+  const pending = new Map<string, PersistedEntry>()
   const written = new Map<string, number>()
   let timer: ReturnType<typeof setTimeout> | null = null
 
   const flush = () => {
     timer = null
 
-    for (const [key, write] of pending) {
-      store(write.scopeKey, write.read, write.slug, write.entry)
-      written.set(key, write.entry.at)
+    for (const [scopeKey, entry] of pending) {
+      store(scopeKey, 'list', entry)
+      written.set(scopeKey, entry.at)
     }
 
     pending.clear()
@@ -201,34 +90,19 @@ export function startConnectorPersistence(): () => void {
       return
     }
 
-    const target = targetOf(event.query.queryKey)
+    const scopeKey = listScopeOf(event.query.queryKey)
     const { data, dataUpdatedAt } = event.query.state
 
-    if (!target || data === undefined) {
+    if (scopeKey === null || data === undefined || written.get(scopeKey) === dataUpdatedAt) {
       return
     }
 
-    const key = `${target.scopeKey}\u0000${target.read}\u0000${target.slug ?? ''}`
-
-    if (written.get(key) === dataUpdatedAt) {
-      return
-    }
-
-    pending.set(key, { ...target, entry: { at: dataUpdatedAt, data } })
+    pending.set(scopeKey, { at: dataUpdatedAt, data })
     timer ??= setTimeout(flush, WRITE_DELAY_MS)
-  })
-
-  const stopIdentity = $freeTierStatus.listen(status => {
-    const identity = status ? identityOf(status.has_guest) : null
-
-    if (identity !== null && identity !== readJson<PersistedIdentity>(IDENTITY_KEY)) {
-      writeJson(IDENTITY_KEY, identity)
-    }
   })
 
   return () => {
     stopCache()
-    stopIdentity()
 
     if (timer !== null) {
       clearTimeout(timer)
@@ -257,7 +131,7 @@ function isSeed(value: PersistedValue): value is ServerSeed {
 export function storeLocalServers(scope: ProfileScope, servers: readonly LocalServerInput[]): void {
   const seeds: ServerSeed[] = servers.map(({ enabled, name }) => ({ enabled, name }))
 
-  store(profileScopeKey(scope), 'servers', undefined, { at: Date.now(), data: seeds })
+  store(profileScopeKey(scope), 'servers', { at: Date.now(), data: seeds })
 }
 
 export function seedLocalServers(scope: ProfileScope): LocalServerInput[] {
@@ -268,8 +142,4 @@ export function seedLocalServers(scope: ProfileScope): LocalServerInput[] {
   }
 
   return initialData.filter(isSeed).map(seed => ({ ...seed, status: 'unknown', target: '' }))
-}
-
-export function clearPersisted(scope: ProfileScope): void {
-  writeJson(keyFor(profileScopeKey(scope)), null)
 }

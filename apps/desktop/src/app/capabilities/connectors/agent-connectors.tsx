@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 
 import { PanelEmpty } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
@@ -27,11 +27,9 @@ interface AgentConnectorsProps {
   selectedKey: null | string
   loading: boolean
   hostedFailed: boolean
-  notices: ReactNode
   addDisabled: boolean
   onAddServer: () => void
   onOpen: (card: ConnectorCardModel) => void
-  onPrefetch: (card: ConnectorCardModel) => void
   onRetryHosted: () => void
   onServerToggle?: (card: ConnectorCardModel, next: boolean) => void
   onVerb: (card: ConnectorCardModel) => void
@@ -56,11 +54,9 @@ export function AgentConnectors({
   selectedKey,
   loading,
   hostedFailed,
-  notices,
   addDisabled,
   onAddServer,
   onOpen,
-  onPrefetch,
   onRetryHosted,
   onServerToggle,
   onVerb
@@ -83,7 +79,6 @@ export function AgentConnectors({
         card={card}
         key={cardKey(card)}
         onOpen={() => onOpen(card)}
-        onPrefetch={() => onPrefetch(card)}
         onServerToggle={onServerToggle ? next => onServerToggle(card, next) : undefined}
         onVerb={() => onVerb(card)}
         selected={selectedKey === cardKey(card)}
@@ -100,7 +95,6 @@ export function AgentConnectors({
           value={filter.query}
         />
       )}
-      {notices}
       {hostedFailed && (
         <ErrorBanner className="items-center">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">

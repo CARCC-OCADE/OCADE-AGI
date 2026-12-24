@@ -30,10 +30,6 @@ export const frNotifications = {
       label: 'Résultats des tâches planifiées',
       description: 'Une tâche planifiée est terminée et son résultat est dans la boîte de réception.'
     },
-    credits: {
-      label: 'Alertes de crédits',
-      description: "L'accès aux crédits est suspendu ou rétabli."
-    },
     plugin: {
       label: 'Notifications des plugins',
       description: 'Un plugin desktop a envoyé une notification pendant que OCADE était en arrière-plan.'

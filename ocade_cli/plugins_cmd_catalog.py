@@ -145,21 +145,6 @@ def _adopt_legacy_sidecar(plugin_dir: Path, record: dict) -> Optional[dict]:
     return _write_catalog_block(plugin_dir, record, block)
 
 
-# Archived Nous handoff repos of providers that left core -> the catalog entry that superseded them: a URL
-# install of one is adopted as that entry, so `update` re-pins it instead of pulling the archive forever.
-_HANDOFF_REPOS = {"github.com/carcc/hermes-plugin-holographic": "holographic"}
-
-
-def _adopt_handoff_install(plugin_dir: Path, record: dict) -> Optional[dict]:
-    source = str(record.get("source") or "").split("#", 1)[0]
-    entry = get_live_catalog_entry(_HANDOFF_REPOS.get(_normalize_repo(source), ""))
-    if entry is None:
-        return None
-    sha = str(record.get("revision") or "").lower()
-    return _write_catalog_block(plugin_dir, record, {"name": entry.name, "repo": source, "tier": entry.tier,
-                                                     "pin": sha, "sha": sha})
-
-
 def read_catalog_sidecar(plugin_dir) -> Optional[dict]:
     """Catalog provenance of an installed plugin (``catalog_name``/``repo``/``sha``/``tier``/``pin``), or
     ``None`` for a non-catalog install. Read from the installer-owned metadata record, never from the
@@ -189,7 +174,7 @@ def read_catalog_sidecar(plugin_dir) -> Optional[dict]:
             }
             block = _write_catalog_block(plugin_dir, record, block)
         else:
-            block = _adopt_legacy_sidecar(plugin_dir, record) or _adopt_handoff_install(plugin_dir, record)
+            block = _adopt_legacy_sidecar(plugin_dir, record)
     if not block or not block.get("name"):
         return None
     return {"catalog_name": block["name"], "repo": block.get("repo", ""), "sha": block.get("sha", ""),
@@ -212,7 +197,7 @@ def catalog_install_record(plugin_dir) -> Optional[dict]:
 LOGIN_BACKEND_TIERS = frozenset({"official", "verified"})
 LOGIN_BACKEND_RULE = ("password-manager login backends are accepted only from plugins bundled with Ocade or "
                       "installed from the Ocade plugin catalog at tier verified or official (published by the "
-                      "password-manager vendor itself or by Nous)")
+                      "password-manager vendor itself or by CARCC)")
 _NON_CATALOG_SOURCES = {"project": "a project .ocade/plugins directory", "entrypoint": "a pip entry point"}
 
 

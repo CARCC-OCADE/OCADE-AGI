@@ -1,0 +1,175 @@
+name: Device tests
+
+# The whole product on GitHub's free computers, with nothing live involved: the Companion on real Windows, macOS and
+# Linux (real programs, real speed), the web app in Chrome, Safari's engine and Firefox, the server on a real Postgres,
+# and the Android app on a real Android system. No secrets, no deployment, no publishing.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'device-test/**']
+    paths: ['apps/companion/**', 'apps/android/**', 'launch/**', 'supabase/**', '.github/workflows/device-tests.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  companion:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:companion]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[os:windows]') && '["windows-2025"]' || '["windows-2025","macos-15","ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ./apps/companion "pytest>=8,<10"
+      - name: Desktop session (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb python3-tk scrot >/dev/null
+          Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          touch ~/.Xauthority
+      - name: Every Companion test
+        timeout-minutes: 15
+        run: python -X faulthandler -u -m pytest apps/companion/tests -v -rs -s --durations=5 -o faulthandler_timeout=90
+      - name: Speed, 30 everyday tasks five times, against a screenshot loop
+        if: ${{ !cancelled() && runner.os != 'macOS' }} # these Macs give no program the right to move the mouse
+        run: |
+          python apps/companion/bench/bench.py --rounds 5 --baseline-rounds 1 --out bench.json
+          { echo "### ${{ matrix.os }}"; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The app itself builds and starts
+        if: runner.os == 'Windows'
+        run: python -m ocade_companion skill nothing-saved || test $? -eq 2 # 2: it ran and says there is no such skill
+
+  web:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:web]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # [browser:NAME] in a commit message runs that browser alone, Safari's engine then on Linux, where no queue waits; [browser:mac] runs it on Macs.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[browser:mac]') && '[{"os":"macos-15","browser":"webkit","shard":"1/3"},{"os":"macos-15","browser":"webkit","shard":"2/3"},{"os":"macos-15","browser":"webkit","shard":"3/3"}]' || contains(github.event.head_commit.message, '[browser:webkit]') && '[{"os":"ubuntu-24.04","browser":"webkit","shard":"1/3"},{"os":"ubuntu-24.04","browser":"webkit","shard":"2/3"},{"os":"ubuntu-24.04","browser":"webkit","shard":"3/3"}]' || contains(github.event.head_commit.message, '[browser:firefox]') && '[{"os":"ubuntu-24.04","browser":"firefox","shard":"1/2"},{"os":"ubuntu-24.04","browser":"firefox","shard":"2/2"}]' || contains(github.event.head_commit.message, '[browser:chromium]') && '[{"os":"ubuntu-24.04","browser":"chromium","shard":"1/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"2/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"3/3"},{"os":"windows-2025","browser":"chromium","shard":"1/3"},{"os":"windows-2025","browser":"chromium","shard":"2/3"},{"os":"windows-2025","browser":"chromium","shard":"3/3"}]' || '[{"os":"ubuntu-24.04","browser":"chromium","shard":"1/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"2/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"3/3"},{"os":"windows-2025","browser":"chromium","shard":"1/3"},{"os":"windows-2025","browser":"chromium","shard":"2/3"},{"os":"windows-2025","browser":"chromium","shard":"3/3"},{"os":"macos-15","browser":"webkit","shard":"1/3"},{"os":"macos-15","browser":"webkit","shard":"2/3"},{"os":"macos-15","browser":"webkit","shard":"3/3"},{"os":"ubuntu-24.04","browser":"firefox","shard":"1/2"},{"os":"ubuntu-24.04","browser":"firefox","shard":"2/2"}]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: launch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install "openpyxl>=3.1,<4" "python-docx>=1.1,<2" "python-pptx>=1.0,<2" # the office tests open the exported files with these
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'firefox' # 3D drawn by the processor: these computers have no graphics card
+        run: sudo apt-get install -y -qq libegl1 libgl1-mesa-dri >/dev/null
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright test --project=${{ matrix.browser }}-desktop --project=${{ matrix.browser }}-mobile --shard=${{ matrix.shard }} --retries=1 --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-${{ matrix.os }}-${{ matrix.browser }}-${{ strategy.job-index }}
+          path: launch/test-results
+
+  # Browser, server, database and Companion together: a new person connects with no code and gets a task done.
+  together:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:together]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+      DENO: deno
+      COMPANION_PYTHON: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: |
+          npm install -g deno@2
+          python -m pip install ./apps/companion
+          docker pull -q postgrest/postgrest:v12.2.3
+      - working-directory: launch
+        run: npm ci && npx playwright install --with-deps chromium && npm run build
+      - run: node --test --test-reporter=spec supabase/tests/server.test.mjs
+      - working-directory: launch
+        run: npx playwright test app/connect.spec.js app/pwa.spec.js --project=chromium-desktop --reporter=list
+
+  android:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:android]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 8 (the oldest the app installs on) to the newest, and the smallest and largest screens.
+        include:
+          - { api: 26, profile: pixel }
+          - { api: 28, profile: pixel }
+          - { api: 29, profile: pixel }
+          - { api: 30, profile: pixel }
+          - { api: 31, profile: pixel }
+          - { api: 33, profile: pixel }
+          - { api: 34, profile: pixel }
+          - { api: 35, profile: pixel }
+          - { api: 36, profile: pixel }
+          - { api: 36, profile: small_phone }
+          - { api: 36, profile: pixel_9_pro_xl }
+          - { api: 36, profile: pixel_tablet }
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+      DENO: deno
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+        with:
+          gradle-version: '8.14.3'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: '22'
+      - run: |
+          npm install -g deno@2
+          docker pull -q postgrest/postgrest:v12.2.3
+          gradle -p apps/android testDebugUnitTest assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
+      - working-directory: launch
+        run: npm ci
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          profile: ${{ matrix.profile }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash apps/android/ci-local.sh

@@ -13,8 +13,13 @@ vi.mock('@/ocade', async importOriginal => ({
   ...(await importOriginal<typeof OcadeApi>()),
   getGlobalModelOptions: async () => ({
     providers: [
-      { free_tier: false, models: ['gpt-5.6-terra'], name: 'OpenAI OAuth (ChatGPT)', slug: 'openai' },
-      { models: ['deepseek/deepseek-v4-flash-0731'], name: 'Nous Portal', slug: 'nous' }
+      {
+        models: ['gpt-5.6-terra'],
+        name: 'OpenAI OAuth (ChatGPT)',
+        pricing: { 'gpt-5.6-terra': { free: false, input: '$1.60', output: '$8.00' } },
+        slug: 'openai'
+      },
+      { models: ['deepseek/deepseek-v4-flash-0731'], name: 'xAI Grok', slug: 'xai-oauth' }
     ]
   })
 }))
@@ -30,8 +35,8 @@ vi.mock('@/components/model-picker', () => ({
     open: boolean
   }) =>
     open ? (
-      <button onClick={() => onSelect({ model: 'deepseek/deepseek-v4-flash-0731', provider: 'nous' })} type="button">
-        pick-nous-model
+      <button onClick={() => onSelect({ model: 'deepseek/deepseek-v4-flash-0731', provider: 'xai-oauth' })} type="button">
+        pick-other-model
       </button>
     ) : null
 }))
@@ -54,8 +59,7 @@ function confirmingModelState(): DesktopOnboardingState {
     requested: false,
     firstRunSkipped: false,
     manual: false,
-    localEndpoint: false,
-    freeTierReady: false
+    localEndpoint: false
   }
 }
 
@@ -89,7 +93,7 @@ describe('ConfirmingModelPanel model pick', () => {
           calls.push({ body, path })
 
           if (path === '/api/model/set') {
-            return { ok: true, provider: 'nous', model: 'deepseek/deepseek-v4-flash-0731' }
+            return { ok: true, provider: 'xai-oauth', model: 'deepseek/deepseek-v4-flash-0731' }
           }
 
           throw new Error(`unexpected api path: ${path}`)
@@ -99,20 +103,20 @@ describe('ConfirmingModelPanel model pick', () => {
 
     render(<Harness />)
 
-    // The Pro badge only renders once the catalog query has resolved — the
+    // The price only renders once the catalog query has resolved — the
     // relabel below reads the picked provider's name from that catalog.
-    await screen.findByText('Pro')
+    await screen.findByText(/\$1\.60/)
 
     // The user signed in with OpenAI OAuth; the picker offers a deepseek
-    // model that only Nous Portal serves.
+    // model that only xAI Grok serves.
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'pick-nous-model' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'pick-other-model' }))
 
     await waitFor(() => expect(calls.some(c => c.path === '/api/model/set')).toBe(true))
 
     expect(calls.find(c => c.path === '/api/model/set')?.body).toMatchObject({
       scope: 'main',
-      provider: 'nous',
+      provider: 'xai-oauth',
       model: 'deepseek/deepseek-v4-flash-0731'
     })
 
@@ -120,30 +124,9 @@ describe('ConfirmingModelPanel model pick', () => {
     expect(flow.status).toBe('confirming_model')
 
     if (flow.status === 'confirming_model') {
-      expect(flow.providerSlug).toBe('nous')
-      expect(flow.label).toBe('Nous Portal')
+      expect(flow.providerSlug).toBe('xai-oauth')
+      expect(flow.label).toBe('xAI Grok')
     }
-  })
-})
-
-describe('ConfirmingModelPanel sign-in result', () => {
-  it('names the account and what moved before Begin', async () => {
-    $desktopOnboarding.set({
-      ...confirmingModelState(),
-      flow: {
-        currentModel: 'gpt-5.6-terra',
-        label: 'OpenAI OAuth (ChatGPT)',
-        providerSlug: 'openai',
-        saving: false,
-        signedIn: { email: 'someone@example.com', handoff: { lines: ['Your apps moved.'], state: 'claimed' } },
-        status: 'confirming_model'
-      }
-    })
-
-    render(<Harness />)
-
-    expect(screen.getByText('someone@example.com')).toBeTruthy()
-    expect(screen.getByText('Your apps moved.')).toBeTruthy()
   })
 })
 

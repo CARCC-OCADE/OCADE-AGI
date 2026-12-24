@@ -33,36 +33,37 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText(/\bAI\b/)
   expect(await page.content()).not.toContain('gmail.com</')
-  await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(0)
   await expect(page.locator('#careers, a[href*="careers@"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="mailto:hello@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
     await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
-  await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
-  await expect(page.locator('.cue')).toBeInViewport()
+  // The scroll hint is for large screens; on phones the form fills the first screen and nothing may cover it.
+  if (info.project.name.endsWith('mobile')) {
+    await expect(page.locator('.cue')).toBeHidden()
+    const join = page.getByRole('button', { name: 'Join the waitlist' })
+    await join.scrollIntoViewIfNeeded()
+    expect(await join.evaluate(b => {
+      const r = b.getBoundingClientRect()
+      return [0.15, 0.5, 0.85].every(x => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)))
+    })).toBe(true)
+  } else {
+    await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
+    await expect(page.locator('.cue')).toBeInViewport()
+  }
   await expect(page.getByRole('link', { name: 'Try OCADE Preview' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(12)
-  // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
-  const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
-  await expect(gmailLinks).toHaveCount(3)
-  const drafts = []
-  for (const link of await gmailLinks.all()) {
-    await expect(link).toHaveAttribute('target', '_blank')
-    const url = new URL(await link.getAttribute('href'))
-    expect(url.searchParams.get('view')).toBe('cm')
-    drafts.push([url.searchParams.get('to'), url.searchParams.get('su')])
-    if (url.searchParams.get('to') === 'invest@ocade.in') expect(url.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
-  }
-  expect(drafts.filter(([to, su]) => to === 'invest@ocade.in' && su === 'Investment enquiry - OCADE')).toHaveLength(2)
-  const deck = new URL(await page.getByRole('link', { name: 'Request investor deck' }).getAttribute('href'))
-  expect(deck.searchParams.get('to')).toBe('invest@ocade.in')
-  expect(deck.searchParams.get('su')).toBe('Deck request – [Name, Firm]')
-  const mail = new URL(await page.getByRole('link', { name: 'Use another email app' }).getAttribute('href'))
-  expect(mail.protocol).toBe('mailto:')
-  expect(mail.pathname).toBe('invest@ocade.in')
-  expect(mail.searchParams.get('subject')).toBe('Investment enquiry - OCADE')
-  expect(mail.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
+  await expect(chapters).toHaveCount(13)
+  // One quiet invitation: the header leads to it, and it opens a short draft in the visitor's own mail app.
+  await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities/i)
+  await expect(page.locator('a[href*="mail.google.com"]')).toHaveCount(0)
+  await expect(page.locator('header').getByRole('link', { name: 'Invest' })).toHaveAttribute('href', '#invest')
+  await expect(page.locator('#invest a')).toHaveCount(1)
+  const mail = new URL(await page.locator('#invest').getByRole('link', { name: 'Email us' }).getAttribute('href'))
+  expect(mail.protocol + mail.pathname).toBe('mailto:invest@ocade.in')
+  expect(mail.searchParams.get('subject')).toBe('Investing in OCADE')
+  expect(mail.searchParams.get('body')).toBe('Hello OCADE team,\r\n\r\n')
+  await expect(page.locator('#address')).toHaveText('invest@ocade.in')
+  await expect(page.locator('#safety h3')).toHaveText(['Protect', 'Test', 'Release'])
   const og = await page.request.get('/investor-assets/preview.jpg')
   expect(og.headers()['content-type']).toBe('image/jpeg')
   const dir = (process.env.PRODUCTION ? 'production/' : 'evidence/') + info.project.name
@@ -92,7 +93,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     ).toBeTruthy()
     // Card text stays inside its card.
     expect(
-      await chapter.evaluate(el => [...el.querySelectorAll('.cards li, .tiles li, .roles li')].every(li => li.scrollHeight <= li.clientHeight + 1)),
+      await chapter.evaluate(el => [...el.querySelectorAll('.cards li')].every(li => li.scrollHeight <= li.clientHeight + 1)),
       id + ' cards fit their text'
     ).toBeTruthy()
     if (browserName === 'chromium' || id === 'origin') {
@@ -100,17 +101,51 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     }
   }
   // Header links land on their sections below the sticky header.
-  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team']]) {
+  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team'], ['Invest', 'invest']]) {
     if (!(await page.locator('header nav').isVisible())) break
-    await page.locator('header nav').getByRole('link', { name }).click()
+    await page.locator('header').getByRole('link', { name }).click()
     await expect(page).toHaveURL(new RegExp('#' + id + '$'))
     await expect(page.locator('#' + id)).toBeInViewport()
   }
-  const button = page.locator('.end a[href="/app"]')
-  await button.focus()
+  const button = page.locator('.end > a[href="/app"]')
   await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
-  await page.keyboard.press('Enter')
+  await button.press('Enter') // focus and key together: the jump to #team may still take the focus
   await expect(page).toHaveURL(/\/app$/)
+})
+
+test('the header leads into the app wherever no larger button does, and to Invest', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const way = page.locator('header').getByRole('link', { name: 'Try OCADE' })
+  // The first screen says what OCADE does and holds both ways to start, each big enough for a thumb.
+  await expect(page.locator('.sub')).toContainText('Ask a question, hand over a file or set a task')
+  for (const button of [page.getByRole('link', { name: 'Try OCADE Preview' }).first(), page.getByRole('button', { name: 'Install app' })]) {
+    await expect(button).toBeInViewport({ ratio: 1 })
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  }
+  await expect(way).toBeHidden()
+  await page.locator('#research').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(way).toBeInViewport({ ratio: 1 })
+  await expect(way).toHaveAttribute('href', '/app')
+  await page.locator('header').getByRole('link', { name: 'Invest' }).click()
+  await expect(page).toHaveURL(/#invest$/)
+  await expect(page.locator('#email')).toBeInViewport({ ratio: 1 })
+})
+
+test('the example task plays from request to file, and the challenges turn into responses', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const seen = locator => expect.poll(() => locator.evaluate(el => Number(getComputedStyle(el).opacity)))
+  const to = (id, part) => page.locator(id).evaluate((el, part) => scrollTo({ top: el.offsetTop + part * (el.offsetHeight - innerHeight), behavior: 'instant' }), part)
+  await seen(page.locator('.done')).toBe(0)
+  await to('#today', 1)
+  await seen(page.locator('.done')).toBe(1)
+  await expect(page.locator('.ask p')).toHaveText('Turn my lab notes into a one-page report.')
+  const turned = () => page.locator('#response li').evaluateAll(all => all.map(li => new DOMMatrix(getComputedStyle(li).transform).m11 > 0.99))
+  expect(await turned()).toEqual(Array(8).fill(false))
+  await to('#response', 1)
+  await expect.poll(turned).toEqual(Array(8).fill(true))
+  await expect(page.locator('#response .frame')).toHaveCSS('opacity', '1')
 })
 
 test('launch notice still opens for the desktop updating link', async ({ page }) => {
@@ -125,11 +160,11 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('.cue')).toBeHidden()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab') // Safari reaches links with Option+Tab
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('#origin')).toBeInViewport()
-  await expect(page.locator('canvas,.pinned')).toHaveCount(0)
+  await expect(page.locator('canvas,.pinned,.tour')).toHaveCount(0)
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
   await expect(page.locator('.art')).toHaveCSS('background-image', /world(-960)?\.(avif|webp)/)
   // The studio artwork is lazy: it loads only as the reader approaches it.
@@ -180,4 +215,62 @@ test('waitlist: one request per click, friendly errors, count only above 500', a
   count = 1234
   await page.reload()
   await expect(page.locator('#waitlist .count')).toHaveText('1,234 people are on the waitlist.')
+})
+
+test('auto-scroll plays the page, and any input hands it back', async ({ page }, info) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const tour = page.locator('.tour')
+  const top = () => page.evaluate(() => scrollY)
+  // It starts by itself on the untouched first screen, and says so.
+  await expect(tour).toHaveAccessibleName('Pause auto-scroll', { timeout: 25000 })
+  await expect.poll(top, { timeout: 15000 }).toBeGreaterThan(60)
+  if (info.project.name.endsWith('mobile')) await page.touchscreen.tap(20, 300)
+  else await page.mouse.wheel(0, 40)
+  await expect(tour).toHaveAccessibleName('Start auto-scroll')
+  await page.waitForTimeout(900)
+  const rest = await top()
+  await page.waitForTimeout(700)
+  expect(Math.abs((await top()) - rest)).toBeLessThan(2)
+  // The button resumes from here; a jump the visitor makes stops it again.
+  await page.evaluate(() => scrollTo({ top: innerHeight * 2, behavior: 'instant' }))
+  await tour.click()
+  await expect.poll(top).toBeGreaterThan(await page.evaluate(() => innerHeight * 2 + 20))
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  await expect(tour).toHaveAccessibleName('Replay from the top')
+})
+
+test('the 3D world draws behind the chapters and follows the roadmap planets', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name.endsWith('mobile'), 'needs the software WebGL2 of headless Chromium')
+  await page.goto('/')
+  await page.mouse.move(700, 300)
+  await expect(page.locator('.sky canvas')).toHaveCount(1, { timeout: 60000 })
+  await page.locator('#roadmap .orb').nth(1).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.waitForTimeout(2500)
+  const box = await page.locator('#roadmap .orb').nth(1).boundingBox()
+  const shot = await page.screenshot({ clip: { x: box.x + box.width * 0.3, y: box.y + box.height * 0.3, width: box.width * 0.4, height: box.height * 0.4 } })
+  const { default: sharp } = await import('sharp')
+  const { channels } = await sharp(shot).stats()
+  // The second planet is violet: the drawn sphere sits exactly where the page reserved its place.
+  expect(channels[2].mean).toBeGreaterThan(channels[1].mean + 15)
+  expect(channels[2].mean).toBeGreaterThan(70)
+})
+
+test('the OCADE scene is drawn in characters by the 3D world, and in plain text without it', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name.endsWith('mobile'), 'needs the software WebGL2 of headless Chromium')
+  await page.goto('/')
+  await page.evaluate(() => {
+    const s = document.querySelector('#signal')
+    scrollTo({ top: s.offsetTop + (s.offsetHeight - innerHeight) / 2, behavior: 'instant' })
+  })
+  await expect(page.locator('.signal')).toBeVisible()
+  await page.mouse.move(700, 300)
+  await expect(page.locator('body')).toHaveClass(/world/, { timeout: 60000 })
+  await expect(page.locator('.signal')).toBeHidden()
+  await page.waitForTimeout(6000)
+  // The word is the brightest thing on the dark page, in its middle.
+  const { default: sharp } = await import('sharp')
+  const { channels } = await sharp(await page.screenshot({ clip: { x: 330, y: 260, width: 720, height: 360 } })).stats()
+  expect(channels[0].max).toBeGreaterThan(200)
+  expect(channels[0].mean).toBeGreaterThan(45)
 })

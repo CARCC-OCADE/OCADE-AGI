@@ -65,7 +65,7 @@ export function LocalConnectorDialog({
         plugin !== undefined ? (
           <PluginToolsPanel card={card} onOpenPlugins={openPlugins} plugin={plugin} scope={profile} />
         ) : (
-          <LocalToolsPanel card={card} controller={controller} onRemove={onRemoveServer} readOnly={!agentControls} />
+          <LocalToolsPanel card={card} controller={controller} readOnly={!agentControls} />
         )
       }
     />

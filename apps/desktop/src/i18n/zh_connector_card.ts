@@ -31,7 +31,6 @@ export const zhConnectorCard: TranslationOverrides['connectors'] = {
   authorizedToolsUnavailable: '已授权。工具不可用。',
   required: '必填',
   namedAccount: (app, alias) => `OCADE 已将这个 ${app} 账户命名为 ${alias}。`,
-  renameAccount: '重命名',
   directory: {
     suggested: '推荐',
     allApps: '全部应用',

@@ -1,8 +1,7 @@
 """Where Remote Config may send a credential (the plane bearer, the IdP client secret).
 
-The plane URL and the IdP token URL are operator-selected (D19: the plane defaults to
-``https://config-config.nousresearch.com`` and an on-prem deployment points it elsewhere), so this
-is a transport policy, not an allow-list of hosts:
+The plane URL and the IdP token URL are operator-selected and have no default, so this is a
+transport policy, not an allow-list of hosts:
 
 - ``https`` only; plain ``http`` only to a loopback host (tests, local development);
 - one unambiguous origin: no userinfo, query or fragment in the configured URL;
@@ -55,6 +54,8 @@ def display_url(url: str) -> str:
 
 def checked_url(url: str, *, env_name: str) -> str:
     """``url`` when a credential may be sent to it, else :class:`CredentialDestinationError`."""
+    if not url:
+        raise CredentialDestinationError(f"{env_name} is not set: Remote Config has no default service.")
     try:
         parts = urllib.parse.urlsplit(url)
         host = (parts.hostname or "").lower()

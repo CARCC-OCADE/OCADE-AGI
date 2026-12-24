@@ -7,7 +7,6 @@ import { Codicon } from '@/components/ui/codicon'
 import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-import { categoryLabel, UNCATEGORISED } from '../derive-tools'
 import type { ToolRowModel } from '../types'
 
 import { type ConnectionsCopy, useConnectionsCopy } from './connections-copy'
@@ -17,8 +16,6 @@ import {
   CONNECTION_TOOL_FACETS,
   type ConnectionToolsFilterState,
   filterConnectionTools,
-  groupToolsByArea,
-  toggleToolAreaFilter,
   toggleToolFacetFilter
 } from './filter-logic'
 
@@ -29,12 +26,6 @@ import {
  */
 
 type FilterPatch = Partial<ConnectionToolsFilterState>
-
-interface AreaOption {
-  area: string
-  count: number
-  label: string
-}
 
 interface FacetCounts {
   all: number
@@ -68,8 +59,7 @@ export function ConnectionToolsToolbar({
 
   const filteredCount = useMemo(() => filterConnectionTools(tools, filter).length, [filter, tools])
   const chipCount = activeToolsChipCount(filter)
-  const areas = useAreaOptions(copy, tools)
-  const clearChips = () => onFilterChange({ areas: [], facets: [], status: 'any' })
+  const clearChips = () => onFilterChange({ facets: [], status: 'any' })
 
   return (
     <div className="conn-tools-toolbar" data-slot="connection-tools-toolbar">
@@ -122,7 +112,6 @@ export function ConnectionToolsToolbar({
 
       {chipCount > 0 ? (
         <ActiveToolsChips
-          areas={areas}
           copy={copy}
           filter={filter}
           onClear={clearChips}
@@ -131,32 +120,6 @@ export function ConnectionToolsToolbar({
       ) : null}
     </div>
   )
-}
-
-function useAreaOptions(copy: ConnectionsCopy, tools: readonly ToolRowModel[]): AreaOption[] {
-  return useMemo(
-    () =>
-      groupToolsByArea(tools).map(group => ({
-        area: group.area,
-        count: group.tools.length,
-        label: areaName(group.area, copy)
-      })),
-    [copy, tools]
-  )
-}
-
-function areaName(area: string, copy: ConnectionsCopy): string {
-  return area === UNCATEGORISED ? copy.toolFilters.uncategorised : categoryLabel(area)
-}
-
-function areaSummary(filter: ConnectionToolsFilterState, areas: readonly AreaOption[], copy: ConnectionsCopy): string {
-  if (filter.areas.length === 0) {
-    return copy.tools.allAreas
-  }
-
-  return filter.areas
-    .map(area => areas.find(option => option.area === area)?.label ?? areaName(area, copy))
-    .join(', ')
 }
 
 function countFacets(tools: readonly ToolRowModel[]): FacetCounts {
@@ -187,26 +150,14 @@ interface ToolFilterPopoverProps {
 
 function ToolFilterPopover({ copy, filter, filteredCount, onFilterChange, tools }: ToolFilterPopoverProps) {
   const [open, setOpen] = useState(false)
-  const [areaOpen, setAreaOpen] = useState(false)
-  const [areaQuery, setAreaQuery] = useState('')
 
   const facetCounts = useMemo(() => countFacets(tools), [tools])
   const statusCounts = useMemo(() => countStatus(tools), [tools])
-  const areas = useAreaOptions(copy, tools)
   const chipCount = activeToolsChipCount(filter)
-  const clearAll = () => onFilterChange({ areas: [], facets: [], status: 'any' })
-
-  const onOpenChange = (next: boolean) => {
-    setOpen(next)
-
-    if (!next) {
-      setAreaOpen(false)
-      setAreaQuery('')
-    }
-  }
+  const clearAll = () => onFilterChange({ facets: [], status: 'any' })
 
   return (
-    <Popover onOpenChange={onOpenChange} open={open}>
+    <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
         <Button
           className={chipCount > 0 ? 'conn-tools-filter-button is-active' : 'conn-tools-filter-button'}
@@ -294,42 +245,7 @@ function ToolFilterPopover({ copy, filter, filteredCount, onFilterChange, tools 
             </div>
           </section>
 
-          <section className="conn-filter-section">
-            <span className="conn-filter-label">{copy.toolFilters.areas}</span>
-            <button
-              aria-expanded={areaOpen}
-              className={areaOpen ? 'conn-filter-area-toggle is-open' : 'conn-filter-area-toggle'}
-              onClick={() => {
-                setAreaOpen(previous => !previous)
-                setAreaQuery('')
-              }}
-              type="button"
-            >
-              <span className="conn-filter-area-summary">{areaSummary(filter, areas, copy)}</span>
-              {filter.areas.length > 0 ? (
-                <span className="conn-filter-area-meta">{copy.filters.selectedCount(filter.areas.length)}</span>
-              ) : null}
-              <Codicon
-                aria-hidden
-                className={areaOpen ? 'conn-filter-chevron is-open' : 'conn-filter-chevron'}
-                name="chevron-down"
-                size="0.875rem"
-              />
-            </button>
-
-            {areaOpen ? (
-              <AreaPicker
-                areas={areas}
-                copy={copy}
-                filter={filter}
-                onFilterChange={onFilterChange}
-                onQueryChange={setAreaQuery}
-                query={areaQuery}
-              />
-            ) : null}
-          </section>
-
-          <Button className="conn-filter-apply" onClick={() => onOpenChange(false)} size="sm" variant="default">
+          <Button className="conn-filter-apply" onClick={() => setOpen(false)} size="sm" variant="default">
             {copy.tools.showTools(filteredCount)}
           </Button>
         </div>
@@ -392,110 +308,14 @@ function StatusPill({
   )
 }
 
-interface AreaPickerProps {
-  areas: readonly AreaOption[]
-  copy: ConnectionsCopy
-  filter: ConnectionToolsFilterState
-  onFilterChange: (patch: FilterPatch) => void
-  onQueryChange: (query: string) => void
-  query: string
-}
-
-function AreaPicker({ areas, copy, filter, onFilterChange, onQueryChange, query }: AreaPickerProps) {
-  const available = areas.map(option => option.area)
-  const needle = query.trim().toLowerCase()
-  const visible = needle === '' ? areas : areas.filter(option => option.label.toLowerCase().includes(needle))
-
-  return (
-    <div className="conn-filter-area">
-      <div className="conn-filter-area-search">
-        <Codicon aria-hidden name="search" size="0.875rem" />
-        <input
-          aria-label={copy.tools.findArea}
-          autoFocus
-          onChange={event => onQueryChange(event.target.value)}
-          placeholder={copy.tools.findArea}
-          spellCheck={false}
-          type="text"
-          value={query}
-        />
-      </div>
-
-      <div
-        aria-label={copy.toolFilters.areas}
-        aria-multiselectable
-        className="conn-filter-area-list"
-        onKeyDown={onFilterGroupKeyDown}
-        role="listbox"
-      >
-        <button
-          aria-selected={filter.areas.length === 0}
-          className="conn-filter-area-option"
-          onClick={() => onFilterChange({ areas: [] })}
-          role="option"
-          type="button"
-        >
-          <span className="conn-filter-area-name">{copy.tools.allAreas}</span>
-          {filter.areas.length === 0 ? <Codicon aria-hidden name="check" size="0.875rem" /> : null}
-        </button>
-
-        {visible.map(option => (
-          <AreaRow
-            available={available}
-            filter={filter}
-            key={option.area}
-            onFilterChange={onFilterChange}
-            option={option}
-          />
-        ))}
-
-      </div>
-
-      {visible.length === 0 ? (
-        <p className="conn-filter-area-empty">{copy.filters.noResultsQuery(query)}</p>
-      ) : null}
-    </div>
-  )
-}
-
-function AreaRow({
-  available,
-  filter,
-  onFilterChange,
-  option
-}: {
-  available: readonly string[]
-  filter: ConnectionToolsFilterState
-  onFilterChange: (patch: FilterPatch) => void
-  option: AreaOption
-}) {
-  const on = filter.areas.includes(option.area)
-
-  return (
-    <button
-      aria-selected={on}
-      className={on ? 'conn-filter-area-option is-selected' : 'conn-filter-area-option'}
-      onClick={() => onFilterChange({ areas: toggleToolAreaFilter(filter.areas, option.area, available) })}
-      role="option"
-      type="button"
-    >
-      <span className="conn-filter-area-name">{option.label}</span>
-      <span className="conn-filter-area-count">{option.count}</span>
-      {on ? <Codicon aria-hidden name="check" size="0.875rem" /> : null}
-    </button>
-  )
-}
-
 interface ActiveToolsChipsProps {
-  areas: readonly AreaOption[]
   copy: ConnectionsCopy
   filter: ConnectionToolsFilterState
   onClear: () => void
   onFilterChange: (patch: FilterPatch) => void
 }
 
-function ActiveToolsChips({ areas, copy, filter, onClear, onFilterChange }: ActiveToolsChipsProps) {
-  const showDivider = filter.facets.length > 0 && filter.areas.length > 0
+function ActiveToolsChips({ copy, filter, onClear, onFilterChange }: ActiveToolsChipsProps) {
   const statusLabel = filter.status === 'on' ? copy.tools.on : copy.tools.off
 
   return (
@@ -514,29 +334,9 @@ function ActiveToolsChips({ areas, copy, filter, onClear, onFilterChange }: Acti
         />
       ))}
 
-      {showDivider ? (
-        <span aria-hidden className="conn-chips-divider">
-          /
-        </span>
-      ) : null}
-
-      {filter.areas.length === 0 ? null : (
-        <span className="conn-chips-label">{copy.tools.areaChipLabel}</span>
-      )}
-      {filter.areas.map(area => (
-        <FilterChip
-          copy={copy}
-          key={area}
-          label={areas.find(option => option.area === area)?.label ?? areaName(area, copy)}
-          onRemove={() =>
-            onFilterChange({ areas: toggleToolAreaFilter(filter.areas, area, areas.map(option => option.area)) })
-          }
-        />
-      ))}
-
       {filter.status === 'any' ? null : (
         <>
-          {filter.facets.length > 0 || filter.areas.length > 0 ? (
+          {filter.facets.length > 0 ? (
             <span aria-hidden className="conn-chips-divider">
               /
             </span>

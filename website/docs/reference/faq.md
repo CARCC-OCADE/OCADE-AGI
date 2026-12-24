@@ -21,7 +21,6 @@ Quick answers and fixes for the most common questions and issues.
 OCADE works with any OpenAI-compatible API. Supported providers include:
 
 - **[OpenRouter](https://openrouter.ai/)** — access hundreds of models through one API key (recommended for flexibility)
-- **[Nous Portal](../integrations/nous-portal.md)** — a subscription gateway — 300+ models plus web/image/TTS/browser through one OAuth login (recommended for newcomers)
 - **OpenAI** — GPT-5.4, GPT-5-codex, GPT-4.1, GPT-4o, etc.
 - **Anthropic** — Claude models (direct API, OAuth via `ocade auth add anthropic`, OpenRouter, or any compatible proxy)
 - **Google** — Gemini models (direct API via `gemini` provider, OpenRouter, or compatible proxy)
@@ -93,7 +92,7 @@ OCADE auto-detects local endpoints and relaxes streaming timeouts (read timeout 
 
 ### How much does it cost?
 
-OCADE itself is **free and open-source** (MIT license). You pay only for the LLM API usage from your chosen provider. Local models are completely free to run.
+There is no charge for the OCADE agent itself; the `LICENSE` file in the repository sets the terms of use. You pay only for the LLM API usage from your chosen provider. Local models are completely free to run.
 
 ### Can multiple people use one instance?
 

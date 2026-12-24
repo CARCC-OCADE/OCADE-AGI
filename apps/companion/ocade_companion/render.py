@@ -10,9 +10,9 @@ from __future__ import annotations
 import os
 import platform
 import shutil
-import subprocess
 from pathlib import Path
 
+from . import stop
 from .tools import inside, workspace
 
 TIMEOUT = 3600
@@ -21,11 +21,12 @@ APPS = ("blender", "shotcut")
 
 def _program(app: str) -> str:
     names = {"blender": ("blender",), "shotcut": ("melt", "melt-7", "melt7")}[app]
+    system = platform.system()
     for name in names:
         found = shutil.which(name)
-        if found:
+        # On Windows another program (a setup-file tool) is called melt too; Shotcut's own lies beside shotcut.exe.
+        if found and (system != "Windows" or app != "shotcut" or Path(found).with_name("shotcut.exe").is_file()):
             return found
-    system = platform.system()
     if system == "Windows":
         roots = [Path(os.environ.get(k, "")) for k in ("PROGRAMFILES", "LOCALAPPDATA") if os.environ.get(k)]
         if app == "blender":
@@ -43,12 +44,10 @@ def _program(app: str) -> str:
     raise FileNotFoundError(f"{app} is not installed on this computer")
 
 
-def _run(command: list[str]) -> subprocess.CompletedProcess:
-    result = subprocess.run(command, cwd=workspace(), capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    if result.returncode != 0:
-        tail = (result.stderr or result.stdout).strip().splitlines()[-6:]
-        raise RuntimeError(f"{Path(command[0]).name} failed: " + " | ".join(tail)[:600])
-    return result
+def _run(command: list[str]) -> None:
+    code, out, err = stop.run(command, timeout=TIMEOUT, cwd=workspace())  # Stop ends a long render at once
+    if code != 0:
+        raise RuntimeError(f"{Path(command[0]).name} failed: " + " | ".join((err or out).strip().splitlines()[-6:])[:600])
 
 
 def render(app: str, project: str, output: str = "", args: list | None = None) -> str:

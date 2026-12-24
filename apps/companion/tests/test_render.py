@@ -31,7 +31,14 @@ def test_blender_runs_the_agents_script_without_a_window(_workspace):
     assert "wrote frame.png" in out and (_workspace / "frame.png").stat().st_size > 0
 
 
-@pytest.mark.skipif(not shutil.which("melt"), reason="Shotcut's engine (melt) is not installed")
+def _has(app):
+    try:
+        return bool(render._program(app))
+    except FileNotFoundError:
+        return False
+
+
+@pytest.mark.skipif(not _has("shotcut"), reason="Shotcut's engine (melt) is not installed")
 def test_shotcut_renders_the_agents_edit(_workspace):
     tools.write_file("edit.mlt", """<?xml version="1.0"?>
 <mlt><profile width="320" height="180" frame_rate_num="24" frame_rate_den="1" progressive="1"

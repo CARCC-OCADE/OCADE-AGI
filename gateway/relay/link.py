@@ -1,21 +1,16 @@
 """Account linking to the shared Team Gateway bot, done from the instance itself.
 
-A relay-fronted deployment (Ocade Cloud with Team Gateway) reaches Telegram, Discord and Slack
+A relay-fronted deployment reaches Telegram, Discord and Slack
 only through the connector's SHARED bot: the gateway turns every direct adapter off
 (``config_env._relay``), and the connector routes a chat account's messages to this instance once
-that account is linked (``/link <code>`` DMed to the shared bot). The Portal can mint those codes;
-this module lets the instance's own dashboard and Desktop do it too, so a user who opens Channels
+that account is linked (``/link <code>`` DMed to the shared bot). This
+module mints those codes for the instance's own dashboard and Desktop, so a user who opens Channels
 on the instance gets a working setup instead of a bot of their own the relay will never run.
 
 Codes are minted with the gateway's per-gateway secret, which lives only in the gateway process
 (``self_provision_relay``), so the dashboard reaches these calls through the ``relay-link``
 control-socket verb. Wire: ``POST /manage/link``, ``/manage/link/state``, ``/manage/link-status``
 and ``/manage/unlink`` on the connector, all authenticated with the WS-upgrade bearer.
-
-A Portal-managed agent (the connector's ``/manage/access/list`` answers ``managedBy: portal``) is
-the exception: there the Portal access setting is the only input, so a code minted with the
-gateway bearer carries no owner and its redeem binds nothing. For those agents linking happens in
-the Portal, which mints owner-attested codes; the instance only lists the linked accounts.
 """
 
 from __future__ import annotations
@@ -48,8 +43,7 @@ def _bot_entry(platform: str) -> dict:
 
 
 def shared_bot_url(platform: str, code: Optional[str] = None) -> Optional[str]:
-    """Where to DM the shared bot, from the ``GATEWAY_RELAY_BOT_IDS`` entry the Portal stamps
-    (same rule as the Portal's ``buildBotDmUrl``). None when the entry names no reachable handle."""
+    """Where to DM the shared bot, from its ``GATEWAY_RELAY_BOT_IDS`` entry. None when the entry names no reachable handle."""
     entry = _bot_entry(platform)
     if platform == "telegram":
         username = str(entry.get("username") or "").strip().lstrip("@")
@@ -150,46 +144,12 @@ def _get(path: str) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-def portal_agents_url() -> str:
-    """The Portal this instance signs in to (operator override, stored login, then default)."""
-    from ocade_cli.auth import get_provider_auth_state
-    from ocade_cli.auth_nous import _nous_portal_base_url
-
-    return f"{_nous_portal_base_url(get_provider_auth_state('nous') or {})}/agents"
-
-
-def managed_by() -> str:
-    """``portal`` when the Portal access setting governs this agent, else ``connector``.
-
-    A connector that does not serve access grants (no route: 404) has no Portal setting either."""
-    try:
-        payload = _get("/manage/access/list")
-    except RelayLinkError as exc:
-        if exc.status == 404:
-            return "connector"
-        raise
-    return "portal" if payload.get("managedBy") == "portal" else "connector"
-
-
-def _managed_by_for_listing() -> str:
-    # The list must not disappear when only this question fails: minting re-asks and refuses.
-    try:
-        return managed_by()
-    except RelayLinkError:
-        return "unknown"
-
-
 def request_link(platform: str) -> dict[str, Any]:
     """Mint a one-time code that binds the chat account which DMs it to this instance."""
     from gateway.relay import relay_fronted_platforms
 
     if platform not in relay_fronted_platforms():
         raise RelayLinkError("platform_not_fronted", f"Team Gateway does not carry {platform} on this instance.")
-    if managed_by() == "portal":
-        raise RelayLinkError(
-            "managed_by_portal",
-            "Accounts for this agent are linked from Nous Portal: open the agent there and use Message platforms.",
-            409)
     payload = _post("/manage/link", {"platform": platform})
     code = str(payload.get("code") or "").strip()
     if not code:
@@ -212,8 +172,7 @@ def link_status() -> dict[str, Any]:
     payload = _post("/manage/link-status", {"platforms": platforms}) if platforms else {}
     accounts = {row.get("platform"): row.get("accounts") or []
                 for row in payload.get("statuses") or [] if isinstance(row, dict)}
-    return {"managed_by": _managed_by_for_listing() if platforms else "connector", "portal_url": portal_agents_url(),
-            "platforms": [{"platform": p, "bot_url": shared_bot_url(p), "accounts": accounts.get(p, [])}
+    return {"platforms": [{"platform": p, "bot_url": shared_bot_url(p), "accounts": accounts.get(p, [])}
                           for p in platforms]}
 
 

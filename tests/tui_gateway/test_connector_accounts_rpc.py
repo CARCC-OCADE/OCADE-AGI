@@ -1,15 +1,11 @@
-"""Named connector accounts over the real RPC dispatch.
-
-- ``connectors.connect`` with an alias opens an operation for that one account and mints it
-- ``connectors.accounts.rename`` answers ALIAS_TAKEN when another account holds the name
-"""
+"""Named connector accounts over the real RPC dispatch: ``connectors.connect`` with an alias opens
+an operation for that one account and mints it."""
 
 import threading
 
 import pytest
 
 from tools.connectors import live
-from tools.connectors.gateway.errors import IdempotencyConflict
 from tui_gateway import server
 
 
@@ -17,10 +13,6 @@ from tui_gateway import server
 def _gate(monkeypatch):
     live._open.clear()
     monkeypatch.setattr("tools.connectors.connectors_available", lambda: True)
-    # Connect and rename create the guest identity first; in an empty test home that is a real
-    # mint on the live Portal (up to 5s), so a slow or refusing Portal failed these tests.
-    monkeypatch.setattr("tools.connectors.ensure_guest_identity", lambda: None)
-    monkeypatch.setattr("tools.connectors.managed.ensure_guest_identity", lambda: None)
     yield
     live._open.clear()
 
@@ -149,12 +141,3 @@ def test_a_session_retry_with_the_open_accounts_id_reissues_it(monkeypatch):
                  connectors=["gmail"], reconnect=True, connection_id="ca_work")
     assert "result" in reply, reply
     assert mints == [(("gmail",), "ca_work")]
-
-
-def test_rename_to_a_name_another_account_holds_is_alias_taken(monkeypatch):
-    def taken(self, connection_id, alias):
-        raise IdempotencyConflict("alias taken", code="alias_taken", status=409)
-
-    monkeypatch.setattr("tools.connectors.portal.client.PortalConnectorClient.rename_account", taken)
-    reply = _rpc("connectors.accounts.rename", connection_id="ca_1", alias="home")
-    assert reply["error"]["data"]["reason"] == "ALIAS_TAKEN"

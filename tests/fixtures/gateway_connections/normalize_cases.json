@@ -53,7 +53,7 @@
           "id": "cloud-1",
           "kind": "cloud",
           "label": "My Cloud",
-          "url": "https://agent.example.hermes.cloud",
+          "url": "https://agent.example.ocade.cloud",
           "org": " acme ",
           "name": "inst-1"
         },
@@ -502,7 +502,7 @@
           "id": "cloud-1",
           "kind": "cloud",
           "label": "My Cloud",
-          "url": "https://agent.example.hermes.cloud",
+          "url": "https://agent.example.ocade.cloud",
           "authMode": "oauth",
           "name": "inst-1",
           "org": "acme"

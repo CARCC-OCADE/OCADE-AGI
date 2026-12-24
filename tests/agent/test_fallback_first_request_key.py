@@ -47,7 +47,7 @@ def _setup(provider, env_var, url, strategy=None, bench_model=None):
     _add_pool_key(provider, "other-endpoint", _OTHER_KEY, "https://relay.example/v1", priority=1)
     _add_pool_key(provider, "healthy", _POOL_KEY, url, priority=10)
     load_pool(provider).mark_exhausted_and_rotate(
-        status_code=429, api_key_hint=_ENV_KEY, failure_reason="usage_window" if bench_model else "insufficient_quota",
+        status_code=429, api_key_hint=_ENV_KEY, failure_reason="model_entitlement" if bench_model else "insufficient_quota",
         **({"model": bench_model} if bench_model else {}))
 
 

@@ -76,9 +76,8 @@ def drop_context_cache_rows(stale_keys: set[str], label: str) -> None:
 def validate_cached_context_length(model: str, base_url: str, cached: int, *, api_key: str = "") -> Optional[int]:
     """Step 1: reject invalid or stale cached windows before provider-specific handling;
     return a validated persisted value, or None to re-resolve."""
-    from agent import model_metadata_http
     from agent.model_metadata import (  # facade seam: tests patch these there
-        DEFAULT_CONTEXT_LENGTHS, _infer_provider_from_url, _invalidate_cached_context_length, _longest_key_match,
+        DEFAULT_CONTEXT_LENGTHS, _invalidate_cached_context_length, _longest_key_match,
         _model_name_suggests_stale_32k_underreport, _reconcile_local_cached_context_length,
         _stale_pre_catalog_cache_entry, base_url_host_matches, is_local_endpoint)
     # Drop invalid rows, known 32K underreports, pre-catalog leftovers, and xAI's old 2M Grok 4.20.
@@ -97,11 +96,6 @@ def validate_cached_context_length(model: str, base_url: str, cached: int, *, ap
             log(msg, model, base_url, shown)
             _invalidate_cached_context_length(model, base_url)
             return None
-    # Nous Portal: /v1/models is authoritative. Bypass (don't drop) the cache so step
-    # 5b reconciles OR-seeded entries without touching disk when the portal is down.
-    if _infer_provider_from_url(base_url) == "nous" and not model_metadata_http.is_offline():
-        logger.debug("Bypassing persistent cache for %s@%s (Nous portal authoritative)", model, "[private endpoint]")
-        return None
 
     # For local endpoints, run the probe that respects configured Modelfile context values first.
     # _query_local_context_length prefers num_ctx from Modelfile, while _query_ollama_api_show returns the

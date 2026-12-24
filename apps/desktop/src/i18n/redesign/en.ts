@@ -9,7 +9,7 @@ export const enRedesign: RedesignOverlay = {
   sharedMetrics: {
     collectedMilestones: 'Setup: which steps finished, provider connections, how many skills, plugins and routines',
     sending:
-      'If you share, OCADE sends stats to Nous once a day with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
+      'If you share, OCADE sends stats once a day to the metrics endpoint set in its config with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
     sendDesc:
       'Counts only, sent once a day with a random ID for this agent. Never your messages, files, paths or error text.',
     consentBody:
@@ -61,21 +61,9 @@ export const enRedesign: RedesignOverlay = {
     page: {
       noMatchBody: 'Nothing here matches. Add your own MCP server to give the agent more tools.'
     },
-    dialog: {
-      disconnectBody:
-        'This disconnects the account for all agents using the same Nous account, not just this agent. You can connect again at any time.',
-      appSwitch: (name: string) => `The agent can use ${name}`,
-      nousLine: 'Nous apps follow your account, not the agent.',
-      rulesSignIn: 'Sign in to change what the agent may do here.'
-    },
-    accounts: {
-      removeBody:
-        'This removes the connected account for all agents using the same Nous account, not just this agent. Your other accounts stay connected.'
-    },
     tools: {
       summaryTitle: (name: string) => `What the agent may do with ${name}`,
-      summaryPreviewTitle: (name: string) => `What the agent could do with ${name} once you connect`,
-      goneBody: 'The agent cannot call it any more. The row stays until you remove it, so nothing vanishes.'
+      summaryPreviewTitle: (name: string) => `What the agent could do with ${name} once you connect`
     }
   },
   common: {
@@ -95,8 +83,6 @@ export const enRedesign: RedesignOverlay = {
       remoteSignInHint: signInLabel =>
         `Signs out of the saved remote browser session, then opens ${signInLabel}. Use this machine to switch to the bundled backend instead.`,
       remoteFailureHint: 'Check the machine URL and sign-in under Machine settings, or switch to the local machine.',
-      cloudDownDescription:
-        'The Nous-managed cloud agent you are connected to is returning a server error. It cannot be restarted from here — check its status, switch to the local machine, or get support.',
       signedInMessage: 'Reconnecting to the remote machine…',
       signInToRemoteGateway: 'Sign in to remote machine'
     }
@@ -145,10 +131,6 @@ export const enRedesign: RedesignOverlay = {
       checkpointsDisabled: 'Checkpoints are not enabled for this chat (set checkpoints.enabled in config.yaml).',
       backupUsage: 'usage: /backup export [agent] | /backup import — /backup snapshot runs in the terminal'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'This uploads a debug bundle to Nous-internal storage (not a public paste). It includes system info (OS, versions, provider, which API keys are configured — never the keys themselves) and full agent, OCADE service, and desktop logs (up to 512 KB each), which likely contain conversation content, tool outputs, and file paths. Secrets are redacted before upload. The bundle is viewable only by Nous staff and allowlisted Discord moderators, and auto-deletes after 14 days.'
   },
   keybinds: {
     categories: {
@@ -220,10 +202,7 @@ export const enRedesign: RedesignOverlay = {
     },
     backup: {
       backupHelp:
-        'One file with everything: every agent, settings, memory, skills, routines, chat history and keys. Keep it private.',
-      replaces: ['Memory', 'Persona', 'Skills', 'Conversations', 'Routines', 'Settings', 'API keys and logins'],
-      gatewayDown: agent =>
-        `The files arrived, but ${agent} did not start again, so its bots and routines are not running. Restart it from the OCADE Cloud portal, or run \`ocade gateway start\` on it.`
+        'One file with everything: every agent, settings, memory, skills, routines, chat history and keys. Keep it private.'
     },
     vault: {
       otpHint:
@@ -282,7 +261,7 @@ export const enRedesign: RedesignOverlay = {
     connections: {
       title: 'Registered machines',
       intro:
-        'Manage this device and every machine running OCADE it can reach through remote, SSH, or Cloud connections.',
+        'Manage this device and every machine running OCADE it can reach through remote or SSH connections.',
       stagedNote:
         'Every machine stays connected. Agents, chats, messaging, and routines stay with their machine, and Chats can show all of them at once.',
       launchModeTitle: 'At startup, return to Chats on the last-used machine',
@@ -334,15 +313,10 @@ export const enRedesign: RedesignOverlay = {
         'Local by default. Use remote when this app should run OCADE elsewhere. Connect a machine to discover its agents.',
       localTitle: 'Local machine',
       localDesc: 'OCADE running on this computer.',
-      cloudDesc: 'Hosted for you. Nothing to install.',
       remoteDesc: 'OCADE on a server you run.',
       sshDesc: 'Connect to a machine over SSH.',
       remoteTitle: 'Remote machine',
       remoteAuthHint: 'Hosted machines use OAuth or a username and password; self-hosted ones may use a session token.',
-      cloudSavedTitle: 'Saved Cloud machines',
-      cloudSavedDesc:
-        'Use a saved machine without changing your default. Sign in below to add instances. Manage names and sign-in in the saved connections list.',
-      cloudUseSaved: 'Use machine',
       probing: 'Checking how this machine authenticates…',
       authSignedInPassword:
         'This machine uses a username and password. You are signed in; the session refreshes automatically.',
@@ -400,17 +374,6 @@ export const enRedesign: RedesignOverlay = {
       },
       appliesDesc: 'Applies to new chats. Use the model picker in the composer to hot-swap the active chat.',
       mainAppliedMessage: model => `New chats will use ${model}.`
-    },
-    billing: {
-      errors: {
-        remoteSpendingReconnect: who => `${who} Reconnect from Settings → Machines to re-authorize this device.`,
-        sessionRevoked: {
-          message: 'Your session was logged out. Sign in again from Settings → Machines.'
-        },
-        transport: {
-          message: 'Billing request failed before reaching OCADE.'
-        }
-      }
     },
     toolsets: {
       browserRealProfile: {
@@ -1008,15 +971,6 @@ export const enRedesign: RedesignOverlay = {
   updates: {
     applyStatus: {
       noReturn: 'Backend didn’t come back online. The update may not have completed — check the machine running OCADE.'
-    }
-  },
-  freeTier: {
-    busyBody: wait =>
-      `OCADE couldn't finish signing you in because the Nous service is busy. Try again in ${wait}. Your chat is still here in the meantime.`,
-    unreachableBody:
-      "OCADE couldn't reach the Nous service to finish signing you in. Check your internet connection and try again. Your chat is still here.",
-    setupFailed: {
-      locked: "This chat can't continue without signing in. Sign in or create a free Nous account to keep going."
     }
   },
   zones: {

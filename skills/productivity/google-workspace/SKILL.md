@@ -1,6 +1,7 @@
 ---
 name: google-workspace
 description: "Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python."
+author: OCADE
 version: 1.2.0
 license: MIT
 platforms: [linux, macos, windows]

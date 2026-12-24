@@ -7,7 +7,7 @@
 // That's only true for a backend the app owns: an SSH-managed server the app
 // starts and stops. The local profile gateway is attached, not owned (`ocade
 // gateway ensure`): it keeps cron, messaging adapters and the in-flight turn
-// running after the app quits, exactly like a remote URL or Ocade Cloud
+// running after the app quits, exactly like a remote URL
 // backend, so those prompts say so instead of warning about lost work (#79579).
 
 const MAX_LISTED = 4
@@ -73,13 +73,13 @@ export interface BackendOwnershipInput {
    */
   ownedBackendCount: number
   /** What the primary profile resolves to; null means the local profile gateway (attached, not owned). */
-  primaryRouteKind: 'cloud' | 'remote' | 'ssh' | null
+  primaryRouteKind: 'remote' | 'ssh' | null
 }
 
 /**
  * Whether quitting takes the agent down with the app. Only SSH backends are
- * started and stopped by the app. The local gateway, a remote URL and a cloud
- * backend all outlive it; but any server the app itself manages (another
+ * started and stopped by the app. The local gateway and a remote URL
+ * backend both outlive it; but any server the app itself manages (another
  * window's SSH connection) might be where the turn is running, so it counts.
  */
 export function backendOwnedByApp({ ownedBackendCount, primaryRouteKind }: BackendOwnershipInput): boolean {
@@ -94,7 +94,7 @@ export function backendOwnedByApp({ ownedBackendCount, primaryRouteKind }: Backe
  * would strand the detached script waiting on a PID that never exits.
  *
  * `backendOwned` (see backendOwnedByApp) picks the copy: an owned backend dies
- * with the app, a remote/cloud one keeps working after it closes.
+ * with the app, a remote one keeps working after it closes.
  */
 export function quitPromptFor(
   work: ActiveWork,

@@ -184,8 +184,7 @@ async def test_upgraded_oneshot_and_tool_history_resumes_by_id_and_title_but_sta
 @pytest.mark.asyncio
 async def test_upgraded_desktop_history_resumes_by_id(tmp_path, monkeypatch):
     """main's Desktop stored its chats with ``source='desktop'``. After the upgrade the native owner
-    adopts them by id like ``gui`` history, including the ones stamped with the signed-in Nous
-    account. A served remote backend's login stamp (``ocade serve`` basic auth) adopts for that same
+    adopts them by id like ``gui`` history. A served remote backend's login stamp (``ocade serve`` basic auth) adopts for that same
     login only. Any other identity still needs its own authority."""
     from gateway import run
     from gateway.config import GatewayConfig
@@ -197,7 +196,7 @@ async def test_upgraded_desktop_history_resumes_by_id(tmp_path, monkeypatch):
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'gui': []}})
     store = SessionStore(tmp_path / 'sessions', GatewayConfig())
     db = store.persistence
-    for sid, user_id in (('old-desktop', None), ('old-desktop-account', 'nous:account'),
+    for sid, user_id in (('old-desktop', None),
                          ('old-desktop-remote', 'basic:ocade')):
         seed_session(db, sid, 'desktop', model='old-model', cwd=str(tmp_path), user_id=user_id)
         seed_messages(db, sid, {'role': 'user', 'content': sid.upper()})
@@ -213,9 +212,6 @@ async def test_upgraded_desktop_history_resumes_by_id(tmp_path, monkeypatch):
     assert [m['content'] for m in resumed['result']['messages']] == ['OLD-DESKTOP']
     from gateway.config import Platform
     assert runner.adapters[Platform.LOCAL].policies['old-desktop'].platform == 'desktop'
-    stamped = await native.dispatch({'id': 2, 'method': 'session.resume', 'params': {'session_id': 'old-desktop-account'}})
-    assert stamped.get('result', {}).get('session_id') == 'old-desktop-account', stamped
-    assert [m['content'] for m in stamped['result']['messages']] == ['OLD-DESKTOP-ACCOUNT']
     # A served remote backend stamped its basic-auth login on the row at creation (#139818). Ocade
     # is single-user and sign-in is owner-only, so that login is the machine owner: the owner's own
     # native ticket (native Desktop, the TUI) adopts it once its serve is gone (gateway.owner_identity).
@@ -228,9 +224,9 @@ async def test_upgraded_desktop_history_resumes_by_id(tmp_path, monkeypatch):
                                    'params': {'session_id': 'old-desktop-remote'}})
     assert remote.get('result', {}).get('session_id') == 'old-desktop-remote', remote
     assert [m['content'] for m in remote['result']['messages']] == ['OLD-DESKTOP-REMOTE']
-    # Any other identity, or a Nous stamp on a non-Desktop row, still needs its own authority.
+    # Any other identity, or a stamp on a non-Desktop row, still needs its own authority.
     for sid, source, user_id in (('old-desktop-foreign', 'desktop', 'telegram:42'),
-                                 ('old-cli-account', 'cli', 'nous:account')):
+                                 ('old-cli-account', 'cli', 'github:account')):
         seed_session(db, sid, source, model='old-model', cwd=str(tmp_path), user_id=user_id)
         seed_messages(db, sid, {'role': 'user', 'content': sid.upper()})
         db.sessions.end(sid, 'session_switch')

@@ -12,13 +12,15 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import system
-
+from . import automations, journal, permissions, stop, system, undo, updater
 from .agent import run_task
 from .client import ApiError, Device, call, config_dir
 from .screen import open_windows
+from .wake import Wake
 
-POLL_SECONDS = 1.5
+POLL_SECONDS = 1.5  # while the instant channel is down
+BACKUP_SECONDS = 20.0  # while it is up
+STATE_SECONDS = 30.0
 PARALLEL = 4  # tasks this computer works on at the same time
 
 
@@ -34,6 +36,12 @@ class Slots:
         with self._cond:
             return self._free.pop(0) if self._free else None
 
+    def hold(self) -> int:
+        """The next free slot, waiting for one: an automation may take the last one at any moment."""
+        with self._cond:
+            self._cond.wait_for(lambda: bool(self._free))
+            return self._free.pop(0)
+
     def give(self, slot: int) -> None:
         with self._cond:
             self._free.append(slot)
@@ -47,6 +55,8 @@ class Slots:
     def busy(self) -> int:
         with self._cond:
             return self._size - len(self._free)
+
+
 INSTANCE_PORT = 47791
 
 
@@ -70,10 +80,10 @@ def ask(kind: str, title: str, text: str) -> str | None:
     with tempfile.TemporaryDirectory() as folder:
         answer = Path(folder) / "answer.txt"
         launcher = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "ocade_companion"]
-        subprocess.run([*launcher, "--dialog", kind, title, text, str(answer)], check=False, timeout=900)
         try:
+            subprocess.run([*launcher, "--dialog", kind, title, text, str(answer)], check=False, timeout=900)
             return answer.read_text(encoding="utf-8").strip() or None
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             return None
 
 
@@ -109,13 +119,19 @@ class Tray:
     def __init__(self):
         self.device = Device()
         self.settings = Settings()
-        self.status = "Waiting for tasks" if self.device.token else "Not paired"
+        self.status = "Waiting for tasks" if self.device.token else "Not connected"
         self.paused = False
         self.stop = threading.Event()
         self.icon = None
         self.bubble = None
         self.slots = Slots()
         self.window = None
+        self.look = threading.Event()
+        self.wake = Wake(self.look.set)
+        self.rules: dict[str, str] = {}
+        self.watcher = automations.Watcher(self.automatic)
+        self.lock = None
+        self.active: set[str] = set()  # tasks being worked on in this program
 
     def pair(self, *_):
         """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
@@ -139,37 +155,121 @@ class Tray:
             self.icon.update_menu()
 
     def poll_body(self) -> dict:
-        """The open windows ride along every 30 seconds, for the web app's @ menu."""
+        """The open windows and this computer's state ride along every 30 seconds, for the web app."""
         now = time.monotonic()
-        if now - getattr(self, "_apps_at", -1e9) < 30:
+        if now - getattr(self, "_state_at", -1e9) < STATE_SECONDS:
             return {}
-        self._apps_at = now
-        return {"apps": open_windows()}
+        self._state_at = now
+        return {"apps": open_windows(), "state": permissions.report(self.settings.get("autostart", True))}
+
+    def next_task(self) -> dict | None:
+        """One look at ocade.in for work. The reply also brings the app rules and the instant channel."""
+        reply = call("poll", self.poll_body(), self.device.token)
+        self.rules = reply.get("rules") or {}
+        self.wake.use(reply.get("wake"))
+        return reply.get("task")
+
+    def carry_on(self):
+        """After a restart: goes on with this computer's unfinished tasks and sends results kept while offline."""
+        journal.send_outcomes(self.device.token)
+        for task in call("running", {}, self.device.token).get("tasks") or []:
+            if task["id"] not in self.active:  # the internet was gone, not this program: those are still at work
+                self.begin(task, self.slots.hold())
+
+    def begin(self, task: dict, slot: int, token: str | None = None):
+        self.active.add(task["id"])
+        threading.Thread(target=self.work, args=(task, slot, token), daemon=True).start()
 
     def loop(self):
-        while not self.stop.wait(POLL_SECONDS):
-            self.obey_window()
+        carried = False
+        while not self.stop.is_set():
+            self.look.wait(BACKUP_SECONDS if self.wake.up.is_set() else POLL_SECONDS)
+            self.look.clear()
+            if self.stop.is_set():
+                return
             if self.paused or not self.device.token:
                 continue
             self.slots.wait()  # only take a task when a slot is free, so queued tasks stay cancellable
             try:
-                task = call("poll", self.poll_body(), self.device.token).get("task")
+                if not carried:
+                    self.carry_on()
+                    carried = True
+                task = self.next_task()
             except ApiError as error:
                 if error.status == 401:
                     self.device.forget()
                     self.set_status("Disconnected from ocade.in")
+                elif error.code == "network":
+                    self.set_status("Offline - saved skills still work")
+                    carried = False
                 continue
-            except OSError:
-                self.set_status("Offline - retrying")
-                continue
+            if self.status.startswith("Offline"):
+                self.set_status("Connected - waiting for tasks")
             if not task:
                 continue
-            if self.settings.get("ask", False) and ask("yes", "OCADE task", f"Allow OCADE to do this?\n\n{task['goal']}") != "True":
-                call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"},
-                     self.device.token)
+            self.look.set()  # another one may be waiting already
+            direct = str((task.get("scope") or [""])[0]).startswith("do:")
+            if not direct and self.settings.get("ask", False) and ask("yes", "OCADE task", f"Allow OCADE to do this?\n\n{task['goal']}") != "True":
+                try:
+                    call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"}, self.device.token)
+                except ApiError:
+                    journal.keep_outcome({"task_id": task["id"], "status": "failed", "result": "declined on the computer"})
+                    carried = False
                 continue
-            slot = self.slots.take()
-            threading.Thread(target=self.work, args=(task, slot), daemon=True).start()
+            self.begin(task, self.slots.hold())
+
+    def housekeeping(self):
+        """Once a second: the window's buttons and the automations. Now and then: old backups and updates."""
+        next_update = time.monotonic() + 120
+        undo.tidy()
+        while not self.stop.wait(1):
+            self.obey_window()
+            if not self.paused:
+                try:
+                    self.watcher.tick()
+                except Exception as error:  # health: allow BLE001 -- this thread also carries the window's Stop button
+                    self.set_status(f"An automation could not look ({error})")
+            if time.monotonic() > next_update and not self.slots.busy():
+                next_update = time.monotonic() + updater.CHECK_EVERY
+                self.update()
+
+    def update(self):
+        try:
+            result = updater.update(self.release_lock)
+        except (updater.Refused, OSError, ValueError):
+            return  # offline, or nothing genuine to install: look again later
+        if result == "updated":
+            self.quit()
+        elif result:
+            self.lock = single_instance()
+            self.set_status(result)
+
+    def release_lock(self):
+        """The new version needs this one's place before it can say that it works."""
+        if self.lock:
+            self.lock.close()
+
+    def automatic(self, item: dict, values: dict):
+        """An automation fired: its skill runs here, with the internet or without."""
+        slot = self.slots.take()
+        if slot is None:
+            return self.set_status(f"Skipped {item['name']}: OCADE is busy")
+        task = {"id": f"auto-{item['id']}-{int(time.time())}", "goal": json.dumps({"id": item["skill"], "values": values}), "scope": ["do:skill"], "title": item["name"]}
+        self.begin(task, slot, "")
+
+    def panic(self, *_):
+        """Stops every agent on this computer now, then tells ocade.in so the other devices stop too."""
+        stop.halt()
+        self.paused = True
+        self.set_status("Stopped - everything halted")
+        threading.Thread(target=self._panic_everywhere, daemon=True).start()
+
+    def _panic_everywhere(self):
+        if self.device.token:
+            try:
+                call("stop-all", {}, self.device.token)
+            except ApiError:
+                pass  # offline: this computer has stopped, and that is what the key promises
 
     def obey_window(self):
         """Carries out what was pressed in the Companion window."""
@@ -178,6 +278,8 @@ class Tray:
         command = take_command()
         if command == "connect" and not self.device.token:
             threading.Thread(target=self.pair, daemon=True).start()
+        elif command == "stop":
+            self.panic()
         elif command in ("pause", "resume") and self.paused != (command == "pause"):
             self.toggle_pause()
 
@@ -185,7 +287,7 @@ class Tray:
         if not (self.window and self.window.poll() is None):
             self.window = subprocess.Popen([*system.launcher(), "--window"])
 
-    def work(self, task: dict, slot: int):
+    def work(self, task: dict, slot: int, token: str | None = None):
         """One task in its own thread, so several tasks run at once instead of queueing behind each other.
         Slot 0 may use the real mouse and keyboard; the others work in the background with their own cursor."""
         from .team import WORKER_COLOURS
@@ -193,17 +295,20 @@ class Tray:
 
         set_agent(f"Task {slot + 1}" if slot else "", WORKER_COLOURS[slot % len(WORKER_COLOURS)] if slot else "", background=slot > 0)
         try:
-            self.set_status(f"Working on {self.slots.busy()} task(s): " + task["goal"][:60])
-            status, _ = run_task(self.device.token, task)
+            self.set_status(f"Working on {self.slots.busy()} task(s): " + (task.get("title") or task["goal"])[:60])
+            status, _ = run_task(self.device.token if token is None else token, task, rules=self.rules)
             self.set_status(f"Last task {status}")
         finally:
             set_agent("", "")
+            self.active.discard(task["id"])
             self.slots.give(slot)
         if self.settings.get("quit_after_task", False) and not self.slots.busy():
             self.quit()
 
     def quit(self, *_):
         self.stop.set()
+        self.look.set()
+        self.wake.close()
         self.show_bubble(False)
         if self.window:
             self.window.terminate()
@@ -223,6 +328,8 @@ class Tray:
             item(lambda _: self.status, self.show_window, default=True),
             item("Open OCADE Companion", self.show_window),
             item("Connect to ocade.in", self.pair, visible=lambda _: not self.device.token),
+            item(f"Stop everything ({stop.HOTKEY})", self.panic),
+            item("Saved skills", self.skill_menu()),
             item("Pause", self.toggle_pause, checked=lambda _: self.paused),
             item("Ask before each task", lambda *_: self.settings.toggle("ask", False),
                  checked=lambda _: self.settings.get("ask", False)),
@@ -230,7 +337,7 @@ class Tray:
             item("Show floating bubble", self.toggle_bubble, checked=lambda _: self.settings.get("bubble", True)),
             item("Quit after each task", lambda *_: self.settings.toggle("quit_after_task", False),
                  checked=lambda _: self.settings.get("quit_after_task", False)),
-            item("Unpair this computer", self.unpair),
+            item("Disconnect this computer", self.disconnect, visible=lambda _: bool(self.device.token)),
             item("Quit", self.quit),
         )
         self.icon = pystray.Icon("ocade-companion", image, "OCADE Companion", menu)
@@ -238,9 +345,26 @@ class Tray:
         self.show_bubble(self.settings.get("bubble", True))
         self.show_window()
         threading.Thread(target=self.loop, daemon=True).start()
+        threading.Thread(target=self.housekeeping, daemon=True).start()
+        stop.listen(self.panic)
         if not self.device.token:
             threading.Thread(target=self.pair, daemon=True).start()
         self.icon.run()
+
+    def skill_menu(self):
+        """Saved skills run from here with no internet and no model."""
+        import pystray
+
+        from . import skills
+
+        def entries():
+            found = [s for s in skills.all_skills() if not s["params"]][:15]
+            if not found:
+                yield pystray.MenuItem("None yet. Finished tasks are saved here.", None, enabled=False)
+            for skill in found:
+                yield pystray.MenuItem(skill["name"][:60], lambda _i, _m, s=skill: self.automatic({"id": s["id"], "skill": s["id"], "name": s["name"]}, {}))
+
+        return pystray.Menu(entries)
 
     def integrate(self):
         """Every start: keep the ocade:// link and the start-with-computer entry pointing at this copy."""
@@ -267,8 +391,12 @@ class Tray:
 
     def toggle_pause(self, *_):
         self.paused = not self.paused
+        if not self.paused:
+            stop.resume()
+            self.look.set()
         self.set_status("Paused" if self.paused else "Waiting for tasks")
 
-    def unpair(self, *_):
-        self.device.forget()
-        self.set_status("Not paired")
+    def disconnect(self, *_):
+        self.device.disconnect()
+        self.wake.close()
+        self.set_status("Not connected")

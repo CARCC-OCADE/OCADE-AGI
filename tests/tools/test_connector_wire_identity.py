@@ -9,7 +9,8 @@ import pytest
 from gateway.session_context import clear_session_vars, set_session_vars
 from ocade_cli.config import get_config_path
 from tools.connectors.gateway.client import ConnectorClient
-from tools.managed_gateway_identity import CallRef, connector_headers, user_agent
+from tools.managed_gateway_identity import (
+    SESSION_HEADER, TOOL_CALL_HEADER, TURN_HEADER, CallRef, connector_headers, user_agent)
 
 
 class _Response:
@@ -44,7 +45,8 @@ def _client(transport, **kwargs):
 def _consent(send: bool):
     path = get_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"telemetry:\n  shared_metrics:\n    enabled: true\n    send: {str(send).lower()}\n")
+    path.write_text(f"telemetry:\n  shared_metrics:\n    enabled: true\n    send: {str(send).lower()}\n"
+                    "    endpoint: https://metrics.test/v1\n")
 
 
 @pytest.fixture
@@ -81,22 +83,21 @@ def test_correlation_ids_go_only_with_send_consent(send):
 
     first, second = (sent["headers"] for sent in transport.sent)
     assert first["User-Agent"].startswith("ocade/")
-    correlation = {k for k in first if k.startswith("x-nous-ocade-") or k == "x-request-id"}
+    correlation = {SESSION_HEADER, TURN_HEADER, TOOL_CALL_HEADER, "x-request-id"} & set(first)
     if not send:
         assert correlation == set()
         return
-    assert first["x-nous-ocade-turn"] == "turn-1" and first["x-nous-ocade-tool-call"] == "call-1"
+    assert first[TURN_HEADER] == "turn-1" and first[TOOL_CALL_HEADER] == "call-1"
     assert first["x-request-id"] != second["x-request-id"]  # one id per HTTP attempt
-    assert not any(k.startswith("x-ocade-") for k in first)  # the gateway strips only x-nous-
 
 
 def test_session_header_is_the_conversation_root(monkeypatch):
-    from agent.portal_tags import reset_conversation_context, set_conversation_context
+    from agent.conversation_scope import reset_conversation_context, set_conversation_context
 
     _consent(True)
     token = set_conversation_context("root-session")
     try:
-        assert connector_headers()["x-nous-ocade-session"] == "root-session"
+        assert connector_headers()[SESSION_HEADER] == "root-session"
     finally:
         reset_conversation_context(token)
 
@@ -137,7 +138,6 @@ def test_each_connect_path_names_its_initiator(monkeypatch):
     from tools.connectors.run import reissue
 
     transport = _Transport(_mint_ok(["gmail"]), _mint_ok(["gmail"]), _mint_ok(["gmail"]))
-    monkeypatch.setattr(managed, "ensure_guest_identity", lambda: None)
     real = ConnectorClient
     monkeypatch.setattr("tools.connectors.gateway.client.ConnectorClient", lambda **kw: real(
         transport=transport, endpoint_resolver=lambda: "https://gw.test",
@@ -145,8 +145,8 @@ def test_each_connect_path_names_its_initiator(monkeypatch):
 
     for initiator in (managed.AGENT_TOOL, managed.DESKTOP_PAGE):
         operation = ConnectionOperation([Target("gmail", "connector", "connect")])
-        client = (managed.managed_client(creates_guest=True) if initiator == managed.AGENT_TOOL
-                  else managed.managed_client(creates_guest=True, initiator=initiator))
+        client = (managed.managed_client() if initiator == managed.AGENT_TOOL
+                  else managed.managed_client(initiator=initiator))
         managed.mint(client, operation, ["gmail"], reinitiate=False, actor=Actor.backend_watcher)
 
     operation.transition("gmail", TargetState.failed, Actor.backend_watcher)
@@ -214,24 +214,6 @@ def test_a_200_whose_body_failed_is_a_warning_with_the_request_id(caplog):
     ]
 
 
-def test_portal_tools_304_is_a_success_and_a_bad_body_a_failure(caplog):
-    from tools.connectors.portal.client import NotModified, PortalConnectorClient
-    from tools.connectors.portal.errors import PortalToolsUnavailable
-
-    transport = _Transport(_Response(304, None, request_id="same-id"), _Response(200, [], request_id="bad-id"))
-    client = PortalConnectorClient(transport=transport, endpoint_resolver=lambda: "https://portal.test",
-                                   header_provider=lambda url: {"Authorization": "Bearer t"})
-    with caplog.at_level(logging.DEBUG, logger="tools.managed_gateway_identity"):
-        assert isinstance(client.tools("gmail", if_none_match="etag-1"), NotModified)
-        with pytest.raises(PortalToolsUnavailable) as raised:
-            client.tools("gmail")
-    assert raised.value.request_id == "bad-id"
-    assert _outcomes(caplog) == [
-        (logging.DEBUG, "connector portal.connectors.tools 304 - request_id=same-id dispatch=-"),
-        (logging.WARNING, "connector portal.connectors.tools 200 INVALID_RESPONSE request_id=bad-id dispatch=-"),
-    ]
-
-
 def test_try_again_keeps_the_opening_calls_ids(monkeypatch, caplog):
     from tools.connectors import managed
     from tools.connectors.contract import Actor, TargetState
@@ -240,7 +222,6 @@ def test_try_again_keeps_the_opening_calls_ids(monkeypatch, caplog):
 
     _consent(True)
     transport = _Transport(_mint_ok(["gmail"]))
-    monkeypatch.setattr(managed, "ensure_guest_identity", lambda: None)
     real = ConnectorClient
     monkeypatch.setattr("tools.connectors.gateway.client.ConnectorClient", lambda **kw: real(
         transport=transport, endpoint_resolver=lambda: "https://gw.test",
@@ -253,5 +234,5 @@ def test_try_again_keeps_the_opening_calls_ids(monkeypatch, caplog):
     with caplog.at_level(logging.DEBUG, logger="tools.managed_gateway_identity"):
         assert reissue(operation, ["gmail"]) is None
     headers = transport.sent[0]["headers"]
-    assert headers["x-nous-ocade-turn"] == "turn-7" and headers["x-nous-ocade-tool-call"] == "call-7"
+    assert headers[TURN_HEADER] == "turn-7" and headers[TOOL_CALL_HEADER] == "call-7"
     assert _outcomes(caplog)[-1][1].endswith("dispatch=call-7")

@@ -130,17 +130,6 @@ export function configureGatewayRegistry(cfg: RegistryConfig): void {
   g.config = cfg
 }
 
-/**
- * Feed a synthetic event through the exact same fan-out a real socket frame
- * takes (`config.onEvent` → the desktop's `handleGatewayEvent`). Used by
- * dev-only tooling to exercise the real event branches (e.g. the credit-notice
- * demo) without a backend that can produce the event on demand. No-op until a
- * registry is configured.
- */
-export function emitLocalGatewayEvent(event: GatewayEvent): void {
-  g.config?.onEvent(event)
-}
-
 /** A server→client request tagged with the registry source it arrived from (like `GatewayEvent.profile`). */
 export interface ScopedServerRequest extends ServerRequest {
   connectionId?: string
@@ -2279,7 +2268,7 @@ export function retireLocalProfileGateways(profile: string): void {
 }
 
 // Registry lifecycle: a connection was removed or materially edited. Removal disposes every scoped
-// secondary immediately (a removed remote/cloud source has no local process to die, so otherwise its
+// secondary immediately (a removed remote source has no local process to die, so otherwise its
 // WebSocket streams ghost events). A material edit redials each profile through the normal open path so
 // fresh sockets target the NEW endpoint, but request/relay leases and mounted foreground runtimes keep
 // their old socket until they drain (a keep pin does not: relayLeased, not pinnedOpen); the active

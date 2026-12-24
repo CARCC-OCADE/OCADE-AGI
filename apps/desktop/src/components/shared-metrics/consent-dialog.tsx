@@ -88,12 +88,11 @@ function SharedMetricsConsentDialogForOwner({ connectionId, enabled, profile }: 
     [connectionId, profile]
   )
 
-  // Never over the provider picker, the free-tier welcome, onboarding or a tour on screen:
+  // Never over the provider picker, onboarding or a tour on screen:
   // the question belongs to the moment after setup.
   const onboardingSettled =
     (onboarding.configured === true || onboarding.firstRunSkipped) &&
     !onboarding.manual &&
-    !onboarding.freeTierReady &&
     surfaceClear &&
     !tourActive
 

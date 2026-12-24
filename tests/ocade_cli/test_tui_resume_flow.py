@@ -83,14 +83,14 @@ def test_launch_tui_exports_model_provider_and_toolsets(monkeypatch, main_mod):
 
     with pytest.raises(SystemExit):
         main_mod._launch_tui(
-            model="nous/hermes-test", provider="nous", toolsets="web, terminal"
+            model="vendor/test-model", provider="openrouter", toolsets="web, terminal"
         )
 
     env = captured["env"]
-    assert env["OCADE_MODEL"] == "nous/hermes-test"
-    assert env["OCADE_INFERENCE_MODEL"] == "nous/hermes-test"
-    assert env["OCADE_TUI_PROVIDER"] == "nous"
-    assert env["OCADE_INFERENCE_PROVIDER"] == "nous"
+    assert env["OCADE_MODEL"] == "vendor/test-model"
+    assert env["OCADE_INFERENCE_MODEL"] == "vendor/test-model"
+    assert env["OCADE_TUI_PROVIDER"] == "openrouter"
+    assert env["OCADE_INFERENCE_PROVIDER"] == "openrouter"
     assert env["OCADE_TUI_TOOLSETS"] == "web,terminal"
     active_path = Path(env["OCADE_TUI_ACTIVE_SESSION_FILE"])
     assert active_path.name.startswith("ocade-tui-active-session-")

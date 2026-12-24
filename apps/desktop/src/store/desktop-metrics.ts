@@ -54,7 +54,6 @@ import type { SharedMetricsRequester } from './shared-metrics'
 /** Settings views (SETTINGS_VIEWS in app/settings/index.tsx) → area. */
 const SETTINGS_AREAS: Record<string, DesktopFeatureArea> = {
   about: 'settings_about',
-  billing: 'settings_billing',
   'config:advanced': 'settings_config_advanced',
   'config:appearance': 'settings_config_appearance',
   'config:browser': 'settings_config_browser',
@@ -100,7 +99,6 @@ export type DesktopFeatureArea =
   | 'session_search'
   | 'session_switcher'
   | 'settings_about'
-  | 'settings_billing'
   | 'settings_config_advanced'
   | 'settings_config_appearance'
   | 'settings_config_browser'
@@ -165,7 +163,7 @@ export function routeArea(pathname: string, contributedPaths: readonly string[] 
 }
 
 export type DesktopFrictionKind =
-  'backend_disconnect' | 'error_toast' | 'limit_card_shown' | 'notice_dismissed' | 'renderer_crash' | 'slow_frame'
+  'backend_disconnect' | 'error_toast' | 'notice_dismissed' | 'renderer_crash' | 'slow_frame'
 
 /** notifyError's summary rules (store/notifications.ts) → category. */
 export type ErrorToastCategory =
@@ -192,8 +190,6 @@ export type DesktopNoticeId =
   | 'build_discontinued'
   | 'client_behind'
   | 'composer_queue_stuck'
-  | 'credits'
-  | 'free_tier_notice'
   | 'gateway_error'
   | 'gui_skew'
   | 'install_method'
@@ -229,7 +225,6 @@ const NOTICE_IDS: Record<string, DesktopNoticeId> = {
 const NOTICE_PREFIXES: readonly (readonly [string, DesktopNoticeId])[] = [
   ['billing-block:', 'billing_block'],
   ['composer-background-queue-stuck-', 'background_queue_stuck'],
-  ['credits.', 'credits'],
   ['gateway-error:', 'gateway_error'],
   ['mcp-health-', 'mcp_health'],
   ['model-warning-confirm-', 'model_warning'],
@@ -267,13 +262,12 @@ export function longFrameBucket(durationMs: number): LongFrameBucket | null {
 }
 
 export type DesktopFrictionDetail =
-  BackendDisconnectDetail | DesktopNoticeId | ErrorToastCategory | 'free_plan_limit' | RendererCrashDetail | SlowFrameBucket
+  BackendDisconnectDetail | DesktopNoticeId | ErrorToastCategory | RendererCrashDetail | SlowFrameBucket
 
 export type DesktopOnboardingStep =
   | 'choose_later'
   | 'consent'
   | 'first_message'
-  | 'free_tier_ready'
   | 'guide'
   | 'guide_skip'
   | 'model_pick'
@@ -281,7 +275,6 @@ export type DesktopOnboardingStep =
   | 'provider_local'
   | 'provider_oauth'
   | 'provider_setup'
-  | 'sign_in'
 
 export type DesktopOnboardingEvent = 'abandoned' | 'completed' | 'reached'
 
@@ -293,8 +286,7 @@ export const DESKTOP_BUTTON_ACTIONS = {
   messageCopy: 'message.copy',
   messageRetry: 'message.retry',
   sidebarEnableSettings: 'sidebar.simplified.enable_settings',
-  sidebarDisable: 'sidebar.simplified.disable',
-  viewPlans: 'view_plans'
+  sidebarDisable: 'sidebar.simplified.disable'
 } as const
 
 export type DesktopActionVia = 'click' | 'menu' | 'palette' | 'shortcut' | 'state'
@@ -321,7 +313,6 @@ export type DesktopDislikeSignal =
 
 export type DesktopFlowId =
   | 'command_palette'
-  | 'free_tier_sign_in'
   | 'keybind_capture'
   | 'model_picker'
   | 'project_create'
@@ -808,6 +799,7 @@ function migrateLegacy(collector: DesktopFrameMetrics): void {
   }
 
   const stored = readJson<MetaSource>(metaKey())
+
   const migrated = sanitizeMeta({
     areas: legacy.areas,
     caps: legacy.caps,
@@ -935,6 +927,7 @@ function persistBufferedMetrics(sync = false): Promise<void> | undefined {
 function persistDirtyBufferedMetrics(): Promise<void> | undefined {
   return buffer?.dirty ? persistBufferedMetrics() : undefined
 }
+
 function schedulePersist(): void {
   if (persistTimer !== null) {
     return
@@ -988,6 +981,7 @@ function withMetaState<T = void>(
 
   const owner = scope
   const current = collector
+
   const currentOwner = () =>
     scope === owner && frameMetrics === current && current.isCurrent() && desktopMetricsEnabled()
 
@@ -1408,6 +1402,7 @@ function flushFrameDays(owner: string, requester: SharedMetricsRequester, collec
   }
 
   const frames = collector
+
   const current = () =>
     frameMetrics === frames && scope === owner && request === requester && $desktopMetricsGate.get() === 'on'
 
@@ -1476,6 +1471,7 @@ async function flushPendingDays(): Promise<void> {
     await collector.ready
 
     await persistDirtyBufferedMetrics()
+
     if (scope !== owner || request !== requester || frameMetrics !== collector) {
       return
     }
@@ -1810,6 +1806,7 @@ $apiRequestScope.listen((next, previous) => {
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => void persistBufferedMetrics(true))
 }
+
 /** Profile deletion also revokes sleeping windows before their next frame checkpoint. */
 export function dropDesktopMetricsForProfile(profile: string, connectionId = 'local'): void {
   for (const connection of connectionId === 'local' ? ['', 'local'] : [connectionId]) {
@@ -1858,6 +1855,7 @@ export function tickDesktopMetrics(): void {
   void persistBufferedMetrics(false)
   void flushPendingDays()
 }
+
 /** Test-only: write buffered counters locally without draining the outbox. */
 export function persistDesktopMetricsForTests(): void {
   void persistBufferedMetrics(true)
@@ -1874,10 +1872,12 @@ export function resetDesktopMetricsForTests(): void {
   botCount = 0
   lastInteractionAt = 0
   buffer = null
+
   if (persistTimer !== null) {
     clearTimeout(persistTimer)
     persistTimer = null
   }
+
   frameMetrics?.stop()
   frameMetrics = null
   visibleMaxSpanMs = 0

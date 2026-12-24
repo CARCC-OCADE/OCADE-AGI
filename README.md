@@ -1,4 +1,4 @@
-# OCADE ☤
+# OCADE ◈
 
 
 
@@ -10,7 +10,7 @@ OCADE is a personal AI agent application maintained by CARCC. It combines model 
 tools, skills, session storage and gateway interfaces.
 
 **Development status:** production verification is in progress. This checkout has not
-passed launch acceptance. See [PROGRESS.md](PROGRESS.md) and
+passed launch acceptance. See
 [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) for actual results and limitations.
 
 Model providers include OpenAI, OpenRouter and configured compatible endpoints. See the
@@ -163,44 +163,6 @@ ocade doctor       # Diagnose any issues
 
 
 📖 **[Full documentation →](https://ocade.in/docs/)**
-
-
-
----
-
-
-
-## Skip the API-key collection — Nous Portal
-
-
-
-OCADE works with whatever provider you want — that's not changing. But if you'd rather not collect five separate API keys for the model, web search, image generation, TTS, and a cloud browser, **[Nous Portal](https://portal.nousresearch.com)** covers all of them under one subscription:
-
-
-
-- **300+ models** — pick any of them with `/model <name>`
-
-- **Tool Gateway** — web search, image generation (FAL), text-to-speech (OpenAI), cloud browser (Browser Use), all routed through your sub. No extra accounts.
-
-
-
-One command from a fresh install:
-
-
-
-```bash
-
-ocade setup --portal
-
-```
-
-
-
-That logs you in via OAuth, sets Nous as your provider, and turns on the Tool Gateway. Check what's wired up any time with `ocade portal info`. Full details on the [Tool Gateway docs page](https://ocade.in/docs/user-guide/features/tool-gateway).
-
-
-
-You can still bring your own keys per-tool whenever you want — the gateway is per-backend, not all-or-nothing.
 
 
 
@@ -402,7 +364,7 @@ for activation, daily use, dependency changes, and leaving the environment.
 
 
 
-Original proprietary OCADE material is governed by [LICENSE](LICENSE). Inherited code retains its open-source terms; see [scope](PROPRIETARY_SCOPE.md) and [upstream license](legal/upstream/LICENSE.MIT).
+OCADE is proprietary software of CARCC. All rights reserved. See [LICENSE](LICENSE).
 
 
 

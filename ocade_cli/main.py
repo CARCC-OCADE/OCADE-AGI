@@ -303,7 +303,6 @@ from ocade_cli.subcommands.skills import build_skills_parser
 from ocade_cli.subcommands.pairing import build_pairing_parser
 from ocade_cli.subcommands.plugins import build_plugins_parser
 from ocade_cli.subcommands.mcp import build_mcp_parser
-from ocade_cli.subcommands.connectors import build_connectors_parser
 from ocade_cli.subcommands.vault import build_vault_parser
 from ocade_cli.subcommands.moa import build_moa_parser
 from ocade_cli.subcommands.fallback import build_fallback_parser
@@ -614,7 +613,6 @@ from datetime import datetime
 
 from ocade_cli.model_setup_flows import (
     _model_flow_openrouter,
-    _model_flow_nous,
     _model_flow_openai_codex,
     _model_flow_xai_oauth,
     _model_flow_qwen_oauth,
@@ -935,8 +933,7 @@ def _auth_store_logged_in(auth_file: Path, registry, strict_profile_scope: bool)
 
 
 def _has_any_provider_configured(*, strict_profile_scope: bool = False) -> bool:
-    """Check if at least one inference provider is usable. Never creates one: a claimed Nous welcome
-    trial counts (``anon_auth.free_inference_active``) even when nothing selects ``nous`` yet.
+    """Check if at least one inference provider is usable. Never creates one.
 
     ``strict_profile_scope``: the caller has bound a NAMED profile's home and secret scope and wants
     an answer for that profile only — launch-process env and host-wide fallbacks (gh auth, Claude
@@ -980,12 +977,7 @@ def _has_any_provider_configured(*, strict_profile_scope: bool = False) -> bool:
         return True
     if _dotenv_has_provider_key(get_env_path(), provider_env_vars):
         return True
-
-    # Cheap on-disk checks (auth.json, config.yaml) first: the PROVIDER_REGISTRY
-    # sweep below spawns subprocesses (gh) and can take 15-20s — long enough
-    # that desktop setup.status calls time out.
-    from ocade_cli.anon_auth import own_trial_active
-    if own_trial_active(strict_profile_scope) or _auth_store_logged_in(
+    if _auth_store_logged_in(
             get_ocade_home() / "auth.json", PROVIDER_REGISTRY, strict_profile_scope):
         return True
 
@@ -1625,7 +1617,6 @@ cmd_dump = _forward_command("cmd_dump", "ocade_cli.dump", "run_dump", doc='Dump 
 cmd_debug = _forward_command("cmd_debug", "ocade_cli.debug", "run_debug", doc='Debug tools (share report, etc.).')
 cmd_skin = _forward_command("cmd_skin", "ocade_cli.skin_cmd", "skin_command", doc='Skin management (list / use / set).')
 cmd_import = _forward_command("cmd_import", "ocade_cli.backup", "run_import", forward_return=True, doc='Restore a Ocade backup from a zip file.')
-cmd_dashboard_register = _forward_command("cmd_dashboard_register", "ocade_cli.dashboard_register", "cmd_dashboard_register", doc='Register a self-hosted dashboard OAuth client with Nous Portal.')
 cmd_webapp = _forward_command("cmd_webapp", "ocade_cli.webapp_launcher", "cmd_webapp", forward_return=True, doc='Open the browser-hosted Desktop the gateway serves.')
 cmd_gateway_enroll = _forward_command("cmd_gateway_enroll", "ocade_cli.gateway_enroll", "cmd_gateway_enroll", doc='Enroll a self-hosted gateway with a relay connector.')
 cmd_prompt_size = _forward_command("cmd_prompt_size", "ocade_cli.prompt_size", "cmd_prompt_size", doc='Show a byte/char breakdown of the system prompt + tool schemas.')
@@ -1661,7 +1652,6 @@ _PROVIDER_MODEL_FLOWS = {
     "openrouter": lambda c, m, a: _model_flow_openrouter(c, m),
     "moa": lambda c, m, a: _model_flow_moa(c, m),
     "ai-gateway": lambda c, m, a: _model_flow_ai_gateway(c, m),
-    "nous": lambda c, m, a: _model_flow_nous(c, m, args=a),
     "openai-codex": lambda c, m, a: _model_flow_openai_codex(c, m),
     "xai-oauth": lambda c, m, a: _model_flow_xai_oauth(c, m, args=a),
     "qwen-oauth": lambda c, m, a: _model_flow_qwen_oauth(c, m),
@@ -1729,7 +1719,7 @@ def _resolve_active_provider(config, model_cfg, effective_provider, custom_provi
             if exc.code == "no_provider_configured":
                 # The picker that is about to open IS the fix; a warning that says
                 # "run `ocade model`" from inside `ocade model` is circular.
-                print("No provider is set up yet — pick one below. (Nous Portal works without an API key.)")
+                print("No provider is set up yet — pick one below.")
             elif effective_provider == "auto":
                 print(f"Warning: {format_auth_error(exc)} Falling back to auto provider detection.")
             active = None  # no provider yet; default to first in list
@@ -2517,7 +2507,7 @@ _BUILTIN_SUBCOMMANDS = frozenset(
         "dump", "egress", "fallback", "gateway", "hooks", "import", "insights",
         "gui", "desktop", "kanban", "login", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
         "journey", "memory-graph", "learning",
-        "model", "monitoring", "pairing", "pause", "peer", "pets", "plugins", "portal", "profile",
+        "model", "monitoring", "pairing", "pause", "peer", "pets", "plugins", "profile",
         "project", "proxy", "prompt-size", "resume", "send", "sessions", "setup",
         "skin", "skills", "slack", "status", "tools", "uninstall", "update",
         "usage", "vault",
@@ -3091,9 +3081,6 @@ def _build_cli_parser():
     from ocade_cli.subcommands.peer import build_peer_parser
     build_peer_parser(subparsers)
 
-    from ocade_cli.portal_cli import add_parser as _add_portal_parser
-    _add_portal_parser(subparsers)
-
     from ocade_cli.kanban import build_parser as _build_kanban_parser
     _build_kanban_parser(subparsers).set_defaults(func=cmd_kanban)
 
@@ -3128,7 +3115,6 @@ def _build_cli_parser():
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
-    build_connectors_parser(subparsers)
     build_sessions_parser(subparsers, cmd_sessions=cmd_sessions_lazy)
     build_insights_parser(subparsers, cmd_insights=cmd_insights)
     build_usage_parser(subparsers)
@@ -3140,7 +3126,7 @@ def _build_cli_parser():
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
     build_completion_parser(subparsers, cmd_completion=cmd_completion, parser=parser)
     build_dashboard_parser(
-        subparsers, cmd_dashboard=cmd_dashboard, cmd_dashboard_register=cmd_dashboard_register)
+        subparsers, cmd_dashboard=cmd_dashboard)
     build_webapp_parser(subparsers, cmd_webapp=cmd_webapp)
     # "desktop" is canonical (Ocade-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.

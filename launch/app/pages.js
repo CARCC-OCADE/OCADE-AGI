@@ -4,6 +4,11 @@ import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
+import { PLUGINS, readPlugin } from '../plugins.mjs'
+import { LIMITS, install, isInstalled, platform } from './install.js'
+import { devicesFailed, revokeSection, sessionsSection } from './control-pages.js'
+import { pushState, setPush } from './notify.js'
+import { setSync, syncOn } from './sync.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -34,33 +39,7 @@ export function renderPage(container, route, ctx) {
 }
 
 const PAGES = {
-  explore,
   library, recipes: recipesPage, files: filesPage, projects, project, memory: el => memoryPanel(el, true), devices: el => devicesPanel(el, true), apps: appsPanel, settings
-}
-
-// ---------- Explore: everything beyond chat, one click from the sidebar. All of it is a preview. ----------
-const EXPLORE = {
-  control: 'Let OCADE work on a computer or phone you connect, step by step.',
-  library: 'Answers you saved from any chat.',
-  recipes: 'Ready-made multi-step tasks.',
-  files: 'Files you attached to chats.',
-  projects: 'Group chats and files by project.',
-  code: 'A coding workspace with an editor, terminal and preview.',
-  studio: 'Edit pictures with layers, brushes and filters.',
-  business: 'Documents, spreadsheets and slides.',
-  study: 'Notebooks, flashcards and quizzes.',
-  create: 'Cut and caption a video.',
-  devices: 'Computers and phones you connected.',
-  apps: 'Connect other apps and websites.'
-}
-function explore(root) {
-  const items = [...document.querySelectorAll('#explore a[data-nav]')].filter(a => !a.hidden && EXPLORE[a.dataset.nav])
-  root.append(head('Early previews. They may change, and some need a sign-in to another service.'),
-    rows(...items.map(a => {
-      const name = [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()
-      return h('div', {}, h('a', { className: 'grow', href: a.getAttribute('href') }, h('span', { textContent: name }), h('small', { textContent: EXPLORE[a.dataset.nav] })),
-        h('a', { className: 'btn small', href: a.getAttribute('href'), textContent: 'Open', ariaLabel: 'Open ' + name }))
-    })))
 }
 
 // ---------- Library: answers saved from any chat ----------
@@ -340,7 +319,8 @@ function memoryPanel(root, page) {
           : empty('Nothing saved to your account yet', 'Notes here follow you to every device.'),
       items.length ? h('div', {}, button('Delete all account memory', async () => {
         if (!(await c.ask({ title: 'Delete all account memory?', text: 'Removes these notes from your account on every device. It cannot be undone.', ok: 'Delete all', danger: true }))) return
-        await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
+        const { error } = await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
+        if (error) return c.say('Account memory could not be deleted. Check your connection and try again.')
         drawAccount()
       }, 'btn small danger')) : '')
   }
@@ -354,6 +334,7 @@ const tagged = (kind, node) => {
   return node
 }
 function devicesPanel(root, page) {
+  const sessions = page && c.state.session ? sessionsSection(c) : ''
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
@@ -384,13 +365,21 @@ function devicesPanel(root, page) {
       page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
       clearOffline,
-      tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
-      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Install the Android app, or set up an iPhone through a Mac.'))),
+      c.state.devicesFailed && !devices.length ? devicesFailed(c) : '',
+      c.state.devicesFailed && !devices.length ? '' : tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
+      c.state.devicesFailed && !devices.length ? '' : tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Open ocade.in on the phone, tap Install app and sign in.'))),
+      // Only inside the installed app: a phone installs OCADE first, and this stays optional.
+      page && platform() === 'android' && isInstalled() ? section('This phone', h('p', { className: 'muted', textContent: 'OCADE works without this. If you want it to open apps and press buttons for you, add the control part. You always see Pause and Stop.' }),
+        button('Let OCADE control this phone', c.controlPhone, 'btn', { disabled: !c.online() })) : '',
+      page && c.state.session ? sessions : '',
+      page && c.state.session ? revokeSection(c) : '',
       section('How connecting works', h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
-        h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', turn it on in Settings → Accessibility, then use a pairing code.'),
-        h('li', {}, 'iPhone: plug it into a Mac running the Companion once, turn on Developer Mode, then run ', h('code', { textContent: 'ocade-companion --iphone pair CODE' }), '.'))))
+        h('li', { textContent: 'Signing in is the connection. OCADE never shows or asks for a device code.' }),
+        h('li', { textContent: 'Phone: open ocade.in, tap Install app, open OCADE from the home screen and sign in once.' }),
+        h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
+        h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
   document.addEventListener('ocade:devices', draw)
   const off = () => document.removeEventListener('ocade:devices', draw)
@@ -399,11 +388,6 @@ function devicesPanel(root, page) {
 }
 
 // ---------- Apps and websites ----------
-let installPrompt
-addEventListener('beforeinstallprompt', e => {
-  e.preventDefault()
-  installPrompt = e
-})
 function appsPanel(root) {
   const link = (glyph, title, detail, href, label) => h('div', {}, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: detail })),
     h('a', { className: 'btn small', href, textContent: label, target: href.startsWith('http') ? '_blank' : undefined, rel: 'noopener' }))
@@ -411,11 +395,14 @@ function appsPanel(root) {
     head('OCADE on your other devices, the services it can use, and where it is available.'),
     section('Apps', rows(
       link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
-      link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac and pair iPhones.', '/download/macos', 'Download'),
-      link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
-      h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
-        installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
-    connectorsSection(),
+      link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac.', '/download/macos', 'Download'),
+      h('div', {}, icon('download', 18), h('div', { className: 'grow' }, h('span', { textContent: 'OCADE on this device' }),
+        h('small', { textContent: isInstalled() ? 'Installed. It updates by itself.' : 'Opens in its own window, works offline and updates by itself.' })),
+      isInstalled() ? '' : button('Install app', install, 'btn small primary')),
+      h('div', {}, icon('phone', 18), h('div', { className: 'grow' }, h('span', { textContent: 'OCADE on your phone' }), h('small', { textContent: 'Open ocade.in on the phone and tap Install app.' })))), h('p', { className: 'muted fine', textContent: LIMITS }),
+        // iPhone has neither of these for web apps, so it does not hear about them.
+        platform() === 'ios' ? '' : h('p', { className: 'muted fine', textContent: 'Tip: press and hold the OCADE icon for New chat, New task and Stop.' + (platform() === 'android' ? ' In other apps, choose Share, then OCADE.' : '') })),
+    pluginsSection(),
     section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
       rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
     section('Websites', rows(
@@ -424,23 +411,6 @@ function appsPanel(root) {
       link('link', 'ocade.in', 'The OCADE home page.', '/', 'Open'))))
 }
 
-// ---------- Connectors: remote MCP servers online chat can use ----------
-const CONNECTORS = [
-  { name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/', note: 'Repositories, issues and pull requests. Needs a personal access token.' },
-  { name: 'Canva', url: 'https://mcp.canva.com/mcp', note: 'Designs and brand assets. Needs a Canva access token.' },
-  { name: 'Notion', url: 'https://mcp.notion.com/mcp', note: 'Pages and databases. Needs a Notion access token.' },
-  { name: 'Linear', url: 'https://mcp.linear.app/mcp', note: 'Issues and projects. Needs a Linear API key.' },
-  { name: 'Hugging Face', url: 'https://huggingface.co/mcp', note: 'Models, datasets and Spaces. A token is optional.' },
-  { name: 'Gmail, Calendar, Sheets and 8,000 apps (Zapier)', url: '', note: 'Paste your personal MCP URL from zapier.com/mcp after choosing the apps and actions OCADE may use.' },
-  { name: 'Gmail, Drive, Slack and more (Composio)', url: '', note: 'Paste your MCP URL from composio.dev after connecting the apps.' },
-  { name: 'Stripe', url: 'https://mcp.stripe.com', note: 'Payments, customers and invoices. Needs a restricted API key.' },
-  { name: 'Sentry', url: 'https://mcp.sentry.dev/mcp', note: 'Errors and performance issues. Needs a Sentry token.' },
-  { name: 'Supabase', url: 'https://mcp.supabase.com/mcp', note: 'Databases, tables and functions. Needs a personal access token.' },
-  { name: 'Context7', url: 'https://mcp.context7.com/mcp', note: 'Current documentation for thousands of libraries. No token needed.' },
-  { name: 'DeepWiki', url: 'https://mcp.deepwiki.com/mcp', note: 'Ask questions about any public GitHub repository. No token needed.' },
-  { name: 'Cloudflare Docs', url: 'https://docs.mcp.cloudflare.com/mcp', note: 'Cloudflare documentation search. No token needed.' },
-  { name: 'Exa search', url: 'https://mcp.exa.ai/mcp', note: 'Web search and page contents. An Exa API key raises the limits.' }
-]
 // Servers the Companion can start on a computer for OCADE Control (it picks them by itself when useful).
 const LOCAL_MCP = [
   ['Windows desktop', 'uvx windows-mcp', 'Any Windows app through UI Automation.'],
@@ -450,60 +420,154 @@ const LOCAL_MCP = [
   ['Excel files', 'npx -y @negokaz/excel-mcp-server', 'Read and write workbooks without Excel.'],
   ['Blender', 'uvx blender-mcp', 'Scenes and objects, with the Blender add-on running.']
 ]
-function connectorsSection() {
-  const box = h('section', { className: 'section' })
-  const form = preset => {
-    const name = h('input', { id: 'cn-name', value: preset?.name || '', maxLength: 60, required: true })
-    const url = h('input', { id: 'cn-url', type: 'url', value: preset?.url || '', placeholder: 'https://example.com/mcp', required: true })
-    const token = h('input', { id: 'cn-token', type: 'password', autocomplete: 'off', placeholder: 'Only if the server needs one' })
+// ---------- Plugins: services online chat can use (MCP servers, signed in with OAuth) ----------
+const PLUGIN_ERRORS = {
+  connector_unreachable: 'OCADE could not reach that server, or it refused the key. Check the address and key.',
+  bad_connector: 'Use a public https address and a name.',
+  sign_in_expired: 'That sign-in was already used or took longer than 10 minutes. Select Connect again.',
+  sign_in_failed: 'The service did not complete the sign-in. Select Connect to try again.',
+  feature_off: 'Plugins are turned off right now.',
+  rate_limited: 'Too many tries. Wait a minute and try again.'
+}
+const pluginError = e => PLUGIN_ERRORS[e.message] || 'The plugin could not be connected. Check your connection and try again.'
+/** Opens the service's own sign-in page, or connects at once when it needs none. True when the page is leaving. */
+async function connectPlugin(p) {
+  const r = await c.api('plugin-connect', { name: p.name, url: p.url, instructions: p.instructions || '', signIn: p.auth === 'oauth' })
+  if (!r.authorize) return void c.say(`${p.name} is ready. Online chat can use it now.`)
+  location.assign(r.authorize)
+  return true
+}
+function pluginsSection() {
+  const box = h('section', { className: 'section plugins', id: 'plugins' })
+  const title = () => h('h2', { textContent: 'Plugins' })
+  let find = ''
+  // The service sent the person back here: finish the sign-in, once, and drop the code from the address.
+  const back = /^#\/apps\/connected\?(.+)/.exec(location.hash)
+  const finish = async () => {
+    const q = new URLSearchParams(back[1])
+    history.replaceState(null, '', '#/apps')
+    if (!q.get('code')) return c.say('Sign-in was cancelled. Nothing was connected.')
+    box.replaceChildren(title(), h('p', { className: 'muted', role: 'status', textContent: 'Finishing sign-in…' }), h('div', { className: 'skeleton' }))
+    try {
+      const r = await c.api('plugin-finish', { code: q.get('code'), state: q.get('state'), iss: q.get('iss') || undefined })
+      c.say(`${r.name} connected. Online chat can use it now.`)
+    } catch (e) {
+      c.say(pluginError(e))
+    }
+  }
+
+  const form = (preset, why) => {
+    const field = (id, label, input, note) => h('div', { className: 'stack' }, h('label', { htmlFor: id, textContent: label }), Object.assign(input, { id }), note ? h('small', {}, note) : '')
+    const name = h('input', { value: preset?.name || '', maxLength: 60, required: true })
+    const url = h('input', { type: 'url', value: preset?.url || '', placeholder: 'https://example.com/mcp', required: true })
+    const token = h('input', { type: 'password', autocomplete: 'off', placeholder: why ? '' : 'Only if the server uses a key instead of sign-in' })
+    const notes = h('textarea', { rows: 3, maxLength: 4000, value: preset?.instructions || '', placeholder: 'For example: always show prices in rupees' })
     const save = h('button', { className: 'btn small primary', textContent: 'Connect' })
     const f = h('form', { className: 'rows connector-form', onsubmit: async e => {
       e.preventDefault()
+      const p = { name: name.value.trim(), url: url.value.trim(), instructions: notes.value.trim(), auth: preset?.auth === 'oauth' && !why ? 'oauth' : 'none' }
       save.disabled = true
-      save.replaceChildren(h('span', { className: 'spinner' }), 'Checking')
+      save.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
       try {
-        const r = await c.api('connector-add', { name: name.value.trim(), url: url.value.trim(), token: token.value.trim() })
-        c.say(`${name.value.trim()} connected with ${r.tools} tool${r.tools === 1 ? '' : 's'}. Online chat can use it now.`)
+        if (token.value.trim()) {
+          await c.api('connector-add', { name: p.name, url: p.url, instructions: p.instructions, token: token.value.trim() })
+          c.say(`${p.name} connected. Online chat can use it now.`)
+        } else if (await connectPlugin(p)) return
         draw()
       } catch (err) {
         save.disabled = false
         save.textContent = 'Connect'
-        c.say(err.message === 'connector_unreachable' ? 'OCADE could not reach that server, or it refused the token. Check the address and token.'
-          : err.message === 'bad_connector' ? 'Use a public https address and a name.' : 'Could not add the connector. Try again.')
+        c.say(err.message === 'needs_token' ? 'This server has no sign-in page OCADE can use. Paste an access key instead.' : pluginError(err))
+        if (err.message === 'needs_token') token.focus()
       }
     } },
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-name', textContent: 'Name' }), name),
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-url', textContent: 'Server address (MCP, streamable HTTP)' }), url),
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-token', textContent: 'Access token' }), token,
-      h('small', { textContent: 'Stored with your account and sent only to this server. You can remove it at any time.' })),
+    why ? h('p', { className: 'muted', textContent: why }) : '',
+    field('cn-name', 'Name', name),
+    field('cn-url', 'Server address (MCP, streamable HTTP)', url),
+    field('cn-token', 'Access key', token, preset?.tokenHelp ? h('a', { href: preset.tokenHelp, target: '_blank', rel: 'noopener', textContent: 'Create a key' }) : 'Kept with your account and sent only to this server.'),
+    field('cn-notes', 'How OCADE should use it (optional)', notes),
     h('div', { className: 'row end' }, button('Cancel', () => draw()), save))
-    box.replaceChildren(h('h2', { textContent: 'Add a connector' }), f)
-    ;(preset ? token : name).focus()
+    box.replaceChildren(h('h2', { textContent: preset ? 'Connect ' + preset.name : 'Add your own plugin' }), f)
+    ;(why ? token : preset ? save : name).focus()
+  }
+  const connect = async (p, b) => {
+    b.disabled = true
+    b.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
+    try {
+      if (await connectPlugin(p)) return
+      draw()
+    } catch (e) {
+      b.disabled = false
+      b.textContent = 'Connect'
+      if (e.message === 'needs_token') return form(p, p.app ? `${p.name} sign-in is not set up for OCADE yet. Connect with an access key for now.` : `${p.name} did not offer a sign-in page. Connect with an access key instead.`)
+      c.say(pluginError(e))
+    }
+  }
+  const open = async file => {
+    try {
+      if (file.size > 100_000) throw new Error('That file is too large for a plugin.')
+      form(readPlugin(await file.text()))
+    } catch (e) {
+      c.say(e.message)
+    }
+  }
+
+  const connectedRow = x => {
+    const change = async (values, input) => {
+      const { error } = await c.sb.from('ocade_app_connectors').update(values).eq('id', x.id)
+      if (error) { input.checked = !input.checked; c.say('Could not change that plugin.') }
+      return !error
+    }
+    const known = PLUGINS.find(p => p.url === x.url)
+    const again = x.status === 'reconnect'
+    const ask = h('input', { type: 'checkbox', id: 'ask-' + x.id, checked: x.approval !== 'auto', onchange: async e => {
+      if (!e.target.checked && !(await c.ask({ title: `Let ${x.name} act without asking?`, text: 'OCADE will create, change and delete things there without showing you first.', ok: 'Stop asking', danger: true }))) return void (e.target.checked = true)
+      change({ approval: e.target.checked ? 'ask' : 'auto' }, e.target)
+    } })
+    return h('div', {}, icon('plug', 18),
+      h('div', { className: 'grow' }, h('span', { textContent: x.name }),
+        h('small', { textContent: again ? 'Signed out. Connect again to keep using it.' : known?.description || x.url }),
+        again ? '' : h('label', { className: 'plugin-ask', htmlFor: ask.id }, ask, ' Ask before it changes anything')),
+      again ? button('Connect', e => connect({ ...known, ...x, auth: 'oauth' }, e.currentTarget), 'btn small primary')
+        : h('input', { type: 'checkbox', className: 'switch', checked: x.enabled, ariaLabel: 'Use ' + x.name, onchange: e => change({ enabled: e.target.checked }, e.target) }),
+      button('Remove', async () => {
+        if (!(await c.ask({ title: `Remove ${x.name}?`, text: 'Online chat stops using it, and its sign-in is deleted.', ok: 'Remove', danger: true }))) return
+        try {
+          await c.api('plugin-remove', { id: x.id })
+        } catch {
+          return c.say('Could not remove the plugin. Check your connection.')
+        }
+        draw()
+      }, 'btn small danger', { ariaLabel: 'Remove ' + x.name }))
   }
   const draw = async () => {
     if (!c.state.session) return box.replaceChildren()
-    box.replaceChildren(h('h2', { textContent: 'Connectors' }), h('div', { className: 'skeleton' }))
-    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,created_at').order('created_at')
+    box.replaceChildren(title(), h('div', { className: 'skeleton tall' }))
+    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,status,approval,instructions,created_at').order('created_at')
     const list = data || []
     const added = new Set(list.map(x => x.url))
-    box.replaceChildren(h('h2', { textContent: 'Connectors' }),
-      h('p', { className: 'muted', textContent: 'Give online chat tools from other services through MCP. OCADE uses them when a question needs them, and shows which one it used.' }),
-      error ? h('p', { className: 'banner', textContent: 'Connectors could not be loaded.' }) : list.length ? rows(...list.map(x => h('div', {}, icon('plug', 18),
-        h('div', { className: 'grow' }, h('span', { textContent: x.name }), h('small', { textContent: x.url })),
-        h('input', { type: 'checkbox', className: 'switch', checked: x.enabled, ariaLabel: 'Use ' + x.name, onchange: async e => {
-          const { error } = await c.sb.from('ocade_app_connectors').update({ enabled: e.target.checked }).eq('id', x.id)
-          if (error) { e.target.checked = !e.target.checked; c.say('Could not change that connector.') }
-        } }),
-        button('Remove', async () => {
-          if (!(await c.ask({ title: `Remove ${x.name}?`, text: 'Online chat stops using it and its token is deleted.', ok: 'Remove', danger: true }))) return
-          await c.sb.from('ocade_app_connectors').delete().eq('id', x.id)
-          draw()
-        }, 'btn small danger')))) : '',
-      rows(...CONNECTORS.filter(p => !added.has(p.url)).map(p => h('div', {}, icon('plug', 18),
-        h('div', { className: 'grow' }, h('span', { textContent: p.name }), h('small', { textContent: p.note })), button('Add', () => form(p)))),
-        h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Custom MCP server' }), h('small', { textContent: 'Any public MCP server that speaks streamable HTTP.' })), button('Add', () => form(null)))))
+    const directory = h('div', { className: 'plugin-list' })
+    const fill = () => {
+      const q = find.trim().toLowerCase()
+      const hits = PLUGINS.filter(p => !added.has(p.url) && (!q || `${p.name} ${p.description} ${p.group}`.toLowerCase().includes(q)))
+      const groups = [...new Set(hits.map(p => p.group))]
+      directory.replaceChildren(...(hits.length ? groups.flatMap(g => [h('h3', { textContent: g }), rows(...hits.filter(p => p.group === g).map(p =>
+        h('div', { title: 'Try: ' + p.starter }, h('span', { className: 'plugin-mark', ariaHidden: 'true', textContent: p.name[0] }), h('div', { className: 'grow' }, h('span', { textContent: p.name }), h('small', { textContent: p.description })),
+          button('Connect', e => connect(p, e.currentTarget), 'btn small', { ariaLabel: 'Connect ' + p.name }))))]) : [h('p', { className: 'muted', textContent: 'No plugin matches. Add your own below.' })]))
+    }
+    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => file.files[0] && open(file.files[0]) })
+    box.replaceChildren(title(),
+      h('p', { className: 'muted', textContent: 'Connect the services you use. You sign in on their own page; OCADE never sees your password. In online chat it uses them when they help, shows which one it used, and asks before it changes anything.' }),
+      error ? h('p', { className: 'banner', textContent: 'Your plugins could not be loaded.' }) : list.length ? rows(...list.map(connectedRow)) : '',
+      h('input', { type: 'search', id: 'plugin-find', value: find, placeholder: 'Search plugins', ariaLabel: 'Search plugins', oninput: e => { find = e.target.value; fill() } }),
+      directory,
+      h('h3', { textContent: 'Your own' }),
+      rows(h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Add your own plugin' }), h('small', { textContent: 'Any public MCP server, with sign-in, a key or neither.' })), button('Add', () => form(null), 'btn small', { ariaLabel: 'Add your own plugin' })),
+        h('div', {}, icon('file', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Import plugin' }), h('small', {}, 'Open an ocade-plugin.json file. ', h('a', { href: '/docs/user-guide/features/app-plugins/', target: '_blank', rel: 'noopener', textContent: 'How to build a plugin' }))), file, button('Import', () => file.click(), 'btn small', { ariaLabel: 'Import plugin' }))))
+    fill()
   }
-  draw()
+  if (back && c.state.session) finish().then(draw)
+  else draw()
   return box
 }
 
@@ -642,7 +706,19 @@ function notifications(root) {
         return c.refresh()
       }
       setPref('notify', v)
-    }, !supported || state === 'denied')))
+    }, !supported || state === 'denied')), h('div'))
+  const push = root.lastChild
+  pushState().then(now => {
+    if (now === 'unsupported') return
+    const input = h('input', { type: 'checkbox', className: 'switch', id: 'n-push', checked: now === 'on', disabled: ['denied', 'install first'].includes(now), onchange: async () => {
+      try {
+        const on = (await setPush(c, input.checked)) === 'on'
+        c.say(on ? 'You will be told when a task is done, failed or needs you.' : 'Notifications while OCADE is closed are off.')
+      } catch (e) { input.checked = false; c.say(e.message) }
+    } })
+    push.replaceWith(rows(h('div', {}, h('label', { className: 'grow', htmlFor: 'n-push' }, h('span', { textContent: 'Also while OCADE is closed' }),
+      h('small', { textContent: now === 'install first' ? 'On iPhone and iPad this works only after Share, Add to Home Screen.' : now === 'denied' ? 'Blocked in your browser settings for ocade.in.' : 'Done, needs you and failed. Where your system shows buttons, you can Allow or Deny right there.' })), input)))
+  })
 }
 const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
   ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
@@ -656,12 +732,16 @@ function privacy(root) {
   root.append(
     section('Where your data goes', rows(
       line('Offline chats, files and memory', 'Stay in this browser. Offline chat never sends anything over the internet.'),
-      line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser.'),
+      line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser unless you turn on Continue anywhere.'),
       line('OCADE Control', 'Tasks and their steps are stored in your OCADE account so your devices can run them.'))),
+    c.state.session ? section('Chats on every device', rows(toggle('pv-sync', 'Continue anywhere', 'Keeps online and Control chats, with small attachments, in your OCADE account, so you can go on from another device. Turning it off deletes those copies.', syncOn(c), async v => {
+      try { await setSync(c, v); c.say(v ? 'Chats now follow you to every device where you turn this on.' : 'The copies in your account were deleted.') } catch (e) { c.say(e.message); c.refresh() }
+    }, !c.online()))) : '',
+    section('Problem reports', rows(toggle('pv-crash', 'Send crash and error reports', 'Off unless you turn it on. A report has the error text and version. It never has your chats, files, name or account.', prefs().crashReports, v => setPref('crashReports', v)))),
     section('Controls', rows(
       toggle('pv-mem', 'Send memory with online chats', 'Off keeps memory for offline chats only.', account_().memory().online, v => account_().setMemory({ online: v })),
       toggle('pv-ins', 'Send custom instructions', 'Applies to online and offline chats.', s.instructionsOn, v => account_().setSetting('instructionsOn', v)))),
-    h('p', {}, h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
+    h('p', {}, h('a', { href: '/what-leaves', target: '_blank', textContent: 'What leaves your device' }), ' · ', h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
 }
 function data(root) {
   const s = account_()
@@ -672,7 +752,16 @@ function data(root) {
   const archived = s.all().filter(x => x.archived && !x.deletedAt)
   const deleted = s.all().filter(x => x.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt)
   root.append(
-    rows(line('Export your data', 'Download chats, projects, memory and settings as JSON.', exportAll)),
+    rows(line('Download my data', 'Everything in your OCADE account (devices, tasks, activity, memory, rules) and in this browser, as one JSON file.', button('Download my data', async () => {
+      let account = null
+      if (c.state.session) {
+        const { data: mine, error } = await c.sb.rpc('ocade_app_my_data')
+        if (error) return c.say('Your account data could not be read. Check your connection and try again.')
+        account = mine
+      }
+      c.download('ocade-my-data.json', new Blob([JSON.stringify({ exported: new Date().toISOString(), account, thisBrowser: { conversations: s.all(), projects: s.folders(), memory: s.memory(), settings: s.settings() } }, null, 2)], { type: 'application/json' }))
+    }, 'btn small primary')), line('Export chats', 'Chats, projects, memory and settings from this browser as JSON.', exportAll),
+      line('Delete account', 'Deletes your account and everything in it, on every device.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     chatManager(s),
     sharedLinks(),
     section(`Archived chats (${archived.length})`, archived.length ? rows(...archived.map(x => h('div', {}, h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: c.MODES[x.mode] })),
@@ -688,9 +777,9 @@ function data(root) {
         s.save()
         c.refresh()
       }, 'btn small danger')),
-      line('Remove all data from this browser', 'Chats, files, memory and settings for this account. Your OCADE account and devices are not affected.', button('Remove', async () => {
+      line('Remove all data from this browser', 'Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.', button('Remove', async () => {
         if (!(await c.ask({ title: 'Remove everything from this browser?', text: 'This cannot be undone. Export first if you want a copy.', ok: 'Remove everything', danger: true }))) return
-        await s.wipe()
+        await c.clearBrowser()
         location.reload()
       }, 'btn small danger')))))
 }
@@ -728,7 +817,12 @@ function sharedLinks() {
     const links = Array.isArray(data) ? data : []
     box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
-      button('Delete link', async () => { await c.sb.from('ocade_app_shares').delete().eq('id', l.id); c.say('Link deleted. It no longer opens.'); c.refresh() }, 'btn small danger'))))
+      button('Delete link', async () => { 
+        const { error } = await c.sb.from('ocade_app_shares').delete().eq('id', l.id)
+        if (error) return c.say('The link could not be deleted and still opens. Check your connection and try again.')
+        c.say('Link deleted. It no longer opens.')
+        c.refresh()
+      }, 'btn small danger'))))
       : h('p', { className: 'muted', textContent: 'You have not shared any chats.' }))
   }, () => {})
   return box
@@ -747,8 +841,7 @@ function security(root) {
     }, 'btn small', { disabled: !signedIn || !c.online() })),
     line('Sign out on every device', 'Ends all your OCADE sessions, including other browsers.', button('Sign out everywhere', async () => {
       if (!(await c.ask({ title: 'Sign out everywhere?', text: 'You will need to sign in again on each device.', ok: 'Sign out everywhere', danger: true }))) return
-      await c.sb.auth.signOut({ scope: 'global' }).catch(() => {})
-      location.href = '/'
+      await c.signOutEverywhere()
     }, 'btn small danger', { disabled: !signedIn || !c.online() })),
     line('Paired devices', `${c.state.devices.length} device${c.state.devices.length === 1 ? '' : 's'} can run tasks for you.`, h('a', { className: 'btn small', href: '#/settings/devices', textContent: 'Review' })),
     c.state.staff ? line('Staff dashboard', 'Administration for staff and the owner.', h('a', { className: 'btn small', href: '/admin', textContent: 'Open' })) : ''))
@@ -799,7 +892,7 @@ function subscription(root) {
   root.append(h('div', { className: 'plans' },
     plan('Free', '$0', ['Online chat: a full allowance every 6 h 28 min', 'OCADE Control: 10 tasks per window', 'Offline chat: unlimited', 'Bring your own key: unlimited online chat'], !pro),
     plan('Pro (weekly)', 'Ask us', ['About 3.5× the online chat allowance', 'OCADE Control: 100 tasks per window', 'Swarm agents and priority models', 'Everything in Free'], pro)),
-  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:hello@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
+  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:support@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
 }
 // ---------- Bring your own key ----------
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
@@ -836,8 +929,12 @@ async function keysPanel(root) {
     const list = (state.keys || (state.key ? [state.key] : [])).map(k => line(`${k.label ? k.label + ' · ' : ''}${k.provider} ····${k.last_four}`,
       `${k.model || 'default model'} · ${k.status || ''}` + (k.expires_at ? (Date.parse(k.expires_at) < Date.now() ? ' · expired, skipped' : ' · expires ' + new Date(k.expires_at).toLocaleDateString()) : ''),
       h('span', { className: 'row' },
-        h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }); draw() } }),
-        button('Remove', async () => { await c.api('byok-remove', { id: k.id }); c.say('Key removed.'); draw() }, 'btn small danger'))))
+        h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }).catch(() => c.say('The key could not be changed. Check your connection and try again.')); draw() } }),
+        button('Remove', async () => {
+          try { await c.api('byok-remove', { id: k.id }) } catch { return c.say('The key could not be removed and is still saved. Check your connection and try again.') }
+          c.say('Key removed.')
+          draw()
+        }, 'btn small danger'))))
     status.replaceChildren(
       ...(list.length ? list : [line('Your keys', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.')]),
       list.length > 1 ? h('p', { className: 'muted', textContent: 'Several keys take turns; one that hits its limit rests and the next one answers.' }) : '',
@@ -894,8 +991,12 @@ function controlPermissions(root) {
   root.append(
     rows(
       toggle('cp-phone', 'Ask before sending a task to a phone', 'Phones are tapped and typed on directly.', s.confirmPhone, v => account_().setSetting('confirmPhone', v)),
-      line('Purchases and messages', 'OCADE never buys, pays, sends messages or deletes unless your task says so.'),
-      line('Stopping', 'Stop or Take over ends a task right away. Closing the Companion also stops it.')),
+      choose('cp-calls', 'Limit for each task', 'A task stops when it has used this many AI model calls. Saved skills use none.', String(prefs().maxCalls || ''), [['', 'No limit'], ['10', '10 calls'], ['25', '25 calls'], ['50', '50 calls'], ['100', '100 calls']], v => setPref('maxCalls', v ? Number(v) : 0)),
+      toggle('cp-background', 'Work only in the background', 'OCADE never uses your mouse or keyboard and never brings a window to the front. A step that cannot be done that way is left out, and OCADE says so.', Boolean(prefs().background), v => setPref('background', v)),
+      toggle('cp-race', 'Try two ways at once', 'For hard computer tasks: two methods work on separate copies, and the first checked result is kept. Uses about twice the model calls.', Boolean(prefs().race), v => setPref('race', v)),
+      line('Always asked first', 'Paying, deleting, sending, changing passwords and administrator rights. No setting turns this off.'),
+      line('Apps', 'Allow once, Always allow or Deny, for each app.', h('a', { className: 'btn small', href: '#/permissions', textContent: 'Review' })),
+      line('Stopping', 'Stop everything in the app, Ctrl+Alt+Q or Pause on the computer, or Stop in the OCADE bubble on the phone. Every agent stops in under a second.')),
     section('Devices OCADE Control may use', c.state.devices.length ? rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
       const next = new Set(account_().settings().blocked)
       v ? next.delete(d.id) : next.add(d.id)

@@ -83,15 +83,6 @@
   line-height: 1.05;
 }
 
-:root[data-shell='portal'] .conn-sheet-subtitle {
-  margin: 0;
-  color: var(--portal-text-secondary);
-  font-family: var(--portal-font-body);
-  font-size: var(--portal-type-body-size);
-  letter-spacing: var(--portal-tracking-ui);
-  line-height: 1.45;
-}
-
 :root[data-shell='portal'] .conn-sheet-close,
 :root[data-shell='portal'] .conn-sheet-menu,
 :root[data-shell='portal'] .conn-tools-menu {
@@ -113,18 +104,6 @@
 :root[data-shell='portal'] .conn-tools-menu:hover {
   background: var(--portal-surface-control-hover);
   color: var(--portal-text-primary);
-}
-
-:root[data-shell='portal'] .conn-account-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-block: 0.5rem;
-  list-style: none;
-}
-
-:root[data-shell='portal'] .conn-account-row + .conn-account-row {
-  border-top: 1px solid var(--portal-stroke-divider);
 }
 
 :root[data-shell='portal'] .conn-sheet-close:focus-visible,
@@ -167,57 +146,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-:root[data-shell='portal'] .conn-inline-danger {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--portal-stroke-danger);
-  border-radius: var(--portal-radius-frame);
-  background: var(--portal-surface-danger);
-  color: var(--portal-text-primary);
-}
-
-/* The layer positions its panel; only the scrim paints, never both. */
-:root[data-shell='portal'] .conn-sheet-modal-scrim {
-  background-color: var(--portal-surface-scrim);
-}
-
-:root[data-shell='portal'] .conn-disconnect-modal {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  width: min(25rem, 100vw);
-  max-width: 100%;
-  height: 100%;
-  flex-direction: column;
-  gap: 1rem;
-  overflow-y: auto;
-  padding: 1.5rem;
-  border-inline-start: 1px solid var(--portal-stroke-floating);
-  background: var(--portal-surface-elevated);
-  box-shadow: var(--portal-shadow-floating);
-  color: var(--portal-text-primary);
-}
-
-:root[data-shell='portal'] .conn-disconnect-modal h2 {
-  margin: 0;
-  font-family: var(--portal-font-display);
-  font-size: var(--portal-type-display-lg-size);
-  font-weight: var(--portal-weight-regular);
-  letter-spacing: var(--portal-tracking-display);
-  line-height: 1.15;
-}
-
-:root[data-shell='portal'] .conn-disconnect-modal p {
-  margin: 0;
-  color: var(--portal-text-secondary);
-  font-family: var(--portal-font-body);
-  font-size: var(--portal-type-body-size);
-  letter-spacing: var(--portal-tracking-ui);
-  line-height: 1.5;
 }
 
 /* ── Review all tools (Figma 1565:31077) ───────────────────────────────────────────────────── */
@@ -644,13 +572,6 @@
   color: var(--portal-text-primary);
   font-size: var(--portal-type-ui-size);
   font-weight: var(--portal-weight-semibold);
-}
-
-:root[data-shell='portal'] .conn-conflict-body {
-  margin: 0;
-  color: var(--portal-text-secondary);
-  font-size: var(--portal-type-meta-size);
-  line-height: 1.45;
 }
 
 :root[data-shell='portal'] .conn-tools-empty {

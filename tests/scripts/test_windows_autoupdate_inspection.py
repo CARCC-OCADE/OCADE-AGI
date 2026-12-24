@@ -106,9 +106,9 @@ def _build_nested_arch_bundle(
 
 def test_sideload_autoupdate_inspection_strict_namespace_ignorable_and_uri_checks(tmp_path: Path):
     stable_feed = "https://cdn.example/releases/win32/stable/stable.appinstaller"
-    stable_bundle_uri = "https://cdn.example/releases/tag/rc.1-v1.2.4/HermesBundled-2026.7988.2224.0-win.msixbundle"
+    stable_bundle_uri = "https://cdn.example/releases/tag/rc.1-v1.2.4/OcadeBundled-2026.7988.2224.0-win.msixbundle"
     canary_feed = "https://cdn.example/releases/win32/canary/canary.appinstaller"
-    canary_bundle_uri = "https://cdn.example/releases/win32/canary/HermesBundled-26.1130.14.414-win.msixbundle"
+    canary_bundle_uri = "https://cdn.example/releases/win32/canary/OcadeBundled-26.1130.14.414-win.msixbundle"
     common = dict(
         identity="CARCC.OcadeBundled",
         publisher="CN=Test",
@@ -202,7 +202,7 @@ def test_sideload_autoupdate_inspection_strict_namespace_ignorable_and_uri_check
         wrong_bundle_uri,
         **common,
         feed_uri=stable_feed,
-        bundle_uri="https://cdn.example/releases/win32/canary/HermesBundled-2026.7988.2224.0-win.msixbundle",
+        bundle_uri="https://cdn.example/releases/win32/canary/OcadeBundled-2026.7988.2224.0-win.msixbundle",
     )
     assert _carries(wrong_bundle_uri, **check_kwargs) is False
 
@@ -466,7 +466,7 @@ def test_assemble_trusts_verdict_facts_only_for_the_receipted_bundle_bytes(tmp_p
     manifest = _run_assemble(
         tmp_path / "case", tag="v1.2.4", archive=archive, win_ver=win_ver,
         feed_uri="https://cdn.example/releases/win32/stable/stable.appinstaller",
-        bundle_uri=f"https://cdn.example/releases/tag/{archive}/HermesBundled-{win_ver}-win.msixbundle",
+        bundle_uri=f"https://cdn.example/releases/tag/{archive}/OcadeBundled-{win_ver}-win.msixbundle",
         edit_verdict=edit,
     )
     assert "windowsAutoUpdate" not in manifest

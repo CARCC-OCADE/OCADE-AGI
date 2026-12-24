@@ -1,5 +1,5 @@
 // The whole site, click by click, on a real runner against the live https://ocade.in: public pages and
-// downloads, sign-in, online chat, pairing this runner's own OCADE Companion, OCADE Control tasks carried out
+// downloads, sign-in, online chat, connecting this runner's own OCADE Companion, OCADE Control tasks carried out
 // on this machine from the computer and the phone layout, phone setup, device removal and sign-out.
 import { test, expect } from '@playwright/test'
 import { spawn, spawnSync } from 'node:child_process'
@@ -12,6 +12,8 @@ import { onboard, signInLink } from './session.mjs'
 const BASE = Number(process.env.CI_ACCOUNT_BASE || 1)
 const PY = process.env.COMPANION_PYTHON || 'python'
 const WORKSPACE = mkdtempSync(join(tmpdir(), 'ocade-site-'))
+// `connect` goes on as the tray app; this test starts `serve` itself instead.
+const NO_TRAY = 'import sys; from ocade_companion import __main__ as m; m.tray = lambda *a: 0; sys.exit(m.main())'
 const companion = args => [PY, ['-m', 'ocade_companion', '--workspace', WORKSPACE, ...args]]
 
 test('public pages and downloads', async ({ page, request }) => {
@@ -83,7 +85,7 @@ async function removeAll(page, scope) {
   }
 }
 
-test('signed in: chat, pair this computer, OCADE Control, phone layout and setup, sign-out', async ({ page }) => {
+test('signed in: chat, connect this computer, OCADE Control, phone layout and setup, sign-out', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept())
   await signIn(page, BASE)
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
@@ -104,17 +106,16 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
   await page.locator('#new-chat').click()
   await expect(page.locator('#messages .msg')).toHaveCount(0)
 
-  // Devices: clear computers left by an earlier run, then pair this runner's Companion with a fresh code.
+  // Devices: clear computers left by an earlier run, then connect this runner's Companion with the link this signed-in page gives it.
   await go(page, 'devices')
   const pcs = page.locator('[data-devices=pc]')
   await removeAll(page, pcs)
   await expect(pcs).toContainText('No computer connected', { timeout: 30000 })
   await page.getByRole('button', { name: 'Connect a device' }).click()
-  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
-  await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/, { timeout: 15000 })
-  const code = (await page.locator('#pair-code').textContent()).trim()
-  const paired = spawnSync(...companion(['pair', code]), { encoding: 'utf8', timeout: 60000 })
-  expect(paired.stdout + paired.stderr).toContain('paired')
+  const open = page.locator('#open-companion')
+  await expect(open).toHaveAttribute('href', /^ocade:\/\/connect\?c=/, { timeout: 15000 })
+  const joined = spawnSync(PY, ['-c', NO_TRAY, 'connect', await open.getAttribute('href')], { encoding: 'utf8', timeout: 60000 })
+  expect(joined.stdout + joined.stderr).toContain('connected')
   // The dialog closes by itself once the new computer shows up.
   await expect(page.locator('#connect-dialog')).toBeHidden({ timeout: 20000 })
   await expect(pcs.getByRole('button', { name: 'Remove' })).toHaveCount(1, { timeout: 30000 })
@@ -142,9 +143,9 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
     await go(page, 'devices')
     await expect(page.locator('#page a[href="/download/android"]')).toBeVisible()
     await page.getByRole('button', { name: 'Connect a device' }).click()
-  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
-    await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/)
-    await page.locator('#connect-dialog').getByRole('button', { name: 'Close' }).click()
+    await page.locator('[data-action=other-device]').click()
+    await expect(page.locator('#connect-dialog')).toContainText('Signing in is the connection')
+    await page.keyboard.press('Escape')
     // Account 1 is shared with the Android and iPhone jobs, so it may already list their phones.
     const phones = page.locator('[data-devices=phone]')
     const phoneNames = await phones.locator('.rows .grow > span').allTextContents()

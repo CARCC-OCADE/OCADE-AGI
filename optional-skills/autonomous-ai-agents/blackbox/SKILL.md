@@ -1,6 +1,7 @@
 ---
 name: blackbox
 description: Delegate coding tasks to the Blackbox AI multi-model CLI.
+author: OCADE
 version: 1.0.1
 license: MIT
 platforms: [linux, macos, windows]

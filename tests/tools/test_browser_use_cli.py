@@ -228,7 +228,7 @@ class TestVaultEgressRedaction:
 class TestLegacyCloudMigration:
     """Pre-CLI direct-API Browser Use cloud configs (cloud_provider:
     "browser-use" + BROWSER_USE_API_KEY) run on the CLI's native Browser Use
-    cloud (BU_AUTOSPAWN); Nous-gateway users stay on the provider path."""
+    cloud (BU_AUTOSPAWN); tool-gateway users stay on the provider path."""
 
     _LEGACY = {"browser": {"cloud_provider": "browser-use"}}
 
@@ -459,7 +459,7 @@ class TestBackendCdpResolution:
         assert _fake_managed_chromium == ["t1"]
 
     def test_picker_managed_selection_resolves_gateway_provider(self, monkeypatch):
-        """``cloud_provider: nous`` (the `ocade tools` managed row) must resolve through the
+        """``cloud_provider: gateway`` (the managed selection) must resolve through the
         provider: the picker never writes the legacy ``use_gateway`` flag, and the direct-API
         branch leaves browser_exec with no CDP endpoint at all (#108310)."""
         class _BUProvider:
@@ -471,14 +471,14 @@ class TestBackendCdpResolution:
             bs, "get_session_info",
             lambda task_id: {"cdp_url": "wss://gateway.example/cdp/managed"},
         )
-        monkeypatch.setattr(bu_cli, "_read_browser_cfg", lambda: {"cloud_provider": "nous"})
+        monkeypatch.setattr(bu_cli, "_read_browser_cfg", lambda: {"cloud_provider": "gateway"})
         env = {}
         assert bu_cli._resolve_backend_cdp(env, "t1") is None
         assert env["BU_CDP_WS"] == "wss://gateway.example/cdp/managed"
 
     def test_never_configured_autodetect_managed_provider_resolves_through_provider(self, monkeypatch):
         """A never-configured install (no ``browser.cloud_provider``, no BROWSER_USE_API_KEY) can
-        still get a ``browser-use`` provider back from autodetect — via the managed Nous gateway
+        still get a ``browser-use`` provider back from autodetect — via the self-hosted tool gateway
         token, which needs no API key. That provider DOES have a session/CDP path, so it must
         resolve through the provider instead of the direct-API shortcut: the shortcut leaves
         BU_CDP_* unset and the harness falls back to hunting the user's profile dirs
@@ -979,7 +979,7 @@ class TestLightpandaPickerRow:
         from ocade_cli.tools_config import _write_provider_config
 
         config = {"browser": {"cloud_provider": "browserbase"}}
-        _write_provider_config(self._row("Lightpanda"), config, managed_feature=None)
+        _write_provider_config(self._row("Lightpanda"), config)
         assert config["browser"]["cloud_provider"] == "local"
         assert config["browser"]["engine"] == "lightpanda"
 
@@ -987,7 +987,7 @@ class TestLightpandaPickerRow:
         from ocade_cli.tools_config import _write_provider_config
 
         config = {"browser": {"cloud_provider": "local", "engine": "lightpanda"}}
-        _write_provider_config(self._row("Local Browser"), config, managed_feature=None)
+        _write_provider_config(self._row("Local Browser"), config)
         assert config["browser"]["engine"] == "auto"
 
     def test_active_row_follows_engine(self):

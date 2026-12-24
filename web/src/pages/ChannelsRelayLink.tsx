@@ -28,8 +28,6 @@ function accountLabel(account: RelayLinkedAccount): string {
  * On such an instance a bot of the user's own is switched off at every gateway start, so the
  * working setup is linking their chat account to the shared bot: mint a one-time code here, send
  * `/link <code>` to the bot, and the relay routes that account's messages to this agent.
- * A Portal-managed agent takes links only from the Portal (a code minted here would bind nothing),
- * so there the panel lists the linked accounts and points to the Portal.
  */
 export function RelayLinkPanel({
   platform,
@@ -45,7 +43,6 @@ export function RelayLinkPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   // Accounts linked when the code was minted: only an id not in this set proves a new link.
   const linkedBefore = useRef<Set<string>>(new Set());
 
@@ -53,7 +50,6 @@ export function RelayLinkPanel({
     try {
       const res = await api.getRelayLinks();
       const row = res.platforms.find((p) => p.platform === platform.id);
-      setPortalUrl(res.managed_by === "portal" ? res.portal_url ?? null : null);
       setAccounts(row?.accounts ?? []);
       setBotUrl(row?.bot_url ?? null);
       setError("");
@@ -172,9 +168,7 @@ export function RelayLinkPanel({
       <div className="flex items-center gap-2 flex-wrap">
         <Badge tone="secondary">Team Gateway</Badge>
         <span className="text-xs text-muted-foreground">
-          {portalUrl
-            ? `${platform.name} reaches this agent through the shared Ocade bot. This agent's accounts are linked from Nous Portal.`
-            : `${platform.name} reaches this agent through the shared Ocade bot. Link your ${platform.name} account to it; no bot token needed.`}
+          {`${platform.name} reaches this agent through the shared Ocade bot. Link your ${platform.name} account to it; no bot token needed.`}
         </span>
       </div>
 
@@ -183,26 +177,15 @@ export function RelayLinkPanel({
           {accounts.map((account) => (
             <li key={account.platformUserId} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate">{accountLabel(account)}</span>
-              {!portalUrl && (
-                <Button ghost size="sm" onClick={() => void unlink(account)}>
-                  Unlink
-                </Button>
-              )}
+              <Button ghost size="sm" onClick={() => void unlink(account)}>
+                Unlink
+              </Button>
             </li>
           ))}
         </ul>
       )}
 
-      {portalUrl ? (
-        <Button
-          size="sm"
-          className="w-fit uppercase"
-          onClick={() => window.open(portalUrl, "_blank", "noopener,noreferrer")}
-          prefix={<ExternalLink className="h-4 w-4" />}
-        >
-          Link accounts in Nous Portal
-        </Button>
-      ) : link ? (
+      {link ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           {qrDataUrl && (
             <img

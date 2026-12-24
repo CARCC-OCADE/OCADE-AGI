@@ -51,13 +51,12 @@ export function sanitizeConnectionProfiles(raw: Record<string, any>) {
     }
 
     const cleaned: {
-      mode: 'remote' | 'local' | 'cloud'
+      mode: 'remote' | 'local'
       url?: string
       authMode?: string
       token?: object
       headers?: object
       launcher?: { plugin: string }
-      org?: string
       name?: string
       remoteProfile?: string
       savedSsh?: object
@@ -84,7 +83,7 @@ export function sanitizeConnectionProfiles(raw: Record<string, any>) {
       cleaned.token = entry.token
     }
 
-    // A URL-remote/cloud per-profile override can map its Desktop routing label
+    // A URL-remote per-profile override can map its Desktop routing label
     // onto the backend's profile namespace (same contract as SSH remoteProfile).
     const remoteProfileName = normalizeRemoteProfileName((entry as any).remoteProfile)
 
@@ -96,22 +95,6 @@ export function sanitizeConnectionProfiles(raw: Record<string, any>) {
 
     if (Object.keys(headers).length > 0) {
       cleaned.headers = headers
-    }
-
-    // Preserve the Ocade Cloud org tag on cloud-mode entries so Settings can
-    // reopen into the same org for a per-profile cloud connection.
-    if (cleaned.mode === 'cloud') {
-      const cloudName = String(entry.name || '').trim()
-
-      if (cloudName) {
-        cleaned.name = cloudName
-      }
-
-      const org = String(entry.org || '').trim()
-
-      if (org) {
-        cleaned.org = org
-      }
     }
 
     out[name] = cleaned

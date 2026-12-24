@@ -41,7 +41,10 @@ def principal_subject(identity: dict) -> str:
 # (:func:`_login_provider`). ``session-token`` is the loopback Webapp's own credential and
 # ``server-internal`` the PTY child a signed-in dashboard spawns: both act for whoever opened that page,
 # the owner. ``local`` (a native grant) is not a sign-in: its stamp names an OS user (:func:`_owner_login`).
-_BUNDLED_LOGINS = frozenset({'basic', 'nous', 'self-hosted', 'session-token', 'server-internal'})
+_BUNDLED_LOGINS = frozenset({'basic', 'self-hosted', 'session-token', 'server-internal'})
+# A sign-in Ocade no longer ships. Nobody can sign in with it, so it is not a login provider; the chats it
+# stamped are still the owner's (read by ``session_persistence.owner_rule`` for stored stamps only).
+_RETIRED_LOGINS = frozenset({'nous'})
 
 
 def _login_provider(provider: str) -> bool:

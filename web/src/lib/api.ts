@@ -1389,9 +1389,6 @@ export const api = {
   runCurator: () =>
     fetchJSON<ActionResponse>("/api/curator/run", { method: "POST" }),
 
-  // ── Admin: Portal ───────────────────────────────────────────────────
-  getPortal: () => fetchJSON<PortalStatus>("/api/portal"),
-
   // ── Admin: Diagnostics (backgrounded) ───────────────────────────────
   runPromptSize: () =>
     fetchJSON<ActionResponse>("/api/ops/prompt-size", { method: "POST" }),
@@ -1456,9 +1453,8 @@ export const api = {
  *
  * Returned by the dashboard's gated middleware when a valid session cookie
  * is attached, or as a synthetic ``provider=loopback`` identity after token
- * validation in local mode. ``email`` and ``display_name`` are empty strings under the
- * Nous Portal contract V1 (the access token has no email/name claims —
- * see Contract Anchor C4 in the plan). The AuthWidget surfaces a
+ * validation in local mode. ``email`` and ``display_name`` may be empty when the
+ * identity provider's token has no email/name claims; the AuthWidget then surfaces a
  * truncated ``user_id`` instead.
  */
 export interface AuthMeResponse {
@@ -1811,20 +1807,6 @@ export interface CuratorStatus {
   min_idle_hours: number | null;
   stale_after_days: number | null;
   archive_after_days: number | null;
-}
-
-export interface PortalFeature {
-  label: string;
-  state: string;
-}
-
-export interface PortalStatus {
-  logged_in: boolean;
-  portal_url: string | null;
-  inference_url: string | null;
-  provider: string;
-  subscription_url: string;
-  features: PortalFeature[];
 }
 
 export interface CheckpointSession {
@@ -2233,7 +2215,6 @@ export interface ToolsetProvider {
   tag: string;
   env_vars: ToolsetProviderEnvVar[];
   post_setup: string | null;
-  requires_nous_auth: boolean;
   is_active: boolean;
 }
 

@@ -5,6 +5,7 @@
 // watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
+import { keycap } from './detect.js'
 import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pixels.js'
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { writePsd, readPsd } from './studio-psd.js'
@@ -114,9 +115,10 @@ export async function studioPage(root, ctx, query = '') {
   over.className = 'studio-overlay'
   over.setAttribute('aria-hidden', 'true')
   const sheet = el('div', { className: 'studio-sheet' }, view, over)
+  sheet.style.visibility = 'hidden' // until it has its size
   const stage = el('div', { className: 'studio-stage', tabIndex: 0, ariaLabel: 'Picture' }, sheet)
   const status = el('p', { className: 'studio-status', role: 'status' })
-  const info = el('span', { className: 'studio-info' })
+  const info = el('span', { className: 'studio-info', textContent: '1080 × 1080 px' })
   const optionsBar = el('div', { className: 'studio-options', role: 'toolbar', ariaLabel: 'Tool options' })
   const toolbar = el('div', { className: 'studio-toolbar', role: 'toolbar', ariaLabel: 'Tools', ariaOrientation: 'vertical' })
   const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
@@ -299,6 +301,7 @@ export async function studioPage(root, ctx, query = '') {
     const h = Math.max(200, stage.clientHeight - 32)
     S.zoom = Math.max(0.02, Math.min(4, w / S.doc.width, h / S.doc.height))
     size()
+    sheet.style.visibility = ''
     S.render()
   }
   S.zoomBy = (f, e) => {
@@ -554,7 +557,8 @@ export async function studioPage(root, ctx, query = '') {
         onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }),
       thumb(l),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: (l.text ? 'T ' : '') + l.name + (l.mask ? ' ◫' : '') + (Object.values(l.style || {}).some(s => s?.on) ? ' fx' : ''),
-        ariaCurrent: i === doc.active ? 'true' : undefined, onclick: () => { doc.active = i; S.refresh() }, ondblclick: () => (l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i)) }),
+        ariaCurrent: i === doc.active ? 'true' : undefined,         // The first click redraws the list, and Firefox sends no dblclick to a redrawn button: the click count tells.
+        onclick: e => { if (e.detail === 2) return l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i); doc.active = i; S.refresh() } }),
       el('button', { type: 'button', className: 'studio-eye', textContent: l.locked ? '🔒' : '🔓', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
         onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }))).reverse())
     const l = ops.active(S)
@@ -567,14 +571,14 @@ export async function studioPage(root, ctx, query = '') {
         ...BLENDS.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === l.blend })))),
       el('label', { className: 'studio-opt' }, 'Opacity ', opacity),
       el('div', { className: 'studio-layer-buttons' }, ...[['＋', 'New layer', () => layerCmd.new()], ['⧉', 'Duplicate layer', () => layerCmd.duplicate()],
-        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'Layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
+        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'fx, layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
         ['↓', 'Move layer down', () => layerCmd.arrange(-1)], ['⤓', 'Merge down', () => layerCmd.mergeDown()], ['🗑', 'Delete layer', () => layerCmd.remove()]]
         .map(([t, label, run]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaLabel: label, title: label, onclick: run }))))
   }
   function drawHistory() {
     historyList.replaceChildren(...S.history.entries.map((e, i) => el('li', {}, el('button', { type: 'button', textContent: e.label, ariaCurrent: i === S.history.at ? 'true' : undefined,
       className: i > S.history.at ? 'undone' : '', onclick: () => { S.history.go(S.doc, i); S.refresh() } }))))
-    historyList.lastChild?.scrollIntoView?.({ block: 'nearest' })
+    historyList.scrollTop = historyList.scrollHeight // only the list moves: scrolling the whole side panel here pulled the layers from under the pointer
   }
   function drawColours() {
     colours.replaceChildren(...SWATCHES.map(c => el('button', { type: 'button', className: 'studio-chip', style: `background:${c}`, ariaLabel: 'Colour ' + c, title: c + ' (Alt-click: background)',
@@ -689,7 +693,7 @@ export async function studioPage(root, ctx, query = '') {
     const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type]
     const c = flat(S.doc, type === 'image/jpeg' ? '#ffffff' : null)
     const blob = await new Promise(r => c.toBlob(r, type, quality))
-    if (!blob) return say2('This browser cannot export that format.')
+    if (blob?.type !== type) return say2(`This browser cannot make a ${ext.toUpperCase()}. Export PNG or JPG instead.`) // Safari hands back a PNG
     ctx.download('ocade-image.' + ext, blob)
     say2(`Exported ${S.doc.width} × ${S.doc.height} ${ext.toUpperCase()}. No watermark.`)
   }
@@ -822,7 +826,10 @@ export async function studioPage(root, ctx, query = '') {
     redo: () => { if (S.history.redo(S.doc)) S.refresh() },
     copy: (cut = false) => {
       S.clip = ops.copySelection(S)
-      S.clip.toBlob(b => b && navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': b })]).catch(() => {}))
+      // The picture is promised, not awaited: Safari copies only straight after the key or tap.
+      const png = new Promise((done, failed) => S.clip.toBlob(b => (b ? done(b) : failed(new Error('empty')))))
+      png.catch(() => {})
+      navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': png })]).catch(() => {})
       if (cut && ops.clear(S)) S.commit('Cut')
       else say2('Copied.')
     },
@@ -1099,7 +1106,7 @@ export async function studioPage(root, ctx, query = '') {
         ariaLabel: c === 'rgb' ? 'Show all colour channels' : `${S.chanOff.has(c) ? 'Show' : 'Hide'} ${name} channel`, ariaPressed: String(c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)), onclick: () => eye(c) }),
       thumb(c),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: name, title: c === 'rgb' ? 'Paint and adjust all channels' : `Paint and adjust only the ${name.toLowerCase()} channel`, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
-      c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Load ${name} as selection`, onclick: () => {
+      c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Select: load ${name} as selection`, onclick: () => {
         const d = asImage(flat(S.doc)).data
         const i = CHANNEL[c]
         if (i === 3) { const l = ops.active(S); if (!l?.canvas) return; const ad2 = asImage(l.canvas).data; combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => ad2[p * 4 + 3])); return S.commit('Load Alpha Channel') }
@@ -1350,7 +1357,7 @@ export async function studioPage(root, ctx, query = '') {
     if (!root.contains(document.activeElement) && document.activeElement !== document.body) return
     if (current().onKey?.(S, e)) return e.preventDefault()
     if (e.key === ' ' && !S.spaceHand) { S.spaceHand = true; over.style.cursor = 'grab'; return e.preventDefault() }
-    const combo = [(e.ctrlKey || e.metaKey) && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).concat(e.key.toLowerCase()).join('+')
+    const combo = [(e.ctrlKey || e.metaKey) && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).concat(keycap(e).toLowerCase()).join('+')
     const plain = !(e.ctrlKey || e.metaKey || e.altKey)
     const run = KEYS[combo] || (plain && KEYS[e.key.toLowerCase()])
     if (run) { e.preventDefault(); run(); return }

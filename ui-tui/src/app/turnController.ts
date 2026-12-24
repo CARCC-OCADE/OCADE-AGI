@@ -244,8 +244,8 @@ class TurnController {
   // A `notification.show` arrived. If a turn is in flight (`busy`), the
   // FaceTicker owns the verb slot, so we hold the notice (latest-wins) and
   // let onTurnEnd() apply it when the turn finishes. If idle, apply it now.
-  // The Python side emits STABLE ids per notice kind (e.g. `credits.warn90`,
-  // `credits.restored`), NOT unique-per-emission ids.  The id-guard in
+  // The Python side emits STABLE ids per notice kind (e.g. `quota.warn`,
+  // `quota.restored`), NOT unique-per-emission ids.  The id-guard in
   // applyNotice() is a defensive backup; the primary latest-wins mechanism is
   // that applyNotice/clearNotice always cancel the prior timer first.
   showNotice(notice: Notice) {
@@ -1104,19 +1104,6 @@ class TurnController {
     this.interrupted = false
     this.sealedInterrupt = null
     this.persistedToolLabels.clear()
-    // "Flash and yield" notices clear when a new turn starts: a usage-band heads-up
-    // (credits.usage, 50/75/90%) and the one-time "grant spent" transition
-    // (credits.grant_spent) should show once, then get out of the way — not camp the
-    // bar (e.g. "Grant spent · $990 top-up left" sitting there with plenty of top-up
-    // left). Depletion (credits.depleted) and other notices stay — they're explicitly
-    // sticky until the policy clears them. The Python `active` latch retains the key,
-    // so a yielded notice won't re-fire on the next turn.
-    const yieldingNoticeKey = getUiState().notice?.key
-
-    if (yieldingNoticeKey === 'credits.usage' || yieldingNoticeKey === 'credits.grant_spent') {
-      this.clearNotice(yieldingNoticeKey)
-    }
-
     patchUiState({ busy: true })
     // A turn whose final never came (owner died between settle and publish) must not leak its
     // parked archive into this one.

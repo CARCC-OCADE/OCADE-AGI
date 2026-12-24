@@ -22,7 +22,6 @@ import type {
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
 import { checkOcadeUpdate, getActionStatus, updateOcade } from '@/ocade'
-import { cloudOwnsUpdates, updateTargetFor } from '@/store/cloud-updates'
 import { $connectionsRegistry, refreshConnectionsRegistry } from '@/store/connections'
 import { reconnectGateway } from '@/store/gateway-reconnect'
 import { dismissNotification, notify } from '@/store/notifications'
@@ -115,15 +114,17 @@ export const $backendUpdateApply = atom<UpdateApplyState>(IDLE)
 export const $backendUpdateChecking = atom<boolean>(false)
 
 export type UpdateTarget = 'client' | 'backend'
+
+/** The target a generic "Update Ocade" command acts on: the connected backend in remote mode. */
+export function updateTargetFor(connection: OcadeConnection | null): UpdateTarget {
+  return connection?.mode === 'remote' ? 'backend' : 'client'
+}
+
 export const $updateOverlayTarget = atom<UpdateTarget>('client')
 
 export const setUpdateOverlayOpen = (open: boolean) => $updateOverlayOpen.set(open)
 
 export const openUpdateOverlayFor = (target: UpdateTarget): void => {
-  if (cloudOwnsUpdates(target)) {
-    return
-  }
-
   $updateOverlayTarget.set(target)
   $updateOverlayOpen.set(true)
   void (target === 'backend' ? checkBackendUpdates({ force: true }) : checkUpdates({ force: true }))
@@ -260,16 +261,13 @@ export function reportBackendContract(contract: number | undefined, protocol?: s
     }
 
     notify({
-      // Ocade Cloud updates its agents itself: name the skew, offer no update.
-      action: cloudOwnsUpdates('backend')
-        ? undefined
-        : {
-            label: translateNow('notifications.updateOcade'),
-            onClick: () => {
-              snoozeSkewToast()
-              void applyBackendUpdate()
-            }
-          },
+      action: {
+        label: translateNow('notifications.updateOcade'),
+        onClick: () => {
+          snoozeSkewToast()
+          void applyBackendUpdate()
+        }
+      },
       durationMs: 0,
       id: SKEW_TOAST_ID,
       kind: 'warning',
@@ -287,16 +285,13 @@ export function reportBackendContract(contract: number | undefined, protocol?: s
     }
 
     notify({
-      // A Webapp served by Ocade Cloud: Cloud replaced the image under this tab, and a reload loads it.
-      action: cloudOwnsUpdates('client')
-        ? { label: translateNow('commandCenter.reloadWindow'), onClick: () => window.location.reload() }
-        : {
-            label: translateNow('notifications.updateDesktopApp'),
-            onClick: () => {
-              snoozeGuiSkewToast()
-              openUpdateOverlayFor('client')
-            }
-          },
+      action: {
+        label: translateNow('notifications.updateDesktopApp'),
+        onClick: () => {
+          snoozeGuiSkewToast()
+          openUpdateOverlayFor('client')
+        }
+      },
       durationMs: 0,
       id: GUI_SKEW_TOAST_ID,
       kind: 'warning',
@@ -341,7 +336,7 @@ export function reportInstallMethodWarning(message: string | undefined): void {
 export function maybeNotifyUpdateAvailable(status: DesktopUpdateStatus | null, target: UpdateTarget = 'client') {
   // Either signal means "update ready": behind > 0 (git checkout) or
   // updateAvailable (shallow clone, App Installer feed).
-  if (!status || status.supported === false || status.error || cloudOwnsUpdates(target)) {
+  if (!status || status.supported === false || status.error) {
     return
   }
 
@@ -471,10 +466,6 @@ export function openUpdatesWindow(target: UpdateTarget = activeUpdateTarget()): 
  * machine's status and must not fan out to the others.
  */
 export function startActiveUpdate(target?: UpdateTarget): void {
-  if (cloudOwnsUpdates(target ?? activeUpdateTarget())) {
-    return
-  }
-
   if (!target && hasMultipleUpdateTargets()) {
     $updateOverlayOpen.set(true)
     void applyEverythingUpdate()
@@ -497,13 +488,9 @@ export function startActiveUpdate(target?: UpdateTarget): void {
  * triggers the everything-flow.
  */
 export function requestActiveUpdate(): void {
-  if (cloudOwnsUpdates(activeUpdateTarget())) {
-    return
-  }
-
   if (hasMultipleUpdateTargets()) {
     const clientStatus = $updateStatus.get()
-    const backendStatus = cloudOwnsUpdates('backend') ? null : $backendUpdateStatus.get()
+    const backendStatus = $backendUpdateStatus.get()
 
     const anyBehind =
       (clientStatus?.behind ?? 0) > 0 ||
@@ -629,10 +616,6 @@ let backendCheckPendingKey: string | undefined
 export async function checkBackendUpdates({
   force = false
 }: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
-  if (cloudOwnsUpdates('backend')) {
-    return null
-  }
-
   if (!isRemoteMode()) {
     return $backendUpdateStatus.get()
   }
@@ -691,7 +674,7 @@ export async function checkBackendUpdates({
 export async function checkUpdates({ force = false }: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
   const bridge = window.ocadeDesktop?.updates
 
-  if (!bridge || $updateChecking.get() || cloudOwnsUpdates('client')) {
+  if (!bridge || $updateChecking.get()) {
     return $updateStatus.get()
   }
 
@@ -792,13 +775,7 @@ export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<De
   }
 }
 
-const CLOUD_OWNED: DesktopUpdateApplyResult = { ok: false, error: 'cloud-managed' }
-
 export async function applyUpdates(opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
-  if (cloudOwnsUpdates('client')) {
-    return CLOUD_OWNED
-  }
-
   if ($updateStatus.get()?.retirement) {
     openUpdateOverlayFor('client')
 
@@ -1205,10 +1182,6 @@ async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
 }
 
 export function applyBackendUpdate(): Promise<DesktopUpdateApplyResult> {
-  if (cloudOwnsUpdates('backend')) {
-    return Promise.resolve(CLOUD_OWNED)
-  }
-
   if (backendUpdateInFlight) {
     return backendUpdateInFlight
   }
@@ -1228,8 +1201,7 @@ export function applyBackendUpdate(): Promise<DesktopUpdateApplyResult> {
 // targeted only the backend — so users "updated" and stayed on a stale GUI.
 // This orchestration drives all of them:
 //   1. The ACTIVE backend (remote mode) through the detailed-progress path.
-//   2. Every OTHER eligible registered connection via the Electron fan-out
-//      (cloud rows are platform-managed and report as skipped).
+//   2. Every OTHER eligible registered connection via the Electron fan-out.
 //   3. The local client LAST — its apply relaunches or hands off the app, so
 //      it must not preempt the dispatches above.
 
@@ -1295,9 +1267,9 @@ export function applyEverythingUpdate(): Promise<void> {
   return updateEverythingInFlight
 }
 
-/** The everything-flow's backend leg: a remote backend, unless Ocade Cloud updates it itself. */
+/** The everything-flow's backend leg: a remote backend. */
 function backendLegApplies(): boolean {
-  return isRemoteMode() && !cloudOwnsUpdates('backend')
+  return isRemoteMode()
 }
 
 async function runEverythingUpdate(): Promise<void> {

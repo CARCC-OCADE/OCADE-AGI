@@ -295,7 +295,7 @@ app.add_middleware(ChatFileUploadLimitMiddleware)
 
 # Endpoints that do NOT require the session token; everything else under /api/
 # is gated below. Shared with the OAuth gate so the two allowlists cannot
-# drift (/api/status once 401'd under the OAuth gate, breaking the portal probe).
+# drift (/api/status once 401'd under the OAuth gate, breaking the liveness probe).
 from ocade_cli.dashboard_auth.public_paths import PUBLIC_API_PATHS as _PUBLIC_API_PATHS
 
 
@@ -896,13 +896,6 @@ def _no_auth_provider_message(host: str) -> str:
     unconfigured provider is not reported as merely "no providers".
     """
     skip_reasons: list[str] = []
-    try:
-        from plugins.dashboard_auth import nous as _nous_plugin
-
-        if _nous_plugin.LAST_SKIP_REASON:
-            skip_reasons.append(f"  • nous: {_nous_plugin.LAST_SKIP_REASON}")
-    except Exception:
-        pass
 
     # A listener that declares its own public URL (the gateway's Webapp: webapp.public_url) is
     # gated by that setting, never by dashboard.public_url.
@@ -940,7 +933,7 @@ def _no_auth_provider_message(host: str) -> str:
         "    (hash with: python -c \"from "
         "plugins.dashboard_auth.basic import hash_password; "
         "print(hash_password('your-password'))\")\n"
-        "  • OAuth: run `ocade dashboard register` (Nous Portal) or "
+        "  • OAuth: set dashboard.oauth.self_hosted (your OIDC issuer) or "
         "install a DashboardAuthProvider plugin.\n"
         "  • Deployment token: provision OCADE_DASHBOARD_SESSION_TOKEN "
         "(a literal token, or 'file:<path>' naming a secret-manager-decrypted "
@@ -1509,13 +1502,6 @@ def _start_server_runtime(
     apply_nofile_soft_limit()
 
     import uvicorn
-
-    try:
-        from ocade_cli.nous_auth_keepalive import start_nous_auth_keepalive
-
-        start_nous_auth_keepalive()
-    except Exception as exc:
-        _log.debug("Nous auth keepalive did not start: %s", exc)
 
     _configure_auth_gate(host, allow_public, ssh_session_token, ssh_owner_nonce)
 

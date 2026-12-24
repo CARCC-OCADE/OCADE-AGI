@@ -5,7 +5,6 @@ import { defineLocale, type TranslationOverrides } from './define-locale'
 import { frApproval } from './fr_approval'
 import { frBoot } from './fr_boot'
 import { frClarify } from './fr_clarify'
-import { frConnectorAccounts } from './fr_connector_accounts'
 import { frConnectorCard } from './fr_connector_card'
 import { frCronControl } from './fr_cron_control'
 import { frErrorCodes } from './fr_error_codes'
@@ -46,9 +45,6 @@ export const frOverrides = {
   connectorsPage: {
     title: 'Connecteurs',
     searchPlaceholder: (count: number) => `Rechercher parmi ${count} applications`,
-    filterCategory: 'Catégorie',
-    categoryAll: 'Toutes les catégories',
-    uncategorised: 'Sans catégorie',
     residencyLocal: 'Sur cet appareil',
     segment: {
       all: 'Tous',
@@ -67,7 +63,6 @@ export const frOverrides = {
       kindManaged: 'Géré',
       kindCustom: 'MCP · Personnalisé',
       kindPlugin: (plugin: string) => `MCP · Plugin ${plugin}`,
-      inCatalog: 'Dans le catalogue OCADE',
       open: (name: string) => `Ouvrir ${name}`,
       turnServerOn: (name: string) => `Activer ${name}`,
       turnServerOff: (name: string) => `Désactiver ${name}`,
@@ -78,8 +73,6 @@ export const frOverrides = {
         connecting: 'Connexion',
         connectionUnknown: 'État inconnu',
         couldNotConnect: 'Connexion impossible',
-        offByYourOrganisation: 'Désactivé par votre organisation',
-        offForYou: 'Désactivé pour vous',
         serverConnecting: 'Connexion…',
         serverError: 'Erreur',
         serverNeedsAuth: 'Authentification requise',
@@ -99,8 +92,7 @@ export const frOverrides = {
         openLogs: 'Ouvrir les journaux',
         reconnect: 'Reconnecter',
         stopWaiting: "Arrêter l'attente",
-        tryAgain: 'Réessayer',
-        turnBackOn: 'Réactiver'
+        tryAgain: 'Réessayer'
       },
       reason: {
         finishSignIn: 'Terminez la connexion dans votre navigateur.',
@@ -123,15 +115,7 @@ export const frOverrides = {
         `${count} autre${count > 1 ? 's' : ''} résultat${count > 1 ? 's' : ''} dans d’autres groupes.`,
       showAllMatches: 'Afficher tous les résultats',
       segmentNoMatch: (segment: string) => `Aucun résultat dans ${segment} : tous les résultats sont affichés.`,
-      freeTierNote: 'Les connexions restent sur cet ordinateur jusqu’à ce que vous vous connectiez.',
-      signInLine: 'Connectez-vous à Nous pour utiliser les applications gérées.',
-      signIn: 'Se connecter',
-      managedUnavailable: 'Les applications gérées ne sont pas encore disponibles pour ce compte.',
-      writeFailed: 'Cette modification n’a pas été enregistrée.',
-      refreshFailed: 'La liste des outils n’a pas été actualisée.',
-      disconnectNoAccount: 'OCADE n’a aucun compte à déconnecter ici. Actualisez la page et réessayez.',
-      disconnectRefused:
-        'Nous ne peut pas supprimer cette connexion pour le moment. Désactivez plutôt l’application avec l’interrupteur, ou réessayez plus tard.'
+      writeFailed: 'Cette modification n’a pas été enregistrée.'
     },
     add: {
       action: 'Ajouter le vôtre',
@@ -167,22 +151,13 @@ export const frOverrides = {
       saveFailed: "Ce serveur n'a pas été enregistré."
     },
     dialog: {
-      disconnect: 'Déconnecter',
-      disconnectTitle: (name: string) => `Déconnecter ${name} ?`,
-      disconnectBody: "OCADE cesse d'agir avec ce compte. Vous pouvez vous reconnecter à tout moment.",
       menuRefreshTools: 'Actualiser les outils',
       moreActions: "Plus d'actions",
       removeServerTitle: (name: string) => `Supprimer ${name} ?`,
       removeServerBody: "L'entrée est retirée de mcp.json sur cet ordinateur. Rien d'autre n'est supprimé.",
-      appSwitch: (name: string) => `OCADE peut utiliser ${name}`,
       providedByPlugin: (plugin: string) => `Fourni par le plugin ${plugin}`,
       openPlugins: "Ouvrir l'onglet Plugins",
-      nousLine: 'Les applications Nous suivent votre compte, pas le profil.',
       rulesReadOnly: 'Les règles ne peuvent pas être modifiées pour le moment.',
-      rulesAppOff: (name: string) => `Activez ${name} pour modifier ses outils.`,
-      rulesSignIn: 'Connectez-vous pour modifier ce que OCADE peut faire ici.',
-      orgNote: (count: number) => `Votre organisation a désactivé ${count} outil${count > 1 ? 's' : ''}.`,
-      orgLink: "Ouvrir l'administration des connecteurs",
       connectEnded: "La connexion n'a pas abouti.",
       connectOpenAgain: 'Rouvrir le lien',
       tokensPerCall: 'jetons par appel',
@@ -191,33 +166,20 @@ export const frOverrides = {
       advancedHint: "l'entrée mcp.json et les journaux"
     },
 
-    accounts: frConnectorAccounts,
-
     tools: {
       title: 'Outils',
       summaryTitle: (name: string) => `Ce que OCADE peut faire avec ${name}`,
       summaryPreviewTitle: (name: string) => `Ce que OCADE pourra faire avec ${name} une fois connecté`,
       summaryCount: (count: number) => `${count} outil${count > 1 ? 's' : ''}`,
       summaryAllTools: 'Tous les outils',
-      summaryOther: 'Autres',
       allToolsSwitch: 'Activer ou désactiver tous les outils',
       summaryAllOn: 'tous activés',
       summarySomeOn: (on: number, total: number) => `${on} sur ${total} activé${on > 1 ? 's' : ''}`,
       summaryOff: 'désactivés',
       showAllTools: (count: number) => (count > 1 ? `Afficher les ${count} outils` : `Afficher ${count} outil`),
       showSummary: 'Afficher le résumé',
-      facetSwitch: (facet: string) => `Activer ou désactiver les outils ${facet}`,
-      moreHints: (count: number) => `+${count}`,
-      staleSignIn: 'Connectez-vous pour lire la dernière liste des outils.',
       searchCountPlaceholder: (count: number) => `Rechercher parmi ${count} outils`,
       toolList: (name: string) => `Outils de ${name}`,
-      categorySelect: (count: number) => `${count} catégorie${count > 1 ? 's' : ''}`,
-      showDeprecated: (count: number) => `Afficher ${count} obsolète${count > 1 ? 's' : ''}`,
-      hideDeprecated: (count: number) => `Masquer ${count} obsolète${count > 1 ? 's' : ''}`,
-      quickReadOnly: 'Lecture seule',
-      quickNoDestructive: 'Désactiver les destructifs',
-      quickEverythingOn: 'Tout activer',
-      lockedHint: 'désactivé par votre organisation',
       turnToolOn: (tool: string) => `Activer ${tool}`,
       turnToolOff: (tool: string) => `Désactiver ${tool}`,
       showDetails: (tool: string) => `Afficher ce que fait ${tool}`,
@@ -228,80 +190,14 @@ export const frOverrides = {
       needsAuthTitle: (name: string) => `Connectez-vous à ${name} pour lire ses outils.`,
       needsAuthBody: 'La connexion reste sur cet ordinateur. Rien ne le quitte.',
       retry: 'Réessayer',
-      goneTitle: (name: string) => `${name} a quitté le catalogue.`,
-      goneBody: "OCADE ne peut plus l'appeler. La ligne reste jusqu'à ce que vous la supprimiez : rien ne disparaît.",
-      remove: 'Supprimer',
       offTitle: (name: string) => `${name} est désactivé.`,
       offBody: "Activez-le avec l'interrupteur ci-dessus pour lire les outils qu'il apporte.",
-      signedOutTitle: 'Connectez-vous à Nous pour lire la liste des outils.',
-      signedOutBody: 'Vos serveurs sur cet ordinateur ne sont pas affectés.',
-      conflictTitle: "Quelqu'un a modifié cette règle pendant que vous l'éditiez.",
-      conflictBody: (theyOff: number, theyOn: number) => {
-        const they = [
-          theyOff > 0
-            ? `désactivé ${theyOff} outil${theyOff > 1 ? 's' : ''} que vous avez activé${theyOff > 1 ? 's' : ''}`
-            : '',
-          theyOn > 0
-            ? `laissé activé${theyOn > 1 ? 's' : ''} ${theyOn} outil${theyOn > 1 ? 's' : ''} que vous avez désactivé${theyOn > 1 ? 's' : ''}`
-            : ''
-        ].filter(Boolean)
-
-        return `${they.length > 0 ? `Cette personne a ${they.join(' et ')}. ` : ''}Vos modifications restent à l'écran ; rien n'a été écrit.`
-      },
-      conflictReload: 'Recharger sa version',
-      conflictSave: 'Enregistrer par-dessus sa version',
       saveFailed: "Ces règles d'outils n'ont pas été enregistrées.",
       footerDirty: (off: number, backOn: number) =>
         `${off} outil${off > 1 ? 's' : ''} désactivé${off > 1 ? 's' : ''}, ${backOn === 0 ? 'aucun' : backOn} réactivé${backOn > 1 ? 's' : ''}`,
       discard: 'Annuler les modifications',
       save: 'Enregistrer les modifications',
       saving: 'Enregistrement...'
-    },
-    vocabulary: {
-      facetRead: {
-        label: 'Lecture',
-        long: 'Lit des données de cette application. Ne modifie rien.'
-      },
-      facetWrite: {
-        label: 'Écriture',
-        long: 'Crée ou modifie quelque chose dans cette application.'
-      },
-      facetDestructive: {
-        label: 'Destructif',
-        long: 'Peut supprimer définitivement quelque chose dans cette application.'
-      },
-      facetUnclassified: {
-        label: 'Effet inconnu',
-        long: "L'application n'a jamais indiqué ce que fait cet outil."
-      },
-      hintReadOnly: {
-        label: 'Lecture seule',
-        long: "L'outil déclare qu'il se contente de lire."
-      },
-      hintCreate: {
-        label: 'Crée',
-        long: 'Crée quelque chose de nouveau.'
-      },
-      hintUpdate: {
-        label: 'Modifie',
-        long: 'Modifie quelque chose qui existe déjà.'
-      },
-      hintDelete: {
-        label: 'Supprime',
-        long: 'Supprime quelque chose.'
-      },
-      hintDestructive: {
-        label: 'Destructif',
-        long: 'La modification effectuée ne peut pas être annulée ici.'
-      },
-      hintIdempotent: {
-        label: 'Répétable',
-        long: "L'exécuter deux fois produit le même effet qu'une seule fois."
-      },
-      hintOpenWorld: {
-        label: 'Externe',
-        long: 'Accède à quelque chose en dehors de cette application.'
-      }
     }
   },
   sessionImport: {
@@ -509,34 +405,10 @@ export const frOverrides = {
       turnDoneBody: '',
       turnErrorTitle: 'Échec du tour',
       backgroundDoneTitle: 'Tâche en arrière-plan terminée',
-      backgroundFailedTitle: 'Échec de la tâche en arrière-plan',
-      creditsTitle: 'Crédits'
+      backgroundFailedTitle: 'Échec de la tâche en arrière-plan'
     }
   },
   ...frNotices,
-  sendDiagnostics: {
-    title: 'Envoyer les diagnostics à Nous',
-    privacyNotice:
-      "Cela téléverse un paquet de débogage vers un stockage interne de Nous, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du gateway et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de Nous et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours.",
-    upload: 'Envoyer',
-    uploading: 'Envoi en cours…',
-    cancel: 'Annuler',
-    close: 'Fermer',
-    copyLink: 'Copier le lien',
-    uploadIdFallback: id => `Aucun lien de consultation renvoyé — indiquez l'identifiant ${id} au support`,
-    doneTitle: 'Diagnostics envoyés',
-    doneDescription:
-      "Votre paquet a été téléversé de manière privée. Partagez le lien ci-dessous dans votre fil d'assistance afin que l'équipe puisse consulter vos journaux.",
-    failedTitle: "Échec de l'envoi",
-    failedHint:
-      'Vous pouvez également exécuter `ocade debug share --nous` dans un terminal, ou `ocade debug share --local` pour afficher le rapport sans le téléverser.',
-    handoffLead: 'Poursuivez la discussion sur :',
-    links: {
-      github: 'Issues GitHub',
-      portal: 'Assistance du portail Nous',
-      discord: 'Discord'
-    }
-  },
   titlebar: {
     hideSidebar: 'Masquer la barre latérale',
     showSidebar: 'Afficher la barre latérale',
@@ -746,9 +618,7 @@ export const frOverrides = {
       vaultCredentials: 'Identifiants enregistrés',
       vaultSources: 'Gestionnaires de mots de passe',
       appUpdates: 'Version et mises à jour',
-      uninstall: 'Désinstaller',
-      billingOverview: "Vue d'ensemble",
-      billingPlans: 'Forfaits'
+      uninstall: 'Désinstaller'
     },
     closeSettings: 'Fermer les paramètres',
     exportConfig: 'Exporter la configuration',
@@ -781,9 +651,7 @@ export const frOverrides = {
       archivedChats: 'Conversations archivées',
       sessions: 'Sessions',
       backup: 'Sauvegarde et transfert',
-      backupOnly: 'Sauvegarde',
       about: 'À propos',
-      billing: 'Facturation',
       notifications: 'Notifications',
       vault: 'Mots de passe et identifiants'
     },
@@ -853,7 +721,7 @@ export const frOverrides = {
           `${name} est installé, mais a besoin d'une clé pour fonctionner : ${vars}. Ajoutez-la maintenant, sinon les outils du plugin échoueront.`,
         verified: 'Vérifié',
         unverified: 'Non vérifié',
-        reviewedByNous: 'Examiné par Nous.',
+        reviewed: 'Examiné.',
         installsAndEnables: profile => `S’installe pour ${profile} et s’active tout de suite.`,
         installsOnly: profile => `S’installe pour ${profile}.`,
         advanced: 'Avancé',
@@ -1651,7 +1519,7 @@ export const frOverrides = {
     connections: {
       title: 'Connexions',
       intro:
-        'Enregistrez tous les emplacements où vivent vos agents : cet appareil, les gateways distantes de votre réseau et les instances OCADE Cloud. Ils sont tous conservés ici.',
+        'Enregistrez tous les emplacements où vivent vos agents : cet appareil et les gateways distantes de votre réseau. Ils sont tous conservés ici.',
       stagedNote:
         'Chaque gateway reste connectée. Les profils, conversations, messageries et tâches cron restent sur leur gateway, et Sessions peut toutes les afficher à la fois.',
       launchModeTitle: 'Au démarrage, revenir aux sessions de la dernière gateway utilisée',
@@ -1678,14 +1546,11 @@ export const frOverrides = {
       updateAllRunning: 'Mise à jour de toutes les instances…',
       updateAllDone: 'Mises à jour envoyées',
       updateAllFailed: "L'envoi groupé des mises à jour a échoué",
-      updateSkippedCloud: 'Gérée par OCADE Cloud',
       kindLocal: 'Locale',
       kindRemote: 'Gateway distante',
-      kindCloud: 'OCADE Cloud',
       kindSsh: 'SSH',
       kindLocalDesc: "L'environnement OCADE géré par cette application.",
       kindRemoteDesc: 'Une gateway OCADE accessible en HTTP(S), par le LAN, Tailscale ou Internet.',
-      kindCloudDesc: 'Une instance hébergée découverte via votre compte OCADE Cloud.',
       kindSshDesc: 'Une installation OCADE accessible en SSH.',
       labelTitle: 'Nom',
       labelDesc:
@@ -1706,8 +1571,6 @@ export const frOverrides = {
       sameBackendHint: label => `Même backend que « ${label} »`,
       localAddHint:
         "La connexion locale est indisponible : la connexion gérée existe déjà (il ne peut y en avoir qu'une).",
-      cloudAddHint:
-        "Astuce : connectez-vous à OCADE Cloud ci-dessus pour découvrir automatiquement vos agents — utilisez ce formulaire uniquement pour enregistrer manuellement l'URL d'une instance connue.",
       save: 'Enregistrer la connexion',
       saving: 'Enregistrement…',
       cancel: 'Annuler',
@@ -1749,44 +1612,6 @@ export const frOverrides = {
       remoteDesc: 'Connecter ce shell desktop à un backend OCADE distant.',
       remoteAuthHint:
         "Les gateways hébergés utilisent OAuth ou un nom d'utilisateur et un mot de passe ; les auto-hébergés peuvent utiliser un jeton de session.",
-      cloudTitle: 'OCADE Cloud',
-      cloudDesc:
-        "Connectez-vous une fois à OCADE Cloud et choisissez parmi les agents de votre compte — pas d'URL à coller.",
-      cloudSignInTitle: 'OCADE Cloud',
-      cloudSignIn: 'Se connecter à OCADE Cloud',
-      cloudSignedIn: 'Connecté à OCADE Cloud',
-      cloudNeedsSignIn: 'Connectez-vous à OCADE Cloud pour découvrir les agents de votre compte.',
-      cloudSignedInDesc:
-        'Vous êtes connecté. Choisissez un agent ci-dessous ; la session se rafraîchit automatiquement.',
-      cloudAgentsTitle: 'Vos agents',
-      cloudOrgPickerTitle: 'Choisir une organisation',
-      cloudOrgSelect: 'Sélectionner',
-      cloudOrgChange: "Changer d'organisation",
-      cloudOrgRole: role => `Rôle : ${role}`,
-      cloudLoadingAgents: 'Chargement de vos agents…',
-      cloudNoAgents: {
-        before: 'Aucun agent trouvé sur ce compte… Créez-en un dans le ',
-        linkText: 'portail Nous',
-        after: ', puis actualisez.'
-      },
-      cloudRefresh: 'Actualiser',
-      cloudConnect: 'Connecter',
-      cloudSavedTitle: 'Gateways Cloud enregistrés',
-      cloudSavedDesc:
-        'Utilisez un gateway enregistré sans modifier celui par défaut. Connectez-vous ci-dessous pour ajouter des instances. Gérez leurs noms et leur connexion dans la liste des connexions enregistrées.',
-      cloudUseSaved: 'Utiliser le gateway',
-      cloudActive: 'Actif dans cette fenêtre',
-      cloudConnecting: 'Connexion…',
-      cloudDiscoverFailed: 'Impossible de charger vos agents OCADE Cloud',
-      cloudConnectFailed: 'Impossible de se connecter à cet agent',
-      cloudSignInFailed: 'Échec de la connexion à OCADE Cloud',
-      cloudSignedOutTitle: 'Déconnecté de OCADE Cloud',
-      cloudSignedOutMessage: 'Session OCADE Cloud effacée.',
-      cloudConnectedTitle: 'Connecté',
-      cloudConnectedPill: 'Connecté',
-      cloudConnectedTo: name => `Connecté à ${name}.`,
-      cloudAgentProvisioning: 'Provisionnement…',
-      cloudStatusLabel: status => `État : ${status}`,
       remoteUrlTitle: 'URL distante',
       remoteUrlDesc:
         'URL de base du backend de tableau de bord distant. Les préfixes de chemin sont pris en charge, par exemple /ocade.',
@@ -1945,314 +1770,6 @@ export const frOverrides = {
     },
     model: frModelSettings,
     localModels: frLocalModels,
-    billing: {
-      perMonth: (amount: string) => `${amount}/mois`,
-      creditsPerMonth: (amount: string) => `${amount} crédits/mois`,
-      usageLabel: (label: string) => `Utilisation ${label}`,
-      freeTier: {
-        signIn: 'Se connecter',
-        title: 'Vous utilisez l’offre gratuite Nous',
-        message: 'Connectez-vous avec un compte Nous pour débloquer davantage de modèles et d’outils.',
-        caption:
-          'Fonctionne avec nous/welcome, connecteurs inclus. La connexion conserve vos connecteurs et ajoute les outils qui nécessitent un compte ainsi que tous les autres modèles.',
-        name: 'Nous · offre gratuite',
-        footnote:
-          'L’offre gratuite n’a ni solde ni rien à payer. Le paiement et l’utilisation apparaissent une fois connecté avec un compte Nous.',
-        plan: 'Offre gratuite',
-        model: 'Modèle',
-        connectors: 'Connecteurs',
-        included: 'Inclus'
-      },
-      amountValidation: {
-        reloadTo: 'Recharger jusqu’à',
-        greaterThanThreshold: 'Le montant de recharge doit être supérieur au seuil.',
-        decimal: (label: string) => `${label} : saisissez un montant en dollars avec au plus 2 décimales.`,
-        positive: (label: string) => `${label} : le montant doit être supérieur à 0 $.`,
-        minimum: (label: string, amount: string) => `${label} : le minimum est de ${amount}.`,
-        maximum: (label: string, amount: string) => `${label} : le maximum est de ${amount}.`
-      },
-      stepUp: {
-        openVerification: 'Ouvrir la page de vérification',
-        dismiss: 'Ignorer',
-        waiting: 'En attente du lien de vérification…',
-        verify: 'Vérifier pour continuer',
-        deniedTitle: 'La vérification n’a pas été approuvée',
-        deniedBody: 'La vérification s’est terminée sans autoriser les dépenses à distance pour ce terminal.',
-        successTitle: 'Vérification terminée',
-        successBody: 'Les dépenses à distance sont autorisées pour ce terminal.'
-      },
-      charge: {
-        added: (amount?: string) => (amount ? `${amount} $ ajoutés.` : 'Crédits ajoutés.'),
-        failedTitle: 'Échec du paiement',
-        unconfirmedTitle: 'Résultat du paiement non confirmé',
-        unconfirmedBody: (message: string) =>
-          `${message} Le résultat de votre dernier paiement n’est pas confirmé - vérifiez votre solde/historique avant de réessayer.`,
-        checkTitle: 'Impossible de vérifier le paiement',
-        checkBody: 'Impossible de vérifier le paiement.',
-        untrackedTitle: 'Le paiement n’a pas pu être suivi',
-        untrackedBody: 'Le service de facturation a accepté la demande mais n’a renvoyé aucun identifiant de paiement.',
-        timeoutTitle: 'Toujours en cours après 5 minutes',
-        timeoutBody: 'Le paiement peut encore aboutir. Consultez le portail avant de réessayer.',
-        authenticationRequired:
-          'Votre banque exige une vérification (3DS). Terminez-la sur le portail pour finaliser cet achat.',
-        expired: 'Votre carte a expiré. Mettez-la à jour sur le portail.',
-        declined: 'Votre carte a été refusée. Essayez une autre carte sur le portail.',
-        failedBody: (reason: string) => `Le paiement n’a pas abouti (${reason}).`
-      },
-      title: 'Facturation',
-      preview: 'aperçu',
-      summary: {
-        balance: 'Solde',
-        plan: 'Forfait',
-        autoRefill: 'Recharge auto'
-      },
-      sections: {
-        invoices: 'Factures',
-        plan: 'Forfait',
-        paymentAndCredits: 'Paiement et crédits',
-        usage: 'Utilisation'
-      },
-      usage: {
-        title: 'Utilisation'
-      },
-      buyCredits: {
-        customAmount: 'Montant de crédits personnalisé',
-        title: 'Acheter des crédits maintenant',
-        buyButton: 'Acheter',
-        processing: 'Traitement… vérification du règlement',
-        added: (amount: string) => `${amount} ajoutés. Actualisation du solde.`,
-        retry: 'Réessayer',
-        openPortal: 'Ouvrir le portail'
-      },
-      plan: {
-        title: 'Forfaits',
-        changePlan: 'Changer de forfait',
-        viewPlans: 'Voir les forfaits',
-        backAria: 'Retour à la facturation',
-        current: 'Forfait actuel',
-        scheduled: 'Planifié',
-        empty: 'Aucun forfait n’est disponible pour le moment.',
-        undo: 'Annuler',
-        undoing: 'Annulation…',
-        downgrade: 'Rétrograder',
-        confirmDowngrade: 'Confirmer la rétrogradation',
-        tryAgain: 'Réessayer',
-        checkingChange: 'Vérification de ce changement…',
-        cannotChange: 'Ce changement ne peut pas être effectué ici.',
-        alreadyOn: (name: string) => `Vous avez déjà le forfait ${name} — rien à changer.`,
-        notScheduleable: 'Ce changement ne peut pas être planifié ici.',
-        scheduling: 'Planification…',
-        cancel: 'Annuler',
-        effectScheduled: (targetName: string, effectiveAt: string, creditsDelta?: string) =>
-          `Passage à ${targetName} — effectif ${effectiveAt}. Aucun débit maintenant ; vous conservez votre forfait actuel jusque-là.${creditsDelta ? ` Variation des crédits mensuels : ${creditsDelta}.` : ''}`
-      },
-      keepGoingOnCredits: {
-        title: 'Continuer avec les crédits',
-        description:
-          'Utilise vos crédits quand l’usage inclus est épuisé. Désactivé : OCADE attend la réinitialisation.',
-        approveInBrowser:
-          "Approuvez Remote Spending dans votre navigateur pour modifier ce réglage. Il s'applique dès votre approbation.",
-        openAgain: 'Rouvrir',
-        cancel: 'Annuler',
-        approvedRetry: "Remote Spending est approuvé, mais la modification n'a pas été enregistrée.",
-        tryAgain: 'Réessayer'
-      },
-      autoReload: {
-        threshold: 'Seuil',
-        thresholdAria: 'Seuil de recharge automatique',
-        reloadTo: 'Recharger jusqu’à',
-        reloadToAria: 'Montant cible de la recharge automatique',
-        turnOffConfirm: 'Désactiver la recharge automatique ?',
-        turnOff: 'Désactiver',
-        disable: 'Désactiver',
-        updated: 'Recharge automatique mise à jour.',
-        turnedOff: 'Recharge automatique désactivée.',
-        manage: 'Gérer',
-        save: 'Enregistrer',
-        saving: 'Enregistrement…',
-        cancel: 'Annuler'
-      },
-      state: {
-        notice: {
-          loggedOut: {
-            title: 'Connectez votre compte Nous',
-            message:
-              'Connectez-vous avec votre compte Nous pour voir ici votre solde, votre offre et votre utilisation.',
-            action: 'Se connecter'
-          },
-          openPortal: 'Ouvrir le portail ↗',
-          noCard: {
-            title: 'Aucun moyen de paiement enregistré',
-            message:
-              'L’achat de crédits et la recharge automatique restent désactivés tant qu’aucune carte n’est enregistrée. Ajoutez-en une sur le portail.',
-            action: 'Ajouter une carte ↗'
-          }
-        },
-        paymentMethod: {
-          title: 'Moyen de paiement',
-          description: 'Gérez la carte utilisée pour les recharges et les renouvellements d’abonnement.',
-          addAction: 'Ajouter un moyen de paiement',
-          updateAction: 'Mettre à jour',
-          provenance: {
-            autoRefill: 'carte de recharge automatique',
-            customerDefault: 'carte client par défaut',
-            subPin: 'carte d’abonnement',
-            suffix: (label: string) => ` - ${label}`
-          }
-        },
-        buyCredits: {
-          description: 'Un débit unique sur votre carte, ajouté à votre solde dès aujourd’hui.'
-        },
-        autoRefill: {
-          title: 'Recharger quand le solde est bas',
-          genericDescription: 'Maintenez votre solde approvisionné lorsqu’il passe sous votre seuil.',
-          offPill: 'Désactivée',
-          enabledPill: 'Activée',
-          notAvailablePill: '—',
-          manageCaption: 'Gérez la recharge automatique depuis le portail.',
-          turnOnCaption: 'Activez la recharge automatique depuis le portail',
-          chargesDescription: (reloadTo: string, threshold: string) =>
-            `Débite automatiquement ${reloadTo} lorsque votre solde passe sous ${threshold}.`,
-          distinctCardCaption: (cardLabel: string) =>
-            `La recharge automatique débite ${cardLabel} — harmonisez sur le portail`,
-          distinctCardFallback: 'une autre carte',
-          reconcileAction: 'Harmoniser ↗'
-        },
-        usage: {
-          subscriptionCredits: {
-            title: 'Crédits d’abonnement',
-            barLabel: 'Crédits d’abonnement restants',
-            captionResets: (date: string) => `Réinitialisation ${date}`,
-            valueOf: (remaining: string, monthly: string) => `${remaining} sur ${monthly} restants`,
-            valueOver: (remaining: string, monthly: string, over: string) =>
-              `${remaining} sur ${monthly} restants · ${over} de dépassement`
-          },
-          topupCredits: {
-            title: 'Crédits rechargés',
-            caption: 'N’expirent pas'
-          },
-          monthlyCap: {
-            title: 'Plafond de dépenses mensuel',
-            barLabel: 'Plafond de dépenses mensuel utilisé',
-            captionDefault: 'Plafond par défaut',
-            captionSpending: 'Dépenses mensuelles à distance',
-            valueUsed: (spent: string, limit: string) => `${spent} sur ${limit} utilisés`
-          },
-          window: {
-            today: "Aujourd'hui",
-            week: 'Cette semaine',
-            month: 'Ce mois-ci',
-            topTier: 'Grands modèles (mensuel)',
-            barLabel: (title: string) => `${title} : usage inclus consommé`,
-            captionPaused: "En pause : échec du paiement de l'abonnement",
-            captionPausedOther: 'En pause : voir Facturation dans le Portail',
-            captionTopTierUsedUp: 'Quota mensuel épuisé, les crédits couvrent le reste',
-            captionTopTierUsedUpKeepGoingOff: 'Quota mensuel épuisé, les autres modèles inclus fonctionnent toujours',
-            captionResetsIn: (duration: string) => `Réinitialisation dans ${duration}`,
-            captionIncluded: 'Usage inclus',
-            valueUsed: (percent: string) => `${percent} utilisé`
-          }
-        },
-        planCard: {
-          freeTier: 'Gratuit',
-          chooseAction: 'Choisir ↗',
-          adjustPlanAction: 'Ajuster le forfait ↗',
-          unavailableCaption:
-            'Les détails de l’abonnement sont indisponibles ; vous pouvez toujours ouvrir le portail.',
-          downgradeCaption: (tierName: string, when: string) => `Passe à ${tierName} le ${when}.`,
-          cancellationCaption: (when: string) => `Résiliation le ${when}.`,
-          renewsCaption: (date: string) => `Renouvellement ${date}`,
-          noSubscriptionCaption: 'Aucun abonnement actif — les modèles payants consomment les crédits rechargés.'
-        }
-      },
-      errors: {
-        consentRequired: {
-          title: 'Confirmation de la carte requise',
-          message: 'Confirmez cette carte pour les débits du terminal dans le portail'
-        },
-        insufficientScope: {
-          title: 'Les dépenses à distance doivent être approuvées',
-          message:
-            'Cette action nécessite l’autorisation des dépenses à distance. Lancez une recharge pour l’autoriser, puis réessayez.'
-        },
-        remoteSpendingRevoked: {
-          title: 'Les dépenses à distance ont été arrêtées',
-          messageByAdmin: 'Un administrateur a arrêté les dépenses à distance pour ce terminal.',
-          messageBySelf: 'Vous avez arrêté les dépenses à distance pour ce terminal.'
-        },
-        remoteSpendingReconnect: (who: string) =>
-          `${who} Reconnectez-vous depuis Paramètres -> Gateway pour réautoriser cet appareil.`,
-        sessionRevoked: {
-          title: 'Session déconnectée',
-          message: 'Votre session a été déconnectée. Reconnectez-vous depuis Paramètres → Gateway.'
-        },
-        cliBillingDisabled: {
-          title: 'Les dépenses à distance sont désactivées',
-          message:
-            'Les dépenses à distance sont désactivées pour ce compte — un administrateur de facturation peut les activer depuis la page OCADE du portail.'
-        },
-        roleRequired: {
-          title: 'Rôle administrateur requis',
-          message:
-            'L’ajout de fonds nécessite un administrateur ou propriétaire de l’organisation. Demandez à un administrateur, ou gérez-le sur le portail.'
-        },
-        idempotencyConflict: {
-          title: 'Lancez une nouvelle recharge',
-          message: '🔴 Cette clé de paiement a déjà été utilisée pour un autre montant. Lancez une nouvelle recharge.'
-        },
-        noPaymentMethod: {
-          title: 'Aucune carte enregistrée',
-          message:
-            '💳 Aucune carte enregistrée pour les débits du terminal. Configurez-en une sur le portail ' +
-            '(les achats ponctuels de crédits n’enregistrent pas de carte réutilisable).'
-        },
-        orgAccessDenied: {
-          title: 'Accès à l’organisation refusé',
-          message: 'Ce jeton n’est lié à aucune organisation que vous pouvez gérer'
-        },
-        monthlyCapExceeded: {
-          title: 'Plafond de dépenses mensuel atteint',
-          messageReached: '🔴 Plafond de dépenses mensuel atteint.',
-          messageHeadroom: (remaining: string) =>
-            `🔴 Plafond de dépenses mensuel atteint — marge restante : ${remaining} $.`
-        },
-        rateLimited: {
-          title: 'Trop de paiements pour le moment',
-          message: (mins: number) =>
-            mins > 0
-              ? `🟡 Trop de paiements pour le moment (réessayez dans ~${mins} min). Il ne s’agit pas d’un échec de paiement.`
-              : '🟡 Trop de paiements pour le moment. Il ne s’agit pas d’un échec de paiement.'
-        },
-        stripeUnavailable: {
-          title: 'Stripe rencontre des difficultés',
-          message: (mins: number) =>
-            mins > 0
-              ? `Stripe rencontre des difficultés — réessayez dans ~${mins} min`
-              : 'Stripe rencontre des difficultés — réessayez sous peu'
-        },
-        upgradeCapExceeded: {
-          title: 'Limite quotidienne de changements de forfait atteinte',
-          message: 'Limite quotidienne de changements de forfait atteinte — réessayez demain'
-        },
-        endpointUnavailable: {
-          title: 'Point de terminaison de facturation indisponible',
-          message:
-            'Le point de terminaison de facturation a renvoyé une réponse non JSON (il n’est peut-être pas disponible sur ce déploiement).'
-        },
-        timeout: {
-          title: 'Délai de la requête de facturation dépassé',
-          message: 'Délai de la requête de facturation dépassé.'
-        },
-        transport: {
-          title: 'Échec de la connexion de facturation',
-          message: 'La requête de facturation a échoué avant d’atteindre le gateway.'
-        },
-        default: {
-          title: 'Échec de la requête de facturation',
-          message: 'La requête de facturation a échoué.'
-        }
-      }
-    },
     providers: {
       connectAccount: 'Connecter un compte',
       haveApiKey: 'Vous avez une clé API ?',
@@ -2350,16 +1867,6 @@ export const frOverrides = {
       activeBackend: 'Actif',
       activeBackendHint: "Il s'agit de votre backend actif",
       useBackend: 'Utiliser ce backend',
-      nousIncluded: 'Inclus avec un abonnement Nous — connectez-vous au portail Nous pour activer.',
-      nousAuthNeededTitle: 'Se connecter au portail Nous',
-      nousAuthNeededMessage: provider =>
-        `${provider} est enregistré mais ne s'activera pas tant que vous ne vous serez pas connecté au portail Nous.`,
-      nousAuthSignIn: 'Se connecter',
-      nousAuthDoneTitle: 'Portail Nous connecté',
-      nousAuthDoneMessage: "Vos backends d'abonnement sont maintenant actifs.",
-      nousAuthFailed: "La connexion au portail Nous n'a pas été terminée",
-      nousAuthFailedMessage: 'Réessayez.',
-      nousAuthTryAgain: 'Réessayer',
       noApiKeyRequired: 'Aucune clé API requise.',
       postSetupHint: step =>
         `Ce backend nécessite une installation unique (${step}). S'exécute sur cette machine — peut prendre quelques minutes.`,
@@ -2455,11 +1962,11 @@ export const frOverrides = {
   },
   skills: {
     inventoryScopeHint:
-      'Les installations concernent l’agent et l’ordinateur sélectionnés. L’activation des outils et les réglages propres à chaque agent se gèrent dans ses paramètres. Les comptes de connecteurs hébergés sont partagés par les agents utilisant le même compte Nous.',
+      'Les installations concernent l’agent et l’ordinateur sélectionnés. L’activation des outils et les réglages propres à chaque agent se gèrent dans ses paramètres.',
     agentScopeHint:
       'Les modifications s’appliquent uniquement à cet agent. Les conversations existantes conservent leurs outils actuels.',
     toolSecretsHint:
-      'Clés API, points de terminaison et fournisseurs utilisés par cet agent. Les connexions aux fournisseurs peuvent être partagées entre agents ; les comptes de connecteurs hébergés sont partagés par les agents utilisant le même compte Nous.',
+      'Clés API, points de terminaison et fournisseurs utilisés par cet agent. Les connexions aux fournisseurs peuvent être partagées entre agents.',
     openAgentSettings: 'Paramètres du profil',
     openToolLibrary: 'Parcourir la bibliothèque d’outils',
     remotePluginHint:
@@ -2968,7 +2475,7 @@ export const frOverrides = {
       installedDetail: 'Saisissez ses identifiants pour le connecter.',
       installFailed: (name: string) => `Impossible d'installer ${name}`,
       lazyOff: 'Les installations automatiques de plugins sont désactivées (security.allow_lazy_installs) : OCADE ne l\'installe donc pas d\'ici.',
-      runCommand: 'L\'installer depuis un terminal :',
+      runCommand: 'L\'installer depuis un terminal :'
     },
     search: 'Rechercher dans la messagerie...',
     statusFilter: {
@@ -3081,8 +2588,6 @@ export const frOverrides = {
       qrAlt: (platform: string) => `Code QR du bot ${platform} partagé`,
       managed: 'Géré par Team Gateway',
       managedNote: (platform: string) => `Team Gateway assure la messagerie sur cette instance : le gateway désactive donc la connexion directe ${platform} à chaque démarrage. Pour l’utiliser en plus du relais, définissez GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true dans l’environnement du gateway (une connexion directe empêche l’instance de descendre à zéro et peut livrer les messages deux fois).`,
-      managedIntro: 'Les comptes de cet agent se lient depuis Nous Portal.',
-      openPortal: 'Lier des comptes dans Nous Portal',
       noNewAccount: (platform: string) =>
         `Le code n’est plus actif et aucun nouveau compte n’est apparu. Si votre compte ${platform} n’est pas listé, obtenez un nouveau code et réessayez.`
     },
@@ -4483,78 +3988,6 @@ export const frOverrides = {
     openLogs: 'Ouvrir les journaux'
   },
   onboarding: frOnboarding,
-  freeTier: {
-    providerRowTitle: 'Nous · offre gratuite',
-    providerRowPitch: 'Connectez-vous avec un compte Nous pour débloquer davantage de modèles et outils.',
-    readyTitle: 'OCADE est prêt.',
-    readyCaption: 'Gratuit · connecteurs inclus',
-    begin: 'Commencer',
-    signInInstead: 'Se connecter plutôt avec un compte Nous',
-    otherProviders: 'Autres fournisseurs',
-    stripTitle: "L'inférence Nous gratuite et les connecteurs sont maintenant disponibles.",
-    stripBody: 'Ouvrez le sélecteur de modèle pour les essayer ou connectez-vous avec un compte Nous.',
-    openModelPicker: 'Ouvrir le sélecteur de modèle',
-    dismiss: 'Fermer',
-    providerName: 'Nous',
-    statusLabel: model => `Nous · ${model}`,
-    signIn: 'Se connecter',
-    signInHeading: 'Connectez-vous avec un compte Nous pour débloquer davantage de modèles et outils.',
-    settingUp: "Configuration de l'inférence gratuite…",
-    finishInBrowser: 'Terminez dans votre navigateur',
-    doNotShare: 'Ne partagez pas ce code.',
-    openPageAgain: 'Rouvrir la page',
-    waiting: 'En attente de la connexion…',
-    finishingHeading: 'Finalisation de la connexion…',
-    finishingBody: 'Autorisation accordée dans le navigateur. Récupération des jetons de votre compte.',
-    signedInAsLabel: 'Connecté en tant que',
-    signedIn: 'Connecté.',
-    completedBody: "Votre compte donne maintenant accès à l'inférence et aux outils.",
-    reconnect: 'Reconnecter',
-    openConnectors: 'Ouvrir les connecteurs',
-    defaultModel: 'Modèle par défaut',
-    change: 'Modifier',
-    done: 'Terminé',
-    notNow: 'Pas maintenant',
-    tryAgain: 'Réessayer',
-    didNotComplete: "La connexion n'a pas abouti",
-    timedOutHeading: 'Délai de connexion dépassé',
-    timedOutBody: "Le code n'a pas été utilisé à temps. Vous restez sur l'offre gratuite.",
-    errorBody: "La connexion n'a pas abouti ; relancez-la.",
-    busyHeading: 'Presque terminé',
-    busyBody: wait =>
-      `OCADE n'a pas pu terminer votre connexion car le service Nous est occupé. Réessayez dans ${wait}. Votre session reste disponible entre-temps.`,
-    unreachableBody:
-      "OCADE n'a pas pu joindre le service Nous pour terminer votre connexion. Vérifiez votre connexion Internet et réessayez. Votre session reste disponible.",
-    alreadySignedInHeading: 'Déjà connecté.',
-    alreadySignedInBody: 'Cette installation OCADE est déjà connectée à un compte Nous.',
-    offer: {
-      heading: 'Continuez avec OCADE',
-      body: 'Vous utilisez le quota gratuit. Si vous continuez à utiliser OCADE, vous allez commencer à atteindre des limites. Connectez-vous avec un compte Nous gratuit pour obtenir un quota plus important.',
-      signIn: 'Se connecter',
-      notNow: 'Pas maintenant'
-    },
-    setupFailed: {
-      gateClosed:
-        'Cette version de OCADE ne peut pas démarrer sans compte Nous. Connectez-vous ou créez-en un gratuitement en une minute.',
-      paused:
-        "L'utilisation de OCADE sans connexion est momentanément suspendue. OCADE continuera à vérifier. La connexion est gratuite et vous permet de continuer immédiatement.",
-      rateLimited: wait =>
-        `Beaucoup de personnes démarrent en ce moment ; OCADE réessaiera dans ${wait}. La connexion est gratuite et évite l'attente.`,
-      unreachable:
-        "OCADE n'a pas pu joindre le service Nous. Vérifiez votre connexion Internet, puis appuyez sur Réessayer. Vous pouvez aussi connecter un autre fournisseur.",
-      serverError:
-        'Le service Nous a rencontré un problème. Réessayez dans un instant ou connectez un autre fournisseur.',
-      powRequired:
-        "Le serveur Nous a demandé une preuve de travail qui n'est pas encore gérée par votre Agent. Connectez-vous ou créez un compte Nous gratuit pour continuer.",
-      locked:
-        'Cette session ne peut pas continuer sans connexion. Connectez-vous ou créez un compte Nous gratuit pour poursuivre.',
-      generic:
-        "OCADE n'a pas pu configurer l'accès gratuit sans connexion. Connectez-vous gratuitement ou choisissez un autre fournisseur.",
-      signInBelow: 'La connexion est gratuite. Choisissez Nous ci-dessous.',
-      tryAgain: 'Réessayer',
-      retrying: 'Nouvelle tentative…'
-    }
-  },
   modelPicker: {
     title: 'Changer de modèle',
     current: 'actuel :',
@@ -4567,43 +4000,11 @@ export const frOverrides = {
     downloading: 'Téléchargement',
     localDownloadsHeading: 'Local',
     noAuthenticatedProviders: 'Aucun fournisseur authentifié.',
-    pro: 'Pro',
-    proNeedsSubscription: 'Les modèles Pro nécessitent un abonnement payant Nous.',
     free: 'Gratuit',
-    freeTier: 'Gratuit',
     priceTitle: 'Prix entrant / sortant par million de jetons',
-    wasPrice: 'était',
     customModel: 'Modèle personnalisé',
     addCustomModelAction: 'Ajouter un modèle personnalisé…',
-    customModelPlaceholder: 'Saisissez un ID de modèle, p. ex. openai/gpt-5',
-    today: "Aujourd'hui",
-    week: 'Semaine',
-    month: 'Mois',
-    topTier: 'Grands modèles (mensuel)',
-    included: 'Tous les modèles ci-dessous sont inclus',
-    pausedRenewal: 'en pause : renouvellement impayé',
-    pausedOther: 'en pause',
-    includedUsedUp: 'Usage inclus épuisé',
-    limitReached: (name: string) => `Limite ${name} atteinte`,
-    limitNames: {
-      day: 'quotidienne',
-      month: 'mensuelle',
-      top_tier: 'mensuelle des grands modèles',
-      week: 'hebdomadaire'
-    },
-    limitThenCredits: "les modèles payants utilisent maintenant vos crédits (paiement à l'usage)",
-    limitThenCreditsLarge: "les grands modèles utilisent maintenant vos crédits (paiement à l'usage)",
-    limitThenWait: "uniquement les modèles gratuits d'ici là",
-    limitThenWaitLarge: "grands modèles en pause d'ici là",
-    percentUsed: (percent: string) => `${percent} utilisé`,
-    resetsIn: (duration: string) => `réinitialisation dans ${duration}`,
-    usageFree: 'Gratuit',
-    usageBasis: (model: string) => `1× = prix de ${model}`,
-    usageMultiplierTip: (multiplier: string, model: string) =>
-      `Utilise environ ${multiplier}× plus de l'usage de votre forfait par requête que ${model}.`,
-    usageLessTip: (model: string) => `Utilise moins de l'usage de votre forfait par requête que ${model}.`,
-    sectionRecommended: 'Recommandés',
-    sectionOther: 'Autres modèles'
+    customModelPlaceholder: 'Saisissez un ID de modèle, p. ex. openai/gpt-5'
   },
   modelVisibility: {
     title: 'Modèles',
@@ -4692,8 +4093,6 @@ export const frOverrides = {
       clientLabel: version => `client v${version}`,
       connectionSsh: host => `SSH : ${host}`,
       connectionRemote: host => `Distant : ${host}`,
-      connectionCloud: host => `Cloud : ${host}`,
-      connectionCloudTooltip: host => `OCADE Cloud · ${host}`,
       connectionSshTooltip: host => `SSH · ${host}`,
       connectionRemoteTooltip: host => `Distant · ${host}`,
       backendLabel: version => `backend v${version}`,
@@ -4731,7 +4130,6 @@ export const frOverrides = {
       toggleTerminal: 'Terminal',
       toggleTokensPerSecond: 'Tokens par seconde',
       toggleVersion: 'Version et mises à jour',
-      toggleFreeTier: 'Offre gratuite',
       toggleWorkspace: 'Espace de travail',
       cacheHitRateTitle:
         'Taux de cache des prompts pour cette session — les tokens en cache coûtent moins cher, un taux élevé est donc plus économique',
@@ -5146,38 +4544,6 @@ export const frOverrides = {
         disk_full: {
           title: 'Votre disque est plein',
           body: "OCADE n'a pas pu enregistrer cette conversation. Libérez de l'espace, puis réessayez."
-        },
-        free_tier_disabled: {
-          title: 'Connectez-vous pour continuer',
-          body: 'Connectez-vous avec un compte Nous gratuit pour continuer.'
-        },
-        free_tier_rate_limited: {
-          title: 'Quota gratuit épuisé',
-          body: 'Il sera bientôt renouvelé. Connectez-vous avec un compte Nous gratuit pour obtenir un quota plus élevé.'
-        },
-        free_tier_at_capacity: {
-          title: 'Offre gratuite très sollicitée',
-          body: 'Connectez-vous gratuitement pour éviter la file, ou réessayez un peu plus tard.'
-        },
-        free_tier_model_not_free: {
-          title: 'Ce modèle nécessite une connexion',
-          body: 'OCADE utilise le modèle gratuit pour le moment. Connectez-vous avec un compte Nous gratuit pour accéder à plus de modèles.'
-        },
-        free_tier_route: {
-          title: 'Modèle gratuit injoignable',
-          body: 'Connectez-vous avec un compte Nous gratuit ou vérifiez le paramètre NOUS_INFERENCE_BASE_URL.'
-        },
-        free_tier_outage: {
-          title: 'Modèle gratuit en difficulté',
-          body: 'Renvoyez votre message dans une minute.'
-        },
-        free_tier_refused: {
-          title: 'Connectez-vous pour continuer',
-          body: 'La connexion avec un compte Nous est gratuite.'
-        },
-        usage_window: {
-          title: 'Usage inclus épuisé',
-          body: 'L’usage inclus de votre forfait est épuisé jusqu’à la réinitialisation. Ajoutez des crédits dans /billing topup pour continuer.'
         }
       },
       errorAuthKinds: {
@@ -5207,12 +4573,6 @@ export const frOverrides = {
       errorGenericProvider: "Le service d'IA",
       errorToastTitle: "OCADE n'a pas pu terminer la réponse",
       errorRetry: 'Réessayer',
-      errorSwitchToModel: (model, note) => (note ? `Passer à ${model} (${note})` : `Passer à ${model}`),
-      errorSwitchModelFailed: 'Impossible de changer de modèle',
-      errorUseCredits: 'Activer Continuer avec les crédits',
-      errorUseCreditsFailed: 'Impossible d’activer Continuer avec les crédits',
-      errorAddCredits: 'Ajouter des crédits',
-      errorOpenBillingSettings: 'Ouvrir les réglages de facturation',
       errorRetryScheduled: (time: string, wait: string) => `Nouvel essai à ${time} — dans ${wait}`,
       errorRetryScheduledCancel: 'Annuler',
       errorStartNewSession: 'Démarrer une nouvelle session',
@@ -5224,13 +4584,11 @@ export const frOverrides = {
       errorOpenOcadeFolderFailed: "Impossible d'ouvrir le dossier OCADE",
       errorUpdateApiKey: 'Mettre à jour la clé API',
       errorSignInAgain: provider => `Se reconnecter à ${provider}`,
-      errorSignInFreeTier: 'Se connecter avec un compte Nous',
       errorOauthExpired: provider =>
         `Votre connexion à ${provider} a expiré ou a été révoquée. Reconnectez-vous pour continuer la conversation.`,
       errorOpenLogs: 'Ouvrir les journaux',
       errorOpenLogsFailed: "Impossible d'ouvrir le dossier des journaux",
       errorOpenDesktopLogs: 'Ouvrir les journaux du Desktop',
-      errorSendDiagnostics: 'Envoyer les diagnostics',
       filesChanged: count => (count === 1 ? '1 fichier modifié' : `${count} fichiers modifiés`),
       reviewChanges: 'Examiner',
       readAloudFailed: 'Échec de la lecture à voix haute',
@@ -5687,7 +5045,6 @@ export const frOverrides = {
     boundaryTitle: "Un problème est survenu dans l'interface",
     boundaryDesc: 'La vue a rencontré une erreur inattendue. Vos conversations et vos paramètres sont en sécurité.',
     boundaryDetails: 'Détails',
-    sendDiagnostics: 'Envoyer les diagnostics',
     reloadWindow: 'Recharger la fenêtre',
     openLogs: 'Ouvrir les journaux'
   },

@@ -10,7 +10,6 @@ import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { X } from '@/lib/icons'
 import { $checkInReopenable, reopenCheckIn } from '@/store/check-in'
-import { $cloudOwnsUpdates, updateTargetFor } from '@/store/cloud-updates'
 import { $cronJobs } from '@/store/cron'
 import { $firstTimeSplashReopenable, reopenFirstTimeSplash } from '@/store/first-time-splash'
 import { $newVersionReady } from '@/store/new-version'
@@ -22,10 +21,10 @@ import {
   $backendUpdateStatus,
   $updateApply,
   $updateStatus,
-  startActiveUpdate
+  startActiveUpdate,
+  updateTargetFor
 } from '@/store/updates'
 import { $usageStatsOfferPlace, clearUsageStatsOffer, openUsageStatsDetails } from '@/store/usage-stats-offer'
-import { $signUpRequired, startSignUp } from '@/store/visitor-access'
 
 import { CRON_ROUTE, NEW_CHAT_ROUTE } from '../routes'
 import { latestRoutineResult, routineTitle } from '../routines/routine-model'
@@ -113,15 +112,15 @@ export function TrayCard({ action, clear: ownClear, description, glyph, title, u
 }
 
 /** An update for the target this window would install (the same choice as the palette's Update
- *  row), while it waits and nothing is installing it. Ocade Cloud updates its own agents. */
+ *  row), while it waits and nothing is installing it. */
 const $pendingUpdate = computed(
-  [$connection, $cloudOwnsUpdates, $updateStatus, $backendUpdateStatus, $updateApply, $backendUpdateApply],
-  (connection, cloudOwns, client, backend, clientApply, backendApply) => {
+  [$connection, $updateStatus, $backendUpdateStatus, $updateApply, $backendUpdateApply],
+  (connection, client, backend, clientApply, backendApply) => {
     const target = updateTargetFor(connection)
     const status = target === 'backend' ? backend : client
     const applying = (target === 'backend' ? backendApply : clientApply).applying
 
-    if (cloudOwns[target] || applying || !status?.supported || status.error) {
+    if (applying || !status?.supported || status.error) {
       return null
     }
 
@@ -186,30 +185,6 @@ function RenameSplashCard({ close, unseen }: TrayCardProps) {
       description={copy.description}
       glyph="robot"
       title={copy.title}
-      unseen={unseen}
-    />
-  )
-}
-
-/** Sign up (Onboarding 18695:19432), for as long as it is required: news until the tray has been opened.
- *  A sign up that came back without signing the visitor in has its own screen (sign-in-recovery.tsx). */
-const $signUpItem = computed($signUpRequired, required => (required ? { news: 'v1' } : null))
-
-function SignUpCard({ close, unseen }: TrayCardProps) {
-  const copy = useFirstTimeCopy()
-
-  return (
-    <TrayCard
-      action={{
-        label: copy.tray.signUp.action,
-        run: () => {
-          close()
-          startSignUp('tray')
-        }
-      }}
-      description={copy.tray.signUp.description}
-      glyph="account"
-      title={copy.tray.signUp.title}
       unseen={unseen}
     />
   )
@@ -333,7 +308,6 @@ function RoutineResultCard({ close, unseen }: TrayCardProps) {
 
 /** The tray's items, in the order they list. */
 export const TRAY_ITEMS: readonly TrayItemDefinition[] = [
-  { id: 'sign-up', $state: $signUpItem, Card: SignUpCard },
   { id: 'routine-result', $state: $routineResultItem, Card: RoutineResultCard },
   { id: 'app-update', $state: $pendingUpdate, Card: AppUpdateCard },
   { id: 'usage-stats', $state: $usageStatsItem, Card: UsageStatsCard },

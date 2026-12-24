@@ -12,11 +12,19 @@ import ocade_yaml as yaml
 from tui_gateway import server
 
 
+ENDPOINT = "https://metrics.example.test/v1"  # none ships: without one there is nothing to consent to
+
+
+def _config(**shared) -> str:
+    return yaml.safe_dump({"model": {"provider": "openrouter"},
+                           "telemetry": {"shared_metrics": {"endpoint": ENDPOINT, **shared}}})
+
+
 def _bind_homes(monkeypatch, tmp_path: Path) -> tuple[Path, Path]:
     launch, worker = tmp_path / "launch", tmp_path / "profiles" / "code"
     for home in (launch, worker):
         home.mkdir(parents=True)
-        (home / "config.yaml").write_text(yaml.safe_dump({"model": {"provider": "nous"}}), encoding="utf-8")
+        (home / "config.yaml").write_text(_config(), encoding="utf-8")
     monkeypatch.setattr(server, "_ocade_home", launch)
     monkeypatch.setenv("OCADE_HOME", str(launch))
     monkeypatch.setattr(server, "_profile_home", lambda name: worker if (name or "").strip() == "code" else None)
@@ -50,11 +58,12 @@ def test_send_without_collection_is_normalized_off_and_closes_the_consent_window
     # send=true alone is refused: collection off withdraws send consent, in config AND in the store.
     assert _call("shared_metrics.set", {"profile": "code", "enabled": False, "send": True}) == {
         "enabled": False, "send": False, "decided": True, "reask": False}
-    assert _shared_metrics(worker) == {"enabled": False, "send": False, "offer_version": 2}
+    assert _shared_metrics(worker) == {
+        "endpoint": ENDPOINT, "enabled": False, "send": False, "offer_version": 2}
     [(_, closed)] = _windows(worker)
     assert closed is not None
 
-    assert _shared_metrics(launch) == {}
+    assert _shared_metrics(launch) == {"endpoint": ENDPOINT}
     assert not (launch / "telemetry").exists()
 
 
@@ -67,16 +76,23 @@ def test_status_is_undecided_until_a_key_is_written(tmp_path, monkeypatch):
     # A "No thanks" from before the type-ahead fix (no offer_version) may never have been seen:
     # it is offered once more, and the answer to that settles it.
     (worker / "config.yaml").write_text(
-        yaml.safe_dump({"telemetry": {"shared_metrics": {"enabled": False}}}), encoding="utf-8")
+        _config(enabled=False), encoding="utf-8")
     assert _call("shared_metrics.status", {"profile": "code"}) == {**unasked, "reask": True}
     _call("shared_metrics.set", {"profile": "code", "enabled": False, "send": False})
     assert _call("shared_metrics.status", {"profile": "code"}) == {**unasked, "decided": True}
 
     # A collect-only answer (no longer offered) from before the offer had versions stays decided.
     (worker / "config.yaml").write_text(
-        yaml.safe_dump({"telemetry": {"shared_metrics": {"enabled": True, "send": False}}}), encoding="utf-8")
+        _config(enabled=True, send=False), encoding="utf-8")
     assert _call("shared_metrics.status", {"profile": "code"}) == {
         "enabled": True, "send": False, "decided": True, "reask": False}
+
+
+def test_without_an_endpoint_there_is_nothing_to_ask(tmp_path, monkeypatch):
+    _launch, worker = _bind_homes(monkeypatch, tmp_path)
+    (worker / "config.yaml").write_text(yaml.safe_dump({"model": {"provider": "openrouter"}}), encoding="utf-8")
+    assert _call("shared_metrics.status", {"profile": "code"}) == {
+        "enabled": False, "send": False, "decided": True, "reask": False}
 
 
 def test_only_the_first_run_answer_records_desktop_setup_completed(tmp_path, monkeypatch):
@@ -89,7 +105,7 @@ def test_only_the_first_run_answer_records_desktop_setup_completed(tmp_path, mon
     _call("shared_metrics.set", {"profile": "code", "enabled": True, "send": False, "first_run": True})
     _call("shared_metrics.set", {"profile": "code", "enabled": True, "send": True})
 
-    assert calls == [{"surface": "desktop", "provider": "nous"}]
+    assert calls == [{"surface": "desktop", "provider": "openrouter"}]
 
 
 def test_an_opt_out_purges_receipts_kept_for_a_later_start(tmp_path, monkeypatch):

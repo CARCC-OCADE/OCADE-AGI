@@ -42,11 +42,11 @@ def owner_rule():
     """The host data the store's owner rule reads (``OwnerRule``): this machine's owner subject, the dashboard
     sign-in providers whose stamps name that owner (a plugin-registered provider counts too), and every shipped
     messaging platform's label."""
-    from gateway.owner_identity import _BUNDLED_LOGINS, host_owner_subject
+    from gateway.owner_identity import _BUNDLED_LOGINS, _RETIRED_LOGINS, host_owner_subject
     from ocade_cli.dashboard_auth.registry import list_session_providers
     from persistence.authority.vocabulary import OwnerRule
     return OwnerRule(host_subject=host_owner_subject(),
-                     login_providers=_BUNDLED_LOGINS | {provider.name for provider in list_session_providers()},
+                     login_providers=_BUNDLED_LOGINS | _RETIRED_LOGINS | {provider.name for provider in list_session_providers()},
                      messaging_labels=_messaging_labels())
 
 

@@ -32,7 +32,6 @@ export const enConnectorCard: Translations['connectors'] = {
   authorizedToolsUnavailable: 'Authorized. Tools unavailable.',
   required: 'Required',
   namedAccount: (app: string, alias: string) => `OCADE named this ${app} account ${alias}.`,
-  renameAccount: 'Rename',
   directory: {
     suggested: 'Suggested',
     allApps: 'All apps',

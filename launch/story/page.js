@@ -1,3 +1,5 @@
+import { mountInstallButton } from '../app/install.js'
+
 const $ = selector => document.querySelector(selector)
 const modal = $('dialog')
 let scroller
@@ -33,6 +35,7 @@ const say = (text, error = false) => {
   status.textContent = text
   status.classList.toggle('error', error)
 }
+mountInstallButton($('#install'), say)
 form.onsubmit = async event => {
   event.preventDefault()
   const button = form.querySelector('button')
@@ -115,6 +118,13 @@ const near = new IntersectionObserver(
   { rootMargin: '300% 0px' }
 )
 near.observe(room)
+// The way into the app is one tap from everywhere: the header offers it whenever no larger button does.
+const doors = new Set()
+const door = new IntersectionObserver(entries => {
+  for (const entry of entries) doors[entry.isIntersecting ? 'add' : 'delete'](entry.target)
+  header.classList.toggle('going', !doors.size)
+}, { rootMargin: '-64px 0px 0px' })
+for (const link of document.querySelectorAll('.hero-link a, .end > a')) door.observe(link)
 addEventListener('resize', progress)
 addEventListener('scroll', onScroll, { passive: true })
 progress()
@@ -127,31 +137,6 @@ if (!preference.matches) {
   })
 }
 
-// Each chapter heading gets a pen stroke that draws when the heading comes into view.
-const SVG = 'http://www.w3.org/2000/svg'
-const seen = new IntersectionObserver(
-  entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue
-      entry.target.classList.add('seen')
-      seen.unobserve(entry.target)
-    }
-  },
-  { threshold: 0.6 }
-)
-for (const heading of document.querySelectorAll('section h2')) {
-  const svg = document.createElementNS(SVG, 'svg')
-  svg.setAttribute('class', 'stroke')
-  svg.setAttribute('viewBox', '0 0 200 14')
-  svg.setAttribute('preserveAspectRatio', 'none')
-  svg.setAttribute('aria-hidden', 'true')
-  const path = document.createElementNS(SVG, 'path')
-  path.setAttribute('pathLength', '1')
-  path.setAttribute('d', 'M3 9c30-6 70-8 110-5s60 5 84 1')
-  svg.append(path)
-  heading.append(svg)
-  seen.observe(heading)
-}
 // Pointer light over the hero, and buttons that lean toward the pointer. One write per frame at most.
 if (!preference.matches && matchMedia('(pointer: fine)').matches) {
   const art = $('.art')
@@ -194,8 +179,8 @@ if (!preference.matches && matchMedia('(pointer: fine)').matches) {
       const box = pill.getBoundingClientRect()
       const x = (event.clientX - box.left - box.width / 2) * 0.18
       const y = (event.clientY - box.top - box.height / 2) * 0.28
-      pill.style.transform = `translate(${x}px, ${y}px)`
+      pill.style.translate = `${x}px ${y}px`
     })
-    pill.addEventListener('pointerleave', () => (pill.style.transform = ''))
+    pill.addEventListener('pointerleave', () => (pill.style.translate = ''))
   }
 }

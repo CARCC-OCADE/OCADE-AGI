@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-import contextvars
-import functools
 import hashlib
 import json
 import logging
@@ -85,12 +83,6 @@ def api_worker_live_count() -> int:
     """Executor threads still inside an API-server agent turn (``_run_agent`` and ``/v1/runs``)."""
     with _API_WORKER_LOCK:
         return _API_WORKER_LIVE
-
-
-async def on_turn_executor(fn, /, *args, **kwargs):
-    """``asyncio.to_thread`` (context copied the same way) on the API turn executor."""
-    call = functools.partial(contextvars.copy_context().run, fn, *args, **kwargs)
-    return await asyncio.get_running_loop().run_in_executor(api_turn_executor(), call)
 
 
 class _ReleaseUnlessRun(concurrent.futures.Executor):

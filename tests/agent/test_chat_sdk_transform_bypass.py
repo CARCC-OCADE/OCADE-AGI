@@ -31,7 +31,7 @@ def _wire_body() -> dict:
     """Production-shaped chat body: content parts incl. an image, a tool_calls turn, a tool
     result, function tool schemas, and a caller-populated extra_body (reasoning/provider)."""
     return {
-        "model": "hermes-4-70b",
+        "model": "ocade-5",
         "messages": [
             {"role": "system", "content": "You are Ocade."},
             {"role": "user", "content": [
@@ -52,7 +52,7 @@ def _wire_body() -> dict:
         "stream": True,
         "temperature": 0.7,
         "stream_options": {"include_usage": True},
-        "extra_body": {"reasoning": {"effort": "high"}, "provider": {"order": ["nous"]}},
+        "extra_body": {"reasoning": {"effort": "high"}, "provider": {"order": ["deepinfra"]}},
     }
 
 

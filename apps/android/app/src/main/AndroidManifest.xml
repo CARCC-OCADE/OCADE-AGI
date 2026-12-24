@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only to explain why Accessibility may be blocked. -->
+    <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
     <!-- Lets open_app find launchable apps by name. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
@@ -8,23 +11,45 @@
         android:label="@string/app_name"
         android:icon="@drawable/ic_ocade"
         android:allowBackup="false"
+        android:usesCleartextTraffic="${cleartext}"
+        android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
+        <!-- Says that this app and ocade.in belong together, so the web app opens without an address bar. -->
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="true">
+            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://ocade.in/app" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- ocade.in's Connect button opens ocade://connect?c=CLAIM: the phone joins the account with no code. -->
+            <!-- ocade.in's Connect button opens ocade://connect?c=CLAIM: the phone joins the signed-in account. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ocade" android:host="connect" />
+                <data android:scheme="ocade" android:host="setup" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".SetupActivity"
+            android:label="@string/setup_name"
+            android:launchMode="singleTask"
+            android:exported="false" />
+        <!-- The web app's notifications appear under OCADE's own name and icon. -->
+        <service
+            android:name="com.google.androidbrowserhelper.trusted.DelegationService"
+            android:exported="true">
+            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/ic_ocade" />
+            <intent-filter>
+                <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
         <service
             android:name=".OcadeService"
             android:exported="false"

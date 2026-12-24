@@ -76,9 +76,9 @@ class TestCreateSurfacesGatewayLiveness:
         assert result.get("warning"), "the model must be told the job won't fire (#87033)"
 
     def test_non_builtin_provider_is_exempt(self, ocade_env):
-        """External schedulers (e.g. Chronos) fire without the gateway —
+        """External schedulers fire without the gateway —
         no false alarm may be raised for them."""
-        with patch_liveness(provider="chronos", pids=[]):
+        with patch_liveness(provider="external", pids=[]):
             result = _create_job()
 
         assert result["success"] is True
@@ -134,7 +134,7 @@ class TestListSurfacesGatewayLiveness:
 
     def test_list_non_builtin_provider_is_exempt(self, ocade_env):
         _create_job()
-        with patch_liveness(provider="chronos", pids=[]):
+        with patch_liveness(provider="external", pids=[]):
             result = self._list_jobs()
 
         assert result["success"] is True

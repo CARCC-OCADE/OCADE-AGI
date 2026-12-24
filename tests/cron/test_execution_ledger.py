@@ -380,21 +380,23 @@ def test_provider_start_recovers_interrupted_records_before_tick(monkeypatch):
     assert events[:2] == ["recover", "heartbeat"]
 
 
-def test_external_provider_start_recovers_interrupted_records(monkeypatch):
-    from plugins.cron_providers.chronos import ChronosCronScheduler
+def test_external_provider_recovers_interrupted_records(monkeypatch):
+    from cron.scheduler_provider import CronScheduler
 
-    provider = ChronosCronScheduler()
-    provider._client = type("Client", (), {"arm": lambda self, **kwargs: None})()
-    events = []
-    monkeypatch.setattr(
-        "cron.executions.recover_interrupted_executions",
-        lambda: events.append("recover") or 0,
-    )
-    monkeypatch.setattr(provider, "reconcile", lambda: events.append("reconcile"))
+    class ExternalScheduler(CronScheduler):
+        """A provider that arms remote one-shots and returns from start()."""
 
-    provider.start(__import__("threading").Event())
+        name = "external"
 
-    assert events == ["recover", "reconcile"]
+        def start(self, stop_event, **kwargs):
+            self.recover_interrupted()
+
+    recovered = []
+    monkeypatch.setattr("cron.executions.recover_interrupted_executions", lambda: recovered.append(1) or 3)
+
+    assert ExternalScheduler().recover_interrupted() == 3
+    ExternalScheduler().start(__import__("threading").Event())
+    assert recovered == [1, 1]
 
 
 class _TrackingConnection:

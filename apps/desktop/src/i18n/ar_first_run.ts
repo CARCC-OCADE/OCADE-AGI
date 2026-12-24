@@ -11,8 +11,6 @@ export const arFirstRun: FirstRunCopy = {
     model: 'اختر نموذجًا',
     ready: 'نموذجك جاهز.',
     providerNeeded: 'اربط مزودًا أو استخدم النموذج المجاني قبل إرسال رسالة.',
-    freeModel: 'استخدام النموذج المجاني',
-    freeUnavailable: 'النموذج المجاني غير متاح هنا. اربط مزودًا أو اختر واحدًا لاحقًا.',
     providers: 'ربط مزود',
     finish: 'إنهاء الإعداد',
     skip: 'تخطي الإعداد',

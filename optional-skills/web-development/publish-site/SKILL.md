@@ -1,6 +1,7 @@
 ---
 name: publish-site
 description: Versioned site deploys to GitHub/Cloudflare/Netlify Pages.
+author: OCADE
 version: 1.0.0
 license: MIT
 platforms: [linux, macos, windows]

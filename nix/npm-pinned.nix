@@ -1,4 +1,5 @@
 {
+  lib,
   stdenv,
   makeWrapper,
   fetchurl,
@@ -18,7 +19,8 @@ stdenv.mkDerivation {
   version = pin.version;
 
   src = fetchurl {
-    urls = [ pin.artifacts.any.url "${mirror.origin}/${mirror.prefix}${pin.artifacts.any.sha256}" ];
+    urls = [ pin.artifacts.any.url ]
+      ++ lib.optional (mirror.origin != "") "${mirror.origin}/${mirror.prefix}${pin.artifacts.any.sha256}";
     sha256 = pin.artifacts.any.sha256;
   };
 

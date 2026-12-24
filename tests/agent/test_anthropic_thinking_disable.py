@@ -25,7 +25,7 @@ from agent.anthropic_adapter import build_anthropic_kwargs
 
 MESSAGES = [{"role": "user", "content": "hello"}]
 
-# Portal ids and their bare Anthropic equivalents: the disable verdict is a
+# Vendor-prefixed ids and their bare Anthropic equivalents: the disable verdict is a
 # property of the model family, not of which route serves it.
 ADAPTIVE_DISABLEABLE = [
     "anthropic/claude-opus-5",

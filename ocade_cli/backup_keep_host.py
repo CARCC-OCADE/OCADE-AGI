@@ -1,8 +1,7 @@
 """``ocade import --keep-host``: restore a backup over an agent whose host set part of it up.
 
-A Ocade Cloud agent is provisioned by its platform: it is signed in to Nous Portal, its model and
-tools route through Nous, its dashboard is gated by the portal's OAuth client, and its scheduler is
-tuned for the container. Replacing that agent with someone's local backup must bring over
+A hosted agent is provisioned by its platform: its model and tool routing, the dashboard's sign-in
+and the scheduler are set up for the container. Replacing that agent with someone's local backup must bring over
 everything that makes the agent theirs (memory, persona, skills, conversations, jobs, settings, and
 their other API keys and logins) while the host-owned pieces stay as the host set them.
 
@@ -14,21 +13,19 @@ included), under the same ``exclusive_maintenance`` reservation, so nothing here
   destination's value (or stay absent); every other key comes from the archive. Written with the
   comment-preserving config writer onto the archive's own document.
 * The root home's ``.env``: names :func:`host_env_key` matches keep the destination's line.
-* ``auth.json`` at the root and at each ``profiles/<name>/``: the destination's Nous Portal rows
-  (``providers.nous``, the ``nous`` pool rows, ``active_provider`` when either side used ``nous``);
-  every other provider comes from the archive. Merged under the auth-store lock against the live
-  store, so a token refresh racing the restore is never rolled back.
+* ``auth.json`` at the root and at each ``profiles/<name>/`` comes from the archive, published under
+  the auth-store lock.
 * A named profile's ``config.yaml`` and ``.env`` arrive whole: only the root home is the host's.
 * ``--messaging-off`` (the Desktop transfer passes it; an undo does not): every messaging bot the
   archive would run, in the root and in each profile, arrives with its ``platforms.<id>.enabled``
   switch off (the flag the Messaging page writes), its token and settings kept, so the source
   computer keeps answering until the user switches the bot over. Written into the same merged
   ``config.yaml`` the restore publishes.
-* Never taken from the archive: ``shared/nous_auth.json``, ``webapp/`` (the Webapp's sign-in
+* Never taken from the archive: ``webapp/`` (the Webapp's sign-in
   state), ``install_id`` and lock files.
 * Replace, not merge: in the root home and in every profile the archive carries, a file the archive
   lacks is removed (except the root's ``workspace/``, ``home/`` and non-Ocade dot-entries: HOME's,
-  on Ocade Cloud), and the root's ``config.yaml``/``.env``/``auth.json`` keep only their host-owned
+  on a hosted agent), and the root's ``config.yaml``/``.env`` keep only their host-owned
   part. Kept: databases (restored page by page, never unlinked under a live reader), logs and the
   host's runtime records. A profile only the destination has is left exactly as it is, except on
   an undo: the undo point lists the profiles the agent had, and one the transfer brought is removed.
@@ -40,7 +37,7 @@ finish leaves a marker naming its undo point, and the next keep-host import (a r
 instead of backing up a half-restored agent. ``ocade import <undo point> --force --keep-host`` puts
 the agent back.
 
-In an s6 container (the image Ocade Cloud runs) the gateway owns the profile, and ``ocade import``
+In an s6 container (the official image) the gateway owns the profile, and ``ocade import``
 refuses ``state.db`` while it does. :func:`gateway_paused` asks the gateway to drain and exit through
 its control socket (the ``pause-for-update`` verb ``ocade update`` uses) with its s6 slot marked
 run-once so the supervisor does not bring it back mid-restore, then starts the slot again.
@@ -64,25 +61,22 @@ from ocade_cli.home_data_layout import HOME_ENV_FILES
 
 logger = logging.getLogger(__name__)
 
-# Top-level config.yaml sections the hosting platform provisions. Ocade Cloud seeds the model and
-# provider (Nous), the Nous tool gateway routing (web/image_gen/video_gen/tts/stt), the dashboard's
-# portal OAuth client (``dashboard.oauth``) and Web Access listener, and the container's scheduler and
-# session caps. Keep this ONE list: the import, its docs and the Desktop confirmation name this set.
+# Top-level config.yaml sections the hosting platform provisions: the model and provider, tool
+# routing (web/image_gen/video_gen/tts/stt), the dashboard's OAuth client (``dashboard.oauth``) and Web
+# Access listener, and the container's scheduler and session caps. Keep this ONE list: the import, its docs and the Desktop confirmation name this set.
 HOST_CONFIG_KEYS = (
-    "model", "providers", "fallback_providers", "fallback", "auxiliary", "nous", "auth",
+    "model", "providers", "fallback_providers", "fallback", "auxiliary", "auth",
     "web", "image_gen", "video_gen", "tts", "stt", "dashboard", "webapp", "cron",
     "max_concurrent_sessions", "max_live_sessions",
 )
 
-# .env names the host provisions: the Nous sign-in and portal endpoints, the Tool Gateway, Ocade'
+# .env names the host provisions: the tool gateway, Ocade'
 # own deployment switches, and the container's generated API server key (docker/stage2-hook.sh).
-_HOST_ENV_PREFIXES = ("NOUS_", "OCADE_", "TOOL_GATEWAY_")
+_HOST_ENV_PREFIXES = ("OCADE_", "TOOL_GATEWAY_")
 _HOST_ENV_NAMES = frozenset({"API_SERVER_KEY"})
-
-_SHARED_NOUS_STORE = ("shared", "nous_auth.json")
 # The machine's identity: a copy would make two installs report as one.
 _HOST_ROOT_FILES = frozenset({"install_id"})
-# The Webapp's sign-in state (its browser credential, native grants, the Portal callback): the
+# The Webapp's sign-in state (its browser credential, native grants): the
 # host's Web Access, like the ``webapp`` config section.
 _HOST_ROOT_DIRS = frozenset({"webapp"})
 # Written by the host's running services, so a replace leaves them.
@@ -95,7 +89,7 @@ _RUNTIME_FILES = frozenset({("cron", "ticker_last_success"), ("cron", "ticker_he
 # other processes hold, never restored or removed.
 _CONTENT_TREES = frozenset({"skills", "plugins"})
 _ROOT_HOST_FILES = frozenset({("config.yaml",), (".env",), ("auth.json",)})
-# Ocade Cloud runs with HOME set to the Ocade home, so the agent's workspace and the container's
+# A hosted agent runs with HOME set to the Ocade home, so the agent's workspace and the container's
 # dotfiles (.ssh, .gitconfig, .config) sit in the root home, and no backup from another machine
 # carries them. A replace never removes these root entries; the archive's own copies still land.
 # Ocade' own root dot-files (credentials, CLI history) are agent files and are replaced as usual.
@@ -118,7 +112,6 @@ GATEWAY_DOWN_LINE = "Gateway did not start again: "
 # Inbound HTTP endpoints, not bots: two agents can serve them at once, and the API server is the host's.
 _NOT_BOTS = frozenset({"api_server", "webhook", "msgraph_webhook", "local"})
 _EXTERNAL = "_external/"
-_NOUS = "nous"
 
 
 class KeepHostRefused(RuntimeError):
@@ -166,25 +159,6 @@ def merge_config(archive_cfg: dict[str, Any], host_cfg: dict[str, Any]) -> dict[
             merged[key] = copy.deepcopy(host_cfg[key])
         else:
             merged.pop(key, None)
-    return merged
-
-
-def merge_auth(archive_store: dict[str, Any], host_store: dict[str, Any]) -> dict[str, Any]:
-    """The archive's auth store with the destination's Nous Portal sign-in in place of its own."""
-    merged = copy.deepcopy(archive_store)
-    for section in ("providers", "credential_pool"):
-        raw_ours = host_store.get(section)
-        ours: dict[str, Any] = raw_ours if isinstance(raw_ours, dict) else {}
-        theirs = merged.get(section)
-        if not isinstance(theirs, dict):
-            if _NOUS not in ours:
-                continue
-            theirs = merged[section] = {}
-        theirs.pop(_NOUS, None)
-        if _NOUS in ours:
-            theirs[_NOUS] = copy.deepcopy(ours[_NOUS])
-    if _NOUS in (merged.get("active_provider"), host_store.get("active_provider")):
-        merged["active_provider"] = host_store.get("active_provider")
     return merged
 
 
@@ -293,15 +267,13 @@ def kept_summary(root: Path) -> list[str]:
     """Human lines for what a keep-host restore leaves as the destination has it."""
     try:
         cfg = _yaml_map(_live(root / "config.yaml"), "config.yaml")
-        store = _auth_store(_live(root / "auth.json"))
+        _auth_store(_live(root / "auth.json"))  # unreadable store: say so instead of a summary
     except (OSError, ValueError) as exc:
         return [f"  (this agent's settings could not be read: {exc})"]
     env = _live(root / ".env").decode("utf-8", "replace")
     names = sorted({n for n in map(_env_name, env.splitlines()) if n and host_env_key(n)})
-    signed_in = _NOUS in (store.get("providers") or {})
     return [f"  config.yaml: {', '.join(k for k in HOST_CONFIG_KEYS if k in cfg) or '(none set here)'}",
-            f"  .env: {', '.join(names) or '(none set here)'}",
-            f"  auth.json: {'its Nous Portal sign-in' if signed_in else '(not signed in to Nous Portal)'}"]
+            f"  .env: {', '.join(names) or '(none set here)'}"]
 
 
 def create_undo_point(root: Path, external_members: tuple[str, ...] = ()) -> Optional[Path]:
@@ -339,20 +311,19 @@ def _profile_names(root: Path) -> set[str]:
             and p.is_dir() and named_profile_has_identity(p)} if profiles.is_dir() else set()
 
 
-def _merge_auth_store(target: Path, archive: dict[str, Any], publish_archive: Optional[Callable[[Path], None]]) -> None:
-    """``merge_auth`` against the live store under its lock, written by the auth store's writer;
-    ``publish_archive`` writes the archive's own bytes when the merge changes nothing (an undo)."""
-    from ocade_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+def _publish_auth_store(target: Path, archive: dict[str, Any], publish_archive: Optional[Callable[[Path], None]]) -> None:
+    """The archive's credential store, published under the live store's lock. ``publish_archive`` writes
+    the archive's own bytes (an undo); otherwise the auth store's writer does."""
+    from ocade_cli.auth import _auth_store_lock, _save_auth_store
     from ocade_cli.backup_restore import _auth_restore_target
     store = _auth_restore_target(target)
     if store is None:
         raise OSError("auth.json is hard-linked or cannot be resolved; it was left as it is")
     with _auth_store_lock(target_path=store):
-        merged = merge_auth(archive, _load_auth_store(store) if store.exists() else {})
-        if publish_archive is not None and merged == archive:
+        if publish_archive is not None:
             publish_archive(store)
         else:
-            _save_auth_store(merged, target_path=store)
+            _save_auth_store(copy.deepcopy(archive), target_path=store)
 
 
 class KeepHostImport:
@@ -449,7 +420,7 @@ class KeepHostImport:
     def skips(self, parts: tuple[str, ...]) -> bool:
         """Members the destination keeps its own copy of."""
         home = _home_parts(parts)
-        return (parts[-2:] == _SHARED_NOUS_STORE or (len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
+        return ((len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
                 or parts == (_PROFILES_MANIFEST,)
                 or (len(parts) > 1 and parts[0] in _HOST_ROOT_DIRS)
                 or (parts[-1].endswith(".lock") and home[0] not in _CONTENT_TREES))
@@ -584,7 +555,7 @@ class KeepHostImport:
                     with _env_write_lock(env):
                         atomic_write_text(env, merge_env("", _live(env).decode("utf-8")), preserve_mode=True)
                 else:
-                    _merge_auth_store(target, {}, None)
+                    _publish_auth_store(target, {}, None)
             except (OSError, ValueError, RuntimeError, YAMLError) as exc:
                 problems.append(f"  {rel}: {exc}")
         return problems
@@ -673,7 +644,7 @@ def _publish_env(zf: zipfile.ZipFile, member: str, target: Path, mode: Optional[
 
 def _publish_auth(zf: zipfile.ZipFile, member: str, target: Path, mode: Optional[int]) -> None:
     from ocade_cli.backup_restore import _extract_member_atomically
-    _merge_auth_store(target, _auth_store(zf.read(member)),
+    _publish_auth_store(target, _auth_store(zf.read(member)),
                       lambda store: _extract_member_atomically(zf, member, store, mode))
 
 

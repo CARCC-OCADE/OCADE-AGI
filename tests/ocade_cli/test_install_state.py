@@ -42,7 +42,7 @@ USE = {
     Evidence.PROVIDER_CONFIG: lambda r: (r / "config.yaml").write_text("model:\n  provider: openrouter\n", encoding="utf-8"),
     Evidence.PROVIDER_KEY: lambda r: (r / ".env").write_text("OPENROUTER_API_KEY=sk-test\n", encoding="utf-8"),
     Evidence.PROVIDER_LOGIN: lambda r: (r / "auth.json").write_text(json.dumps(
-        {"providers": {"nous": {"auth_method": "anonymous", "anon_token": "anon_x"}}}), encoding="utf-8"),
+        {"providers": {"openai-codex": {"tokens": {"access_token": "a", "refresh_token": "r"}}}}), encoding="utf-8"),
     Evidence.MESSAGES: lambda r: _state_db(r, {"role": "user", "content": "hi"}),
 }
 
@@ -141,12 +141,12 @@ def test_a_launcher_in_a_protected_folder_names_its_folder_without_being_opened(
     assert list(install_state._launcher_root()) == [launcher.parent]
 
 
-def test_claiming_marks_the_machine_and_the_next_probe_sees_it(machine):
+def test_marking_the_machine_is_kept_and_the_next_probe_sees_it(machine):
     assert install_state.probe().fresh
 
     install_state.mark_machine_used()
 
-    assert install_state.existing_install()
+    assert install_state.probe().existing
 
 
 def test_gateway_service_definitions_name_their_homes(tmp_path, monkeypatch):

@@ -223,14 +223,9 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         # pool and API-server runs live on the adapter, both outside _running_agents (the #60432 blind
         # spot), so counting agents alone let a suspend land mid-cron-job. Fail-AWAKE: the drain counters
         # (_active_cron_job_count/_active_api_run_count) swallow exceptions to 0, unsafe for a suspend
-        # predicate, so an unreadable source counts as work (sentinel 1); so does a socket fire being claimed.
+        # predicate, so an unreadable source counts as work (sentinel 1).
         from cron.scheduler import get_running_job_ids
-        return len(get_running_job_ids()) + GatewayShutdownMixin._cron_fire_admissions()
-
-    @staticmethod
-    def _cron_fire_admissions() -> int:
-        fires = sys.modules.get("gateway.cron_fire")  # not loaded = no fire admitted
-        return fires.admissions_in_flight() if fires is not None else 0
+        return len(get_running_job_ids())
 
     def _active_cron_job_count(self) -> int:
         """Cron jobs currently executing — they run outside ``_running_agents``; 0 if cron can't import.
@@ -527,8 +522,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         """Watch for idle, drive the relay dormant, then self-suspend. On sustained idle: status
         `draining` (NOT _running=False), relay go_dormant() (socket close, NOT disconnect()), no
         mark_resume_pending (suspend preserves RAM), THEN suspend via the flaps socket — Fly autostop
-        sees only INBOUND connections and would freeze mid-job. Without a flaps socket NAS brokers
-        the stop through the stamped GATEWAY_RELAY_SLEEP_URL; with no lever at all the watcher
+        sees only INBOUND connections and would freeze mid-job. Without a flaps socket the host
+        brokers the stop through the stamped GATEWAY_RELAY_SLEEP_URL; with no lever at all the watcher
         abstains."""
         from gateway.scale_to_zero import messaging_is_relay_only_or_absent
         await asyncio.sleep(min(interval, 30.0))  # let startup settle
@@ -622,7 +617,7 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                 logger.debug("scale-to-zero watcher iteration error", exc_info=True)
 
     async def _scale_to_zero_self_suspend(self) -> None:
-        """Suspend this machine, in-guest where possible and via NAS otherwise (fail-awake).
+        """Suspend this machine, in-guest where possible and via the host otherwise (fail-awake).
 
         Called ONLY after a clean, acked go_dormant(), with the re-dial already held.
         """
@@ -639,8 +634,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                     await self._scale_to_zero_await_freeze_gap()
                     self._scale_to_zero_hold_redial(False)
             else:
-                # No in-guest API (Azure ACA): NAS holds the credential for the stop verb and
-                # brokers it for us.
+                # No in-guest API (Azure ACA): the host holds the credential for the stop verb
+                # and brokers it for us.
                 url = brokered_sleep_url()
                 if not url:
                     # The watcher held on our behalf; nothing is coming to freeze the machine, so
@@ -822,8 +817,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         cron = self._active_cron_job_count()
         with suppress(Exception):  # restart: per profile; a scoped worker of any age outlives it
             from cron.scheduler import get_running_job_details
-            if getattr(self, "_restart_requested", False):  # a fire being claimed has no worker yet
-                cron = sum(not run["restart_safe"] for run in get_running_job_details()) + self._cron_fire_admissions()
+            if getattr(self, "_restart_requested", False):
+                cron = sum(not run["restart_safe"] for run in get_running_job_details())
         return (
             self._running_agent_count() + managed_turn_count(self), cron,
             self._active_api_run_count(), self._active_deferred_agent_worker_count(),

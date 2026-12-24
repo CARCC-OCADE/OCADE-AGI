@@ -119,7 +119,7 @@ with open(os.path.join(workspace, "poem.txt"), "w", encoding="utf-8") as f:
 
 # --------------------------------------------------------------------------- stubs
 STATE = {"connected": set(TASK.get("connected") or []), "email_sent": False, "connection_required_seen": False,
-         "accounts": {app: ["tek@nous.test"] for app in TASK.get("connected") or []}}
+         "accounts": {app: ["user@example.test"] for app in TASK.get("connected") or []}}
 TTS_CALLS, CONN_CALLS, LOG = [], [], []
 
 
@@ -160,7 +160,7 @@ def conn_stub(args, **kw):
     if action in ("connect", "reconnect"):
         STATE["connected"].update(names)
         for target in managed:  # a new alias is a second account, as in the real tool
-            label = getattr(target, "alias", None) or "tek@nous.test"
+            label = getattr(target, "alias", None) or "user@example.test"
             accounts = STATE["accounts"].setdefault(target.name, [])
             if label not in accounts:
                 accounts.append(label)

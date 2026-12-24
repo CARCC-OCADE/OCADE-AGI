@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import platform
@@ -12,7 +13,6 @@ from pathlib import Path
 
 API = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app"
 SITE = "https://ocade.in"
-PHONE_KIND = {"iphone.json": "ios", "android.json": "android"}  # phones driven from this computer
 
 
 class ApiError(Exception):
@@ -34,6 +34,11 @@ def config_dir() -> Path:
     return path
 
 
+def safe_name(text: str) -> str:
+    """A task or skill id as a file name, whatever the server sent."""
+    return "".join(c for c in str(text) if c.isalnum() or c in "-_")[:80] or "none"
+
+
 def call(route: str, body: dict, token: str = "") -> dict:
     request = urllib.request.Request(
         f"{API}/{route}",
@@ -50,16 +55,16 @@ def call(route: str, body: dict, token: str = "") -> dict:
         except ValueError:
             code = "error"
         raise ApiError(error.code, code) from None
-    except (urllib.error.URLError, TimeoutError):
+    except (OSError, http.client.HTTPException, ValueError):  # no connection, one cut half way, or a hotel's sign-in page
         raise ApiError(0, "network") from None
 
 
 class Device:
-    """The paired device token, kept in the user's config folder."""
+    """The connected device token, kept in the user's config folder."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or config_dir() / "device.json"
-        self.kind = PHONE_KIND.get(self.path.name)
+        self.kind = "ios" if self.path.name == "iphone.json" else None  # an iPhone driven from this computer
 
     @property
     def token(self) -> str:
@@ -78,12 +83,35 @@ class Device:
 
     @staticmethod
     def describe(kind: str | None = None) -> dict:
-        name = (platform.node() or "Computer") + {"ios": " iPhone", "android": " Android"}.get(kind or "", "")
+        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
         return {"name": name, "platform": kind or platform.system()}
+
+    def disconnect(self) -> None:
+        """Signs this device out on the server too, so its token is useless even if someone copied it."""
+        token = self.token
+        self.forget()
+        if token:
+            try:
+                call("disconnect", {}, token)
+            except ApiError:
+                pass  # offline: the device list on ocade.in still offers Remove
 
     def redeem(self, claim: str) -> None:
         """Browser first: the claim came from ocade.in through an ocade://connect link."""
-        self.save(call("link-redeem", {"claim": claim, **self.describe(self.kind)})["token"])
+        body = {"claim": claim, **self.describe(self.kind)}
+        try:
+            reply = call("link-redeem", body)
+        except ApiError as error:
+            if error.code != "confirm":
+                raise
+            from .tray import ask
+
+            # The link was made on another network: it may be a stranger's, and would let them control this computer.
+            if ask("yes", "Connect this computer?", "This link was made on another network. It lets that OCADE account control this computer. "
+                   "Continue only if you selected Connect on ocade.in yourself just now.") != "True":
+                raise
+            reply = call("link-redeem", {**body, "confirm": True})
+        self.save(reply["token"])
 
     def connect(self, open_page, wait=time.sleep, timeout: float = 600) -> bool:
         """Companion first: opens ocade.in, where the signed-in browser approves this computer. No code to type."""
@@ -100,7 +128,3 @@ class Device:
                 if error.status == 410:
                     return False
         return False
-
-    def pair(self, code: str, kind: str | None = None) -> None:
-        reply = call("pair", {"code": code, **self.describe(kind)})
-        self.save(reply["token"])

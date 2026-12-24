@@ -25,9 +25,7 @@
  *   - The registry PRIMARY and the v1 single-connection remote stay on the
  *     LEGACY shared partition, so existing signed-in users are not signed out
  *     by the upgrade.
- *   - `cloud` entries stay on the legacy partition: the silent per-agent
- *     cascade deliberately shares one jar with the Nous Portal session.
- *   - Token-auth remotes, portal URLs, and anything unmatched or malformed
+ *   - Token-auth remotes and anything unmatched or malformed
  *     fall back to the legacy partition (cookie-free flows are unaffected).
  *   - Login flows may name the connection explicitly (`connectionId`): the
  *     registry editor can sign a draft in BEFORE it is persisted, and the
@@ -79,7 +77,7 @@ export interface ResolveOauthPartitionOptions {
    * Draft entry shape for the pre-save login: the `kind`/`authMode` the save
    * will persist. The unknown-id shortcut below grants a private jar only
    * when the saved entry would earn one (a non-primary cookie-auth remote);
-   * cloud and token drafts keep the legacy shared jar, which is what they
+   * token drafts keep the legacy shared jar, which is what they
    * resolve to after the save. Absent/invalid values fail closed to the
    * legacy jar — never a private one a saved entry would not read.
    */
@@ -159,10 +157,6 @@ const hostOf = (raw: unknown): string => {
 function ridesLegacyJar(entry: unknown, registry: PartitionRegistrySnapshot, v1RemoteUrl: unknown): boolean {
   const kind = entryField(entry, 'kind')
 
-  if (kind === 'cloud') {
-    return true
-  }
-
   return (
     kind === 'remote' &&
     entryField(entry, 'authMode') === 'oauth' &&
@@ -175,8 +169,8 @@ function ridesLegacyJar(entry: unknown, registry: PartitionRegistrySnapshot, v1R
  * cookies in the legacy shared jar. Chromium scopes cookies by host, not port,
  * so a cookie there does not say which of them set it. The other owners:
  *   - a saved connection on that host that rides the legacy jar (the primary
- *     or v1 remote, with cookie auth) or a Cloud entry;
- *   - a `sharedUrls` address on that host: the Portal, connection.json's routes.
+ *     or v1 remote, with cookie auth);
+ *   - a `sharedUrls` address on that host: connection.json's routes.
  * Removal names its own connection by `exceptId` and its exact URL. A request
  * has no id: the saved address `url` is at or under is that gateway itself.
  * When it is under two different saved addresses (one gateway under a path of
@@ -231,9 +225,9 @@ export function legacyJarHostShared(
  * re-add with the recycled id (or a later primary at that URL) inherits it (#98242).
  *
  * Its own jar holds nothing else and is cleared whole. The legacy jar is shared
- * (Cloud, the Portal, the primary), and Chromium scopes cookies by host, not port:
+ * (with the primary), and Chromium scopes cookies by host, not port:
  * only this host's cookies go, and only when nothing that stays (a gateway on the
- * same host riding the legacy jar, Cloud, the Portal, connection.json's route at
+ * same host riding the legacy jar, connection.json's route at
  * another URL on that host) could own them. `sharedUrls` names those outside URLs.
  */
 export function oauthJarsToClearOnRemoval(
@@ -300,9 +294,8 @@ export function resolveOauthPartition(requestUrl: unknown, opts: ResolveOauthPar
       // eligibility the URL-match path applies after the save, so the jar the
       // login writes is always the jar the saved entry reads. Only a
       // non-primary cookie-auth remote earns its own partition (module
-      // header): cloud drafts must share the portal jar (the silent per-agent
-      // cloud cascade depends on it) and token drafts never ride cookies, so
-      // both sign in on the legacy jar — which is also what they resolve to
+      // header): token drafts never ride cookies, so
+      // they sign in on the legacy jar — which is also what they resolve to
       // once saved. A draft whose URL IS the v1 remote's lands on legacy for
       // the same reason a saved v1-migrated entry does. An unknown id cannot
       // be the registry primary (the primary is, by definition, persisted), so
@@ -341,7 +334,7 @@ export function resolveOauthPartition(requestUrl: unknown, opts: ResolveOauthPar
     const id = typeof (entry as any).id === 'string' ? (entry as any).id.trim() : ''
 
     // Only NON-primary v2 `remote` entries with cookie-flow auth get their own
-    // jar. Cloud entries need the shared portal jar; token entries never use
+    // jar. Token entries never use
     // cookies; the primary (and the v1 remote it migrated from) keeps the
     // legacy jar so an upgrade does not sign the user out.
     if (!id || id === primaryId) {

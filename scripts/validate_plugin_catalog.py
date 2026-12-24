@@ -267,7 +267,7 @@ def validate_entry(data: object) -> tuple[list[str], list[str]]:
 
 def _check_default(data: dict, errors: list[str]) -> None:
     """``default: true`` installs the entry in every home (``default: ">=X"``: every home on Ocade X or
-    newer), so only an entry Nous or the vendor stands behind (tier official or verified) may carry it."""
+    newer), so only an entry CARCC or the vendor stands behind (tier official or verified) may carry it."""
     default = data.get("default")
     if default is None:
         return

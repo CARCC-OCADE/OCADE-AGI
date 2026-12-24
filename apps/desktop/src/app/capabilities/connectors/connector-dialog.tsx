@@ -11,9 +11,8 @@ import { connectorIconUrl } from '@/lib/connector-tools'
 import { X } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
-import { CatalogMark } from './catalog-mark'
-import { connectorKindWord, showsCatalogMark } from './connector-kind'
-import type { ConnectorCardModel, ConnectorState, ConnectorVerb, ConnectorWayHosted, ConnectorWayLocal } from './types'
+import { connectorKindWord } from './connector-kind'
+import type { ConnectorCardModel, ConnectorState } from './types'
 
 type BadgeVariant = 'default' | 'destructive' | 'muted' | 'success' | 'warn'
 
@@ -27,55 +26,24 @@ const STATE_BADGE = {
   unknown: 'muted'
 } satisfies Record<ConnectorState, BadgeVariant>
 
-const RULEABLE = {
-  available: false,
-  broken: true,
-  connected: true,
-  connecting: false,
-  expired: true,
-  off: true,
-  unknown: true
-} satisfies Record<ConnectorState, boolean>
-
-const ruleable = (way: ConnectorWayHosted | null): boolean => way !== null && way.connected && RULEABLE[way.state]
-
 export interface ConnectorDialogProps {
-  /** The app's account list, drawn between the lead and the tools. */
-  accounts?: ReactNode
   advanced?: ReactNode
   card: ConnectorCardModel
   connectElement?: ReactNode
   cost?: { tokensPerCall?: string; usesPerMonth?: string }
   menu?: ReactNode
   onAuthenticate?: () => void
-  onDisconnect?: () => void
-  /** Escape inside the dialog; return true when it cancelled something, so the dialog stays open. */
-  onEscape?: () => boolean
-  onOpenAdmin?: () => void
   onOpenChange: (open: boolean) => void
   onServerToggle?: (next: boolean) => void
-  onToggleForMe?: (next: boolean) => void
   onVerb?: () => void
   open: boolean
-  orgDisabledCount?: number
-  rulesReadOnly?: boolean
-  togglePending?: boolean
-  tools: ReactNode
+  tools?: ReactNode
 }
 
 const localTarget = (card: ConnectorCardModel): string | undefined => card.ways.local?.target
 
-export function ConnectorDialog({
-  accounts,
-  card,
-  onEscape,
-  onOpenChange,
-  open,
-  tools,
-  ...rest
-}: ConnectorDialogProps) {
+export function ConnectorDialog({ card, onOpenChange, open, tools, ...rest }: ConnectorDialogProps) {
   const { t } = useI18n()
-  const local = card.residency === 'local'
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   return (
@@ -83,12 +51,6 @@ export function ConnectorDialog({
       <DialogContent
         bodyClassName="gap-0 overflow-hidden p-0"
         className="max-h-[85vh] max-w-lg"
-        onEscapeKeyDown={event => {
-          // One cancel gesture does one thing: Escape abandons an open name edit first.
-          if (onEscape?.()) {
-            event.preventDefault()
-          }
-        }}
         onOpenAutoFocus={event => {
           event.preventDefault()
           titleRef.current?.focus()
@@ -98,13 +60,11 @@ export function ConnectorDialog({
         <Header card={card} titleRef={titleRef} {...rest} />
 
         <div className="flex min-h-0 flex-1 flex-col">
-          {card.ways.hosted ? <HostedLead card={card} {...rest} /> : null}
-
-          {accounts}
+          {card.ways.hosted ? <HostedLead card={card} connectElement={rest.connectElement} /> : null}
 
           {tools}
 
-          {local ? <LocalFoot card={card} {...rest} /> : <HostedFoot card={card} {...rest} />}
+          {card.residency === 'local' ? <LocalFoot {...rest} /> : null}
         </div>
 
         <span className="sr-only">{t.connectorsPage.title}</span>
@@ -113,7 +73,7 @@ export function ConnectorDialog({
   )
 }
 
-type PartProps = Omit<ConnectorDialogProps, 'accounts' | 'onEscape' | 'onOpenChange' | 'open' | 'tools'>
+type PartProps = Omit<ConnectorDialogProps, 'onOpenChange' | 'open' | 'tools'>
 
 function Header({ card, titleRef, ...rest }: PartProps & { titleRef: RefObject<HTMLHeadingElement | null> }) {
   const { t } = useI18n()
@@ -135,15 +95,13 @@ function Header({ card, titleRef, ...rest }: PartProps & { titleRef: RefObject<H
 
           <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{connectorKindWord(card, copy)}</span>
 
-          {showsCatalogMark(card) ? <CatalogMark /> : null}
-
           <Badge className="shrink-0" size="xs" variant={STATE_BADGE[card.state]}>
             {copy.state[card.stateWord]}
           </Badge>
         </div>
 
         <DialogDescription className="truncate text-[0.72rem] text-(--ui-text-secondary)">
-          {card.description ?? localTarget(card) ?? copy.state[card.stateWord]}
+          {localTarget(card) ?? copy.state[card.stateWord]}
         </DialogDescription>
       </div>
 
@@ -152,32 +110,25 @@ function Header({ card, titleRef, ...rest }: PartProps & { titleRef: RefObject<H
   )
 }
 
-function HeaderActions({
-  card,
-  connectElement,
-  menu,
-  onAuthenticate,
-  onServerToggle,
-  onToggleForMe,
-  onVerb,
-  rulesReadOnly = false,
-  togglePending = false
-}: PartProps) {
+function HeaderActions({ card, connectElement, menu, onAuthenticate, onServerToggle, onVerb }: PartProps) {
   const { t } = useI18n()
   const copy = t.connectorsPage.card
-  const hosted = card.ways.hosted
   const localWay = card.ways.local
-  const appSwitch = ruleable(hosted) && onToggleForMe !== undefined
 
-  const action = hosted
-    ? leadVerb({ appSwitch, card, hasElement: connectElement !== undefined, onVerb })
-    : localAction({ onAuthenticate, way: localWay })
+  // An open sign-in draws its own actions below the header.
+  const run = localWay
+    ? card.verb === 'authenticate'
+      ? onAuthenticate
+      : undefined
+    : card.verb === 'stopWaiting' || connectElement !== undefined
+      ? undefined
+      : onVerb
 
   return (
     <div className="flex shrink-0 items-center gap-2">
-      {action ? (
-        <Button onClick={action.run} size="xs">
-          {copy.verb[action.verb]}
+      {card.verb && run ? (
+        <Button onClick={run} size="xs">
+          {copy.verb[card.verb]}
         </Button>
       ) : null}
 
@@ -186,16 +137,6 @@ function HeaderActions({
           aria-label={localWay.serverEnabled === true ? copy.turnServerOff(card.name) : copy.turnServerOn(card.name)}
           checked={localWay.serverEnabled ?? false}
           onCheckedChange={onServerToggle}
-          size="xs"
-        />
-      ) : null}
-
-      {appSwitch && hosted && onToggleForMe ? (
-        <Switch
-          aria-label={t.connectorsPage.dialog.appSwitch(card.name)}
-          checked={hosted.state !== 'off'}
-          disabled={card.offBy === 'org' || togglePending || rulesReadOnly}
-          onCheckedChange={onToggleForMe}
           size="xs"
         />
       ) : null}
@@ -211,88 +152,18 @@ function HeaderActions({
   )
 }
 
-interface LeadVerb {
-  run: () => void
-  verb: ConnectorVerb
-}
-
-function localAction({
-  onAuthenticate,
-  way
-}: {
-  onAuthenticate?: () => void
-  way: ConnectorWayLocal | null
-}): LeadVerb | undefined {
-  if (!way) {
-    return undefined
-  }
-
-  return way.verb === 'authenticate' && onAuthenticate ? { run: onAuthenticate, verb: 'authenticate' } : undefined
-}
-
-function leadVerb({
-  appSwitch,
-  card,
-  hasElement,
-  onVerb
-}: {
-  appSwitch: boolean
-  card: ConnectorCardModel
-  hasElement: boolean
-  onVerb?: () => void
-}): LeadVerb | undefined {
-  const verb = card.verb
-
-  if (
-    hasElement ||
-    verb === undefined ||
-    verb === 'stopWaiting' ||
-    onVerb === undefined ||
-    (verb === 'turnBackOn' && appSwitch)
-  ) {
-    return undefined
-  }
-
-  return { run: onVerb, verb }
-}
-
-function HostedLead({ card, connectElement, onOpenAdmin, onVerb, orgDisabledCount = 0 }: PartProps) {
+/** What the gateway says about the app: the open sign-in, else why it needs attention or how much of it is off. */
+function HostedLead({ card, connectElement }: Pick<PartProps, 'card' | 'connectElement'>) {
   const { t } = useI18n()
-  const waiting = card.verb === 'stopWaiting' && connectElement === undefined ? onVerb : undefined
-  const reason = card.reason ? (card.reason.text ?? t.connectorsPage.card.reason[card.reason.key]) : undefined
-  const showsReason = reason !== undefined && connectElement === undefined
+  const copy = t.connectorsPage.card
+  const { fact, reason } = card
+  const note = reason ? (reason.text ?? copy.reason[reason.key]) : fact ? copy.fact.toolsOff(fact.count) : undefined
+  const body = connectElement ?? (note ? <p className="text-[0.72rem] text-(--ui-text-secondary)">{note}</p> : null)
 
-  if (connectElement === undefined && !showsReason && orgDisabledCount <= 0) {
-    return null
-  }
-
-  return (
-    <div className="grid shrink-0 gap-3 border-b border-(--ui-stroke-tertiary) px-3.5 py-3">
-      {connectElement}
-
-      {showsReason ? (
-        <div className="flex items-center gap-3">
-          <p className="min-w-0 flex-1 text-[0.72rem] text-(--ui-text-secondary)">{reason}</p>
-          {waiting ? (
-            <Button onClick={waiting} size="inline" variant="textStrong">
-              {t.connectorsPage.card.verb.stopWaiting}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      <OrgNote count={orgDisabledCount} onOpenAdmin={onOpenAdmin} />
-    </div>
-  )
+  return body ? <div className="grid shrink-0 gap-3 px-3.5 py-3">{body}</div> : null
 }
 
-function HostedFoot({ card }: PartProps) {
-  const { t } = useI18n()
-
-  return card.ways.hosted ? <FootLine>{t.connectorsPage.dialog.nousLine}</FootLine> : null
-}
-
-function LocalFoot({ advanced, cost }: PartProps) {
+function LocalFoot({ advanced, cost }: Pick<PartProps, 'advanced' | 'cost'>) {
   const { t } = useI18n()
   const copy = t.connectorsPage.dialog
   const metrics = cost && (cost.tokensPerCall || cost.usesPerMonth)
@@ -327,34 +198,6 @@ function LocalFoot({ advanced, cost }: PartProps) {
           </summary>
           <div className="pt-2">{advanced}</div>
         </details>
-      ) : null}
-    </div>
-  )
-}
-
-function FootLine({ children }: { children: string }) {
-  return (
-    <p className="shrink-0 border-t border-(--ui-stroke-tertiary) px-3.5 py-2 text-[0.7rem] text-(--ui-text-tertiary)">
-      {children}
-    </p>
-  )
-}
-
-function OrgNote({ count, onOpenAdmin }: { count: number; onOpenAdmin?: () => void }) {
-  const { t } = useI18n()
-  const copy = t.connectorsPage.dialog
-
-  if (count <= 0) {
-    return null
-  }
-
-  return (
-    <div className="grid gap-1 rounded-md bg-(--ui-orange)/8 p-2.5">
-      <p className="text-[0.7rem] text-(--ui-text-secondary)">{copy.orgNote(count)}</p>
-      {onOpenAdmin ? (
-        <Button className="justify-self-start" onClick={onOpenAdmin} size="inline" variant="textStrong">
-          {copy.orgLink}
-        </Button>
       ) : null}
     </div>
   )

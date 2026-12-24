@@ -20,10 +20,8 @@ import { atom, computed } from 'nanostores'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import type { GatewayRequester } from '@/lib/yolo-session'
 
-import { ackFreeTierNotice } from './free-tier'
 import { activeGatewayConnectionId } from './gateway'
 import { $gatewayReadyAt } from './live-sync'
-import { clearFreeTierIntro } from './onboarding'
 import { $decideExit } from './onboarding-intro'
 import { $onboardingPhase } from './onboarding-phase'
 import {
@@ -145,6 +143,7 @@ export async function startOnboarding(
   if ($setupGuideOnboarding.get()) {
     return false
   }
+
   // A rerun withdraws the old run's card; its skipped_all must not match this window's session.
   $onboardingSession.set(null)
   $onboardingPhase.set('shown')
@@ -157,6 +156,7 @@ export async function startOnboarding(
     if (currentMode !== modeGeneration || $setupGuideOnboarding.get()) {
       return
     }
+
     skipped = true
     intro?.failed()
     leaveSkipped()
@@ -170,6 +170,7 @@ export async function startOnboarding(
     if (currentMode !== modeGeneration || $setupGuideOnboarding.get()) {
       return false
     }
+
     const connectionId = activeGatewayConnectionId()
 
     const params: OnboardingStartParams & RequestParams = {
@@ -204,6 +205,7 @@ export async function startOnboarding(
     if (currentMode !== modeGeneration || $setupGuideOnboarding.get()) {
       return false
     }
+
     $onboardingSession.set({
       connectionId,
       runId: started.run_id,
@@ -214,7 +216,6 @@ export async function startOnboarding(
 
     if (intro) {
       intro.opened(started)
-      ackFreeTierIntro(request)
     }
 
     return true
@@ -222,6 +223,7 @@ export async function startOnboarding(
     if (currentMode !== modeGeneration || $setupGuideOnboarding.get()) {
       return false
     }
+
     console.warn('[onboarding] could not start', error)
 
     if (!skipped) {
@@ -234,16 +236,6 @@ export async function startOnboarding(
   }
 }
 
-// The onboarding intro is the free-tier introduction, as on main: the ready screen must not follow it.
-function ackFreeTierIntro(request: OnboardingRequest): void {
-  clearFreeTierIntro()
-  void ackFreeTierNotice(request).then(acked => {
-    if (acked) {
-      clearFreeTierIntro()
-    }
-  })
-}
-
 // Skip setup's ending, like main's: the run is over and a fresh chat opens in the onboarding profile.
 function leaveSkipped(): void {
   endOnboarding('skipped')
@@ -254,7 +246,7 @@ let decision: null | Promise<void> = null
 
 /**
  * The main window's boot check, once per launch: open onboarding when the backend says it is due on
- * this install and the free tier can drive it. The launch starts the run over (`freshLaunch`); a
+ * this install and a provider can drive it. The launch starts the run over (`freshLaunch`); a
  * reconnect later in the launch only re-reads it (`watchRunEnd`). First-run surfaces wait until this has answered; the
  * presence surface is set before the answer is published, so they never see a clear moment in between.
  */
@@ -267,6 +259,7 @@ export function decideOnboarding(
   if (revisit) {
     decision = null
   }
+
   decision ??= readAndStart(request, resume, options)
 
   return decision

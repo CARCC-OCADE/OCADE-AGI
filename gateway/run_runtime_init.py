@@ -57,7 +57,7 @@ class GatewayRuntimeInitMixin:
         self._profile_failed_platforms: Dict[str, Dict[Platform, asyncio.Task]] = {}
         self._profile_bot_platforms: Dict[str, set[Platform]] = {}
         self._systemd_watchdog = None
-        # External (NAS-driven) drain, distinct from one-way ``_draining``: set while ``.drain_request.json``
+        # External (supervisor-driven) drain, distinct from one-way ``_draining``: set while ``.drain_request.json``
         # exists — NEW turns refused, process stays up, removing the marker reverts to ``running``.
         self._external_drain_active = False
         # ``_signal_initiated_shutdown``: SIGTERM/SIGINT with no planned-stop/takeover marker (container,

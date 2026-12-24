@@ -1,7 +1,7 @@
 """Regression tests: edge/WAF non-JSON error responses must not abort an in-flight
 device-code login.
 
-Vercel fronts the Nous Portal and answers rate-limited clients with a text/plain
+An edge proxy in front of an OAuth server answers rate-limited clients with a text/plain
 403 (``x-vercel-mitigated: deny``) or 429 — no JSON body, so the response can never
 carry ``authorization_pending``/``slow_down``. Before the fix, the generic
 device-token poll loop hit ``response.raise_for_status()`` on the first such
@@ -10,7 +10,7 @@ response and killed a login the user might still be approving in the browser.
 The loop now treats non-JSON 408/429/5xx and an ``x-vercel-mitigated`` 403 as
 transient: it backs off (honoring ``Retry-After``, capped at 60s and at the
 device-code deadline) and keeps polling until the code expires, then returns to
-the server's polling interval once the Portal answers with OAuth JSON again.
+the server's polling interval once the server answers with OAuth JSON again.
 """
 
 import httpx

@@ -36,10 +36,6 @@ High-level categories:
 
 For the authoritative code-derived registry, see [Built-in Tools Reference](../../reference/tools-reference.md) and [Toolsets Reference](../../reference/toolsets-reference.md).
 
-:::tip Nous Tool Gateway
-Paid [Nous Portal](https://portal.nousresearch.com) subscribers can use web search, image generation, TTS, and browser automation through the **[Tool Gateway](tool-gateway.md)** — no separate API keys needed. Run `ocade model` to enable it, or configure individual tools with `ocade tools`.
-:::
-
 ## Using Toolsets
 
 ```bash
@@ -74,7 +70,6 @@ The terminal tool can execute commands in different environments:
 | `docker` | Isolated containers | Security, reproducibility |
 | `ssh` | Remote server | Sandboxing, keep agent away from its own code |
 | `singularity` (plugin) | HPC containers | Cluster computing, rootless |
-| `sprites` (plugin) | Stateful Fly.io cloud sandbox | Persistent cloud environments with checkpoint & restore |
 | `modal` | Cloud execution | Serverless, scale |
 | `daytona` | Cloud sandbox workspace | Persistent remote dev environments |
 | `vercel_sandbox` | Vercel Sandbox cloud microVM | Cloud execution with snapshot-backed filesystem persistence |
@@ -84,7 +79,7 @@ The terminal tool can execute commands in different environments:
 ```yaml
 # In ~/.ocade/config.yaml
 terminal:
-  backend: local    # or: docker, ssh, modal, daytona, vercel_sandbox, or a plugin backend (singularity, sprites)
+  backend: local    # or: docker, ssh, modal, daytona, vercel_sandbox, or a plugin backend (singularity)
   cwd: "."          # Working directory
   timeout: 180      # Command timeout in seconds
 ```
@@ -155,16 +150,6 @@ apptainer build ~/python.sif docker://python:3.11-slim
 # Configure
 ocade config set terminal.backend singularity
 ocade config set terminal.singularity_image ~/python.sif
-```
-
-### Sprites
-
-A plugin (`sprites`) that runs commands in a stateful [Sprite](https://fly.io/sprites) on Fly.io. See [Sprites Backend](../configuration.md#sprites-backend).
-
-```bash
-ocade plugins install NousResearch/hermes-plugin-sprites --enable
-ocade config set terminal.backend sprites
-# Add SPRITES_TOKEN to ~/.ocade/.env
 ```
 
 ### Modal (Serverless Cloud)

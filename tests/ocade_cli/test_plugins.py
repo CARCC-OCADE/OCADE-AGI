@@ -580,17 +580,17 @@ class TestPluginLoading:
 
     def test_bundled_cron_provider_is_not_loaded_by_general_manager(self, tmp_path, monkeypatch):
         """``plugins/cron_providers/`` has its own discovery (``plugins.cron_providers``); the general
-        manager's PluginContext has no ``register_cron_scheduler``, so importing chronos from here
-        warned ``Failed to load plugin 'chronos'`` on every start it was enabled (#62951)."""
+        manager's PluginContext has no ``register_cron_scheduler``, so importing it from here
+        warned ``Failed to load plugin 'acme_cron'`` on every start it was enabled (#62951)."""
         bundled = tmp_path / "bundled"
-        chronos = bundled / "cron_providers" / "chronos"
-        chronos.mkdir(parents=True)
-        (chronos / "plugin.yaml").write_text(yaml.safe_dump({"name": "chronos"}), encoding="utf-8")
-        (chronos / "__init__.py").write_text(
+        provider = bundled / "cron_providers" / "acme_cron"
+        provider.mkdir(parents=True)
+        (provider / "plugin.yaml").write_text(yaml.safe_dump({"name": "acme_cron"}), encoding="utf-8")
+        (provider / "__init__.py").write_text(
             "def register(ctx):\n    ctx.register_cron_scheduler(object())\n", encoding="utf-8")
         ocade_home = tmp_path / "ocade_test"
         ocade_home.mkdir(exist_ok=True)
-        (ocade_home / "config.yaml").write_text(yaml.safe_dump({"plugins": {"enabled": ["chronos"]}}))
+        (ocade_home / "config.yaml").write_text(yaml.safe_dump({"plugins": {"enabled": ["acme_cron"]}}))
         monkeypatch.setenv("OCADE_HOME", str(ocade_home))
         from ocade_cli import plugins as plugins_mod
         monkeypatch.setattr(plugins_mod, "get_bundled_plugins_dir", lambda: bundled)
@@ -598,7 +598,7 @@ class TestPluginLoading:
         mgr = PluginManager()
         mgr.discover_and_load()
 
-        assert not any(key.endswith("chronos") for key in mgr._plugins)
+        assert not any(key.endswith("acme_cron") for key in mgr._plugins)
 
     def test_user_cron_plugin_auto_coerced_to_exclusive(self, tmp_path, monkeypatch):
         """A user-installed cron provider (no ``kind:``) routes to ``plugins.cron_providers`` like a

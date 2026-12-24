@@ -295,7 +295,7 @@ class TestExtractHttpStatus:
 
 
 class TestManagedGatewayErrorTranslation:
-    """4xx from the Nous managed gateway should be translated to a user-actionable message."""
+    """4xx from the managed gateway should be translated to a user-actionable message."""
 
     @pytest.fixture(autouse=True)
     def _fal_client_stub(self, image_tool, monkeypatch):
@@ -311,7 +311,7 @@ class TestManagedGatewayErrorTranslation:
         # Simulate: managed mode active, managed submit raises 4xx.
         managed_gateway = MagicMock()
         managed_gateway.gateway_origin = "https://fal-queue-gateway.example.com"
-        managed_gateway.nous_user_token = "test-token"
+        managed_gateway.user_token = "test-token"
         monkeypatch.setattr(image_tool, "_resolve_managed_fal_gateway",
                             lambda: managed_gateway)
 
@@ -333,12 +333,12 @@ class TestManagedGatewayErrorTranslation:
     def test_billing_meter_error_is_preserved_instead_of_called_model_unavailable(
         self, image_tool, monkeypatch
     ):
-        """Portal billing configuration is the root cause, not a missing model."""
+        """Gateway billing configuration is the root cause, not a missing model."""
         from unittest.mock import MagicMock
 
         managed_gateway = MagicMock()
         managed_gateway.gateway_origin = "https://fal-queue-gateway.example.com"
-        managed_gateway.nous_user_token = "test-token"
+        managed_gateway.user_token = "test-token"
         monkeypatch.setattr(
             image_tool, "_resolve_managed_fal_gateway", lambda: managed_gateway
         )
@@ -442,7 +442,7 @@ class TestKreaModelNormalization:
 
 
 class TestManagedKreaRouting:
-    """`_maybe_route_managed_model` only fires for Krea / Portal models in managed mode."""
+    """`_maybe_route_managed_model` only fires for Krea models in managed mode."""
 
     def test_no_route_when_model_not_krea(self, image_tool, monkeypatch):
         monkeypatch.setattr(image_tool, "_read_configured_image_provider", lambda: None)
@@ -473,7 +473,7 @@ class TestManagedKreaRouting:
             lambda: SimpleNamespace(
                 vendor="krea",
                 gateway_origin="https://krea-gateway.example.com",
-                nous_user_token="tok",
+                user_token="tok",
                 managed_mode=True,
             ),
         )
@@ -496,40 +496,27 @@ class TestManagedKreaRouting:
         assert kwargs["aspect_ratio"] == "portrait"
 
 
-class TestManagedPortalRouting:
-    """A Portal model under the managed selection reaches the Portal plugin — never FAL."""
+class TestManagedUnsupportedModel:
+    """A model no gateway serves errors under the managed selection — it never bills a FAL default."""
 
-    def _fake_registry(self, monkeypatch, fake_provider):
-        monkeypatch.setattr("agent.image_gen_registry.get_provider", lambda name: fake_provider)
-        monkeypatch.setattr("ocade_cli.plugins._ensure_plugins_discovered", lambda *a, **k: None)
-
-    def test_routes_portal_model_to_nous_plugin(self, image_tool, monkeypatch):
+    def test_unknown_model_errors_instead_of_billing_fal(self, image_tool, monkeypatch):
         import json as _json
-        from unittest.mock import MagicMock
 
-        monkeypatch.setattr(image_tool, "_read_configured_image_provider", lambda: "nous")
-        monkeypatch.setattr(image_tool, "_read_configured_image_model", lambda: "openai/gpt-5.4-image-2")
-        fake_provider = MagicMock(display_name="Nous Portal")
-        fake_provider.generate.return_value = {"success": True, "image": "/tmp/x.png"}
-        self._fake_registry(monkeypatch, fake_provider)
+        monkeypatch.setattr(image_tool, "_read_configured_image_provider", lambda: "gateway")
+        monkeypatch.setattr(image_tool, "_read_configured_image_model", lambda: "vendor/unknown-image-model")
 
         out = image_tool._maybe_route_managed_model("a cat", "square")
 
-        assert _json.loads(out)["success"] is True
-        assert fake_provider.generate.call_args.kwargs["model"] == "openai/gpt-5.4-image-2"
+        assert out is not None
+        result = _json.loads(out)
+        assert result["success"] is False
+        assert "vendor/unknown-image-model" in result["error"]
 
-    def test_portal_model_without_plugin_errors_instead_of_billing_fal(self, image_tool, monkeypatch):
-        import json as _json
+    def test_unknown_model_without_a_selection_stays_on_the_fal_path(self, image_tool, monkeypatch):
+        monkeypatch.setattr(image_tool, "_read_configured_image_provider", lambda: None)
+        monkeypatch.setattr(image_tool, "_read_configured_image_model", lambda: "vendor/unknown-image-model")
 
-        monkeypatch.setattr(image_tool, "_read_configured_image_provider", lambda: "nous")
-        monkeypatch.setattr(image_tool, "_read_configured_image_model", lambda: "openai/gpt-5.4-image-2")
-        self._fake_registry(monkeypatch, None)
-
-        out = image_tool._maybe_route_managed_model("a cat", "square")
-
-        assert out is not None and _json.loads(out)["success"] is False
-
-
+        assert image_tool._maybe_route_managed_model("a cat", "square") is None
 
 
 # ---------------------------------------------------------------------------

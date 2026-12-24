@@ -164,7 +164,7 @@ def test_settled_marker_fallback_spawns_for_unrecorded_home(install, tmp_path, m
 
     entry = {
         "name": "ocade-security",
-        "repo": "https://github.com/Carcc/hermes-official-plugins",
+        "repo": "https://github.com/Carcc/ocade-official-plugins",
         "sha": "a" * 40,
         "description": "security plugin",
         "maintainer": "CARCC",

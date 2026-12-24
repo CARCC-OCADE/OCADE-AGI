@@ -5,7 +5,7 @@ sidebar_position: 5
 # Connecting Desktop to Many OCADE Instances
 
 Register every OCADE backend you own — the local runtime, remote gateways on
-your LAN or VPS, SSH hosts, and OCADE Cloud instances — in one desktop app,
+your LAN or VPS, and SSH hosts — in one desktop app,
 and use the agents on all of them side by side. Every registered gateway is
 connected all the time: Desktop dials each one when it starts, keeps its
 connection open, and redials it if it drops, so there is no switching cost and
@@ -36,7 +36,7 @@ redirect there). Three doors lead to it:
 
 The **Saved connections** page of **Settings → Gateways** manages a named
 list of OCADE gateways. Its intro says it plainly: *"Manage this device and
-every OCADE gateway it can reach through remote, SSH, or Cloud connections."*
+every OCADE gateway it can reach through remote or SSH connections."*
 Each entry is a *connection*:
 
 | Kind | What it is | Auth |
@@ -44,7 +44,6 @@ Each entry is a *connection*:
 | **Local** | "The OCADE runtime managed by this app." | automatic |
 | **Remote gateway** | "A OCADE gateway reachable over HTTP(S) — LAN, Tailscale, or the internet." | session token or sign-in |
 | **SSH** | "A OCADE install reached over SSH." The app opens the tunnel and starts the dashboard for you | SSH key + adopted token |
-| **OCADE Cloud** | "A hosted instance discovered through your OCADE Cloud account." | portal sign-in |
 
 Rules worth knowing:
 
@@ -73,14 +72,10 @@ Rules worth knowing:
   the remote idle timeout (`dashboard.ssh_isolated_idle_grace_s`, 15 minutes by
   default) while no client is connected and no work is running.
 - **Duplicates are rejected when you save**: there is only ever one **local**
-  entry; **remote** and **cloud** entries are deduplicated on the normalized
-  URL (trimmed, trailing slashes stripped, lowercased — and across both
-  kinds, so a cloud entry and a remote entry can't point at the same URL);
+  entry; **remote** entries are deduplicated on the normalized
+  URL (trimmed, trailing slashes stripped, lowercased);
   **SSH** entries are deduplicated on the normalized `user@host:port` plus
   remote profile.
-- Cloud entries normally come from the OCADE Cloud sign-in/discovery flow at
-  the top of the Gateways page — the **OCADE Cloud** kind in the add-connection
-  editor points you there.
 
 Every registered gateway stays connected, and the **Sessions** sidebar can
 show all of them at once. Profiles, chats, messaging, and cron stay with their
@@ -106,22 +101,14 @@ are remembered on this desktop. Collapsing a gateway preserves its profiles'
 individual collapse states. Each profile's new-session action targets that
 profile on its owning gateway.
 
-The OCADE Cloud panel also lists **Saved Cloud gateways** when portal discovery
-is signed out. **Use gateway** selects an existing saved connection without
-changing the default gateway; **Active in this window** identifies the current
-one. Adding a new instance uses its friendly Cloud name, while existing custom
-connection names are preserved. Saved connections still need valid gateway
-authentication; manage sign-in from the registered connection controls.
-
 ## Adding a connection, step by step
 
 1. Open **Settings → Gateways → Saved connections** (or click the plug in the
    profile rail).
 2. Click **Add connection**.
-3. Pick the kind: **Local**, **OCADE Cloud**, **Remote gateway**, or **SSH**.
+3. Pick the kind: **Local**, **Remote gateway**, or **SSH**.
    (**Local** is disabled while the app-managed local entry exists — which is
-   almost always; **OCADE Cloud** directs you to the cloud sign-in/discovery
-   flow above.)
+   almost always.)
 4. Fill the fields:
    - **Name** — required, unique; the "device name" shown everywhere this
      instance appears (placeholder: `Homelab`). Max 64 characters.
@@ -132,8 +119,7 @@ authentication; manage sign-in from the registered connection controls.
        - **Session token** — paste the dashboard session token from the
          remote gateway. When editing, *"Leave blank to keep the saved
          token."*
-       - **Sign in** (the OAuth path) — the common browser sign-in path, not
-         limited to Nous Portal. The app probes the entered gateway URL and
+       - **Sign in** (the OAuth path) — the common browser sign-in path. The app probes the entered gateway URL and
          normally labels the action **Sign in with `<provider>`**. If all
          advertised providers are password-based, it keeps the generic
          **Sign in** label, which opens the backend's `/login` page in an app
@@ -324,8 +310,6 @@ connection in parallel:
   Settings → Updates).
 - **Remote and SSH** connections are told to update themselves via their own
   backend — the update runs on *that* machine.
-- **OCADE Cloud** instances are skipped with a *"Managed by OCADE Cloud"*
-  note: the platform manages their versions.
 
 Each instance reports independently, so one unreachable box never wedges the
 batch. Backends that manage updates externally (Docker, Nix) refuse politely

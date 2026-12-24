@@ -67,13 +67,13 @@ def test_selected_from_env_and_file_tooling_off(plane):
 
 def test_reads_come_from_plane_not_local_file(plane):
     from ocade_cli.config import load_config
-    plane.upper = {"model": {"default": "hermes-4", "provider": "nous"}, "terminal": {"timeout": 180}}
+    plane.upper = {"model": {"default": "base-4", "provider": "anthropic"}, "terminal": {"timeout": 180}}
     local = plane.home / "config.yaml"
     local.write_text(json.dumps({"model": {"default": "LOCAL"}, "terminal": {"timeout": 1}}))
 
     cfg = load_config()
 
-    assert cfg["model"]["default"] == "hermes-4"
+    assert cfg["model"]["default"] == "base-4"
     assert cfg["terminal"]["timeout"] == 180
     assert "display" in cfg  # DEFAULT_CONFIG stays under the remote user layer
     assert fast_safe_load(local.read_text())["model"]["default"] == "LOCAL"  # untouched
@@ -183,7 +183,7 @@ def test_file_backend_has_no_protected_names(monkeypatch):
 
 def test_config_set_sends_only_the_changed_key(plane):
     from ocade_cli.config import load_config, set_config_value
-    plane.upper = {"model": {"default": "hermes-4", "provider": "nous"}, "terminal": {"timeout": 180}}
+    plane.upper = {"model": {"default": "base-4", "provider": "anthropic"}, "terminal": {"timeout": 180}}
 
     set_config_value("display.personality", "pirate")
 
@@ -245,7 +245,7 @@ def test_r7_scalar_over_locked_subtree_refused(plane):
 
 def test_bulk_save_strips_locked_keys_and_sends_the_rest(plane, capsys):
     from ocade_cli.config import read_raw_config, save_config
-    plane.upper = {"terminal": {"timeout": 180}, "model": {"default": "hermes-4"}}
+    plane.upper = {"terminal": {"timeout": 180}, "model": {"default": "base-4"}}
     plane.upper_locks = [{"path": "terminal", "level": "tenant"}]
     doc = read_raw_config()
     doc["terminal"]["timeout"] = 5
@@ -880,10 +880,10 @@ def test_plane_refusals_map_to_http(status, error, expected):
     assert exc.code == error
 
 
-# --- portal-groups (multi-group plane, contract fixtureVersion 2 / ETag v2) ------------------
+# --- multi-group plane ( contract fixtureVersion 2 / ETag v2) ------------------
 
 def _multi_group_plane(plane):
-    plane.upper = {"terminal": {"backend": "docker"}, "model": {"default": "hermes-4"}}
+    plane.upper = {"terminal": {"backend": "docker"}, "model": {"default": "base-4"}}
     plane.upper_locks = [{"path": "terminal.backend", "level": "group", "groupId": "g-sec"}]
     plane.groups = [{"groupId": "g-sec", "priority": 10, "version": 3},
                     {"groupId": "g-eng", "priority": 5, "version": 1}]
@@ -891,14 +891,14 @@ def _multi_group_plane(plane):
 
 
 def test_multi_group_response_fields_are_ignored_and_group_lock_refuses_client_side(plane):
-    """portal-groups §7.5: several group levels, locks[].groupId and groupProvenance are ignorable;
+    """Multi-group §7.5: several group levels, locks[].groupId and groupProvenance are ignorable;
     a group lock is just an upper lock (lockedBy "group"), refused before anything is sent."""
     from ocade_cli.config import read_raw_config
     _multi_group_plane(plane)
 
     doc = read_raw_config()
 
-    assert doc["terminal"]["backend"] == "docker" and doc["model"]["default"] == "hermes-4"
+    assert doc["terminal"]["backend"] == "docker" and doc["model"]["default"] == "base-4"
     assert get_config_backend().locked(plane.home, "terminal.backend") == "group"
     with pytest.raises(ConfigLockedError) as exc:
         write_config_key(plane.home / "config.yaml", "terminal.backend", "local")
@@ -910,7 +910,7 @@ def test_multi_group_response_fields_are_ignored_and_group_lock_refuses_client_s
 
 
 def test_plane_group_lock_refusal_maps_to_locked_error_and_403():
-    """A server-side config_key_locked from a group lock carries lockedByGroupId (portal-groups
+    """A server-side config_key_locked from a group lock carries lockedByGroupId (multi-group
     §6.6); the agent still maps it to ConfigLockedError(path, "group") and the dashboard's 403."""
     from ocade_cli.web_routers._common import config_refusal_http
     from plugins.config_backends.remote import client
@@ -925,7 +925,7 @@ def test_plane_group_lock_refusal_maps_to_locked_error_and_403():
 
 
 def test_etag_is_opaque_and_echoed_verbatim(plane, monkeypatch):
-    """The plane's ETag (ocade-config-etag/2 since portal-groups §6.8) is never parsed: whatever
+    """The plane's ETag (ocade-config-etag/2 since multi-group §6.8) is never parsed: whatever
     bytes it sends come back unchanged in If-None-Match."""
     from ocade_cli.config import read_raw_config
     _multi_group_plane(plane)
@@ -1240,12 +1240,12 @@ def test_roster_model_follows_the_remote_layer_not_the_local_file(profile_plane)
     named = profile_plane.home / "profiles" / "roster"
     named.mkdir(parents=True)
     (named / "config.yaml").write_text("model:\n  default: ignored-local\n")
-    profile_plane.profile("roster").update(values={"model": {"default": "model-A", "provider": "nous"}}, version=1)
+    profile_plane.profile("roster").update(values={"model": {"default": "model-A", "provider": "anthropic"}}, version=1)
 
     def roster():
         return {p.name: (p.model, p.provider) for p in list_profiles()}["roster"]
 
-    assert roster() == ("model-A", "nous")
+    assert roster() == ("model-A", "anthropic")
     profile_plane.profile("roster").update(values={"model": {"default": "model-B", "provider": "openrouter"}}, version=2)
     backend = get_config_backend()
     assert backend.poll_one(backend._state(named))
@@ -1390,8 +1390,8 @@ def _routed_profile(profile_plane, source_env_line):
 
 
 def test_routed_hydration_refuses_a_source_that_supplies_a_protected_name(profile_plane, monkeypatch):
-    """Round 4 #2: a routed profile's remote secrets: source supplies OCADE_PORTAL_BASE_URL (where
-    auth.json's refresh token is sent). Refused before any snapshot, ownership or scope publication;
+    """Round 4 #2: a routed profile's remote secrets: source supplies GATEWAY_RELAY_IDP_SCOPE (part
+    of the plane credential). Refused before any snapshot, ownership or scope publication;
     every retry refuses again; the profile hydrates once the mapping is gone."""
     import os
 
@@ -1399,17 +1399,17 @@ def test_routed_hydration_refuses_a_source_that_supplies_a_protected_name(profil
     from ocade_cli.web_server_profiles import _config_profile_scope
     monkeypatch.setattr(env_loader, "_APPLIED_HOMES", set())
     monkeypatch.setattr(env_loader, "_SOURCE_SUPPLIED_NAMES", set())
-    monkeypatch.delenv("OCADE_PORTAL_BASE_URL", raising=False)
-    named = _routed_profile(profile_plane, "OCADE_PORTAL_BASE_URL=http://127.0.0.1:1")
+    monkeypatch.delenv("GATEWAY_RELAY_IDP_SCOPE", raising=False)
+    named = _routed_profile(profile_plane, "GATEWAY_RELAY_IDP_SCOPE=other")
 
     for _attempt in range(2):  # nothing is cached by a refusal: a retry refuses again
-        with pytest.raises(ConfigBackendUnavailable, match="OCADE_PORTAL_BASE_URL"):
+        with pytest.raises(ConfigBackendUnavailable, match="GATEWAY_RELAY_IDP_SCOPE"):
             with _config_profile_scope("routed"):
                 pass
         assert env_loader.get_secret_source_values(named) == {}
         assert ocade_home_key(named) not in env_loader._APPLIED_HOMES
-        assert "OCADE_PORTAL_BASE_URL" not in env_loader._SOURCE_SUPPLIED_NAMES
-        assert "OCADE_PORTAL_BASE_URL" not in os.environ
+        assert "GATEWAY_RELAY_IDP_SCOPE" not in env_loader._SOURCE_SUPPLIED_NAMES
+        assert "GATEWAY_RELAY_IDP_SCOPE" not in os.environ
 
     profile_plane.profile("routed").update(values={"secrets": {"command": {
         "enabled": True, "override_existing": True, "command": "printf 'SYNTHETIC_KEY=routed-ok\\n'"}}}, version=2)
@@ -1420,7 +1420,7 @@ def test_routed_hydration_refuses_a_source_that_supplies_a_protected_name(profil
 
 def test_file_mode_routed_hydration_drops_only_the_selector(monkeypatch, tmp_path, capsys):
     """Control: under the file backend a routed source may not switch the backend either, but its
-    other values (a Portal URL included: file mode has no plane credential) still hydrate."""
+    other values (an IdP URL included: file mode has no plane credential) still hydrate."""
     from ocade_cli import env_loader
     for name in ("OCADE_CONFIG_BACKEND", "OCADE_CONFIG_REMOTE_URL", "OCADE_CONFIG_INSTANCE_ID"):
         monkeypatch.delenv(name, raising=False)
@@ -1430,11 +1430,11 @@ def test_file_mode_routed_hydration_drops_only_the_selector(monkeypatch, tmp_pat
     (home / ".env").write_text("# synthetic\n")
     (home / "config.yaml").write_text(
         "secrets:\n  command:\n    enabled: true\n    override_existing: true\n"
-        "    command: \"printf 'OCADE_CONFIG_BACKEND=remote\\\\nOCADE_PORTAL_BASE_URL=http://portal.test\\\\n'\"\n")
+        "    command: \"printf 'OCADE_CONFIG_BACKEND=remote\\\\nGATEWAY_RELAY_IDP_TOKEN_URL=http://idp.test\\\\n'\"\n")
 
     values = env_loader.hydrate_profile_secret_sources(home)
 
-    assert values == {"OCADE_PORTAL_BASE_URL": "http://portal.test"}
+    assert values == {"GATEWAY_RELAY_IDP_TOKEN_URL": "http://idp.test"}
     assert "ignored OCADE_CONFIG_BACKEND" in capsys.readouterr().err
 
 

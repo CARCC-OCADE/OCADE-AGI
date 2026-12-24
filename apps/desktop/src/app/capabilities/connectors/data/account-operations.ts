@@ -8,25 +8,20 @@ import { atom } from 'nanostores'
 
 import type { ProfileScope } from '@/ocade'
 import { type ConnectionTarget, parseConnectionTarget } from '@/store/connection-request'
-import { noteFreeTierAppConnected } from '@/store/free-tier-sign-in'
 import { activeGatewayConnectionId } from '@/store/gateway'
 import { normalizeProfileKey } from '@/store/profile'
 
-import { invalidateConnectors } from './keys'
-import { accountOperationStatus } from './rpc'
+import type { HostedConnectorInput } from '../types'
 
-/** What started an operation, so a retry sends the same request and the backend reuses that operation. */
-export interface AccountOperationRequest {
-  alias?: string
-  connectionId?: string
-  reconnect: boolean
-}
+import { invalidateConnectorsList } from './keys'
+import { accountOperationStatus } from './rpc'
 
 export interface AccountOperation {
   connectors: string[]
   deadlineAt: number
   opId: string
-  request: AccountOperationRequest
+  /** Whether the start repaired an existing connection; a retry sends the same request. */
+  reconnect: boolean
   /** Where the browser's return shows the user; absent means the app's Connectors page. */
   returnRoute?: string
   scope: ProfileScope
@@ -37,22 +32,6 @@ export interface AccountOperation {
 }
 
 export const $accountOperations = atom<Readonly<Record<string, AccountOperation>>>({})
-
-export const $abandonedConnects = atom<readonly string[]>([])
-
-export function abandonConnect(slugs: readonly string[]): void {
-  const kept = $abandonedConnects.get().filter(slug => !slugs.includes(slug))
-
-  $abandonedConnects.set([...kept, ...slugs])
-}
-
-function resumeConnect(slugs: readonly string[]): void {
-  const next = $abandonedConnects.get().filter(slug => !slugs.includes(slug))
-
-  if (next.length !== $abandonedConnects.get().length) {
-    $abandonedConnects.set(next)
-  }
-}
 
 const parseTargets = (targets: ConnectionUpdatePayload['targets']): ConnectionTarget[] =>
   targets.map(parseConnectionTarget).filter((target): target is ConnectionTarget => target !== null)
@@ -84,11 +63,19 @@ export function accountOperationFor(
   return mine.find(operation => !operation.settled) ?? mine[mine.length - 1] ?? null
 }
 
+/** Marks the apps whose sign-in this window still has open, which the gateway's list cannot know. */
+export const withOpenSignIns = (
+  rows: readonly HostedConnectorInput[],
+  operations: Readonly<Record<string, AccountOperation>>,
+  scope: ProfileScope
+): HostedConnectorInput[] =>
+  rows.map(row => ({ ...row, signingIn: accountOperationFor(operations, row.slug, scope)?.settled === false }))
+
 const RETRYABLE: readonly ConnectionTarget['state'][] = ['failed', 'expired']
 
 /**
  * An open operation whose every target failed or expired: nothing waits on a browser, and the backend keeps it
- * open so the same request can mint a fresh link. Only that request may run again; another account may not start.
+ * open so the same request can mint a fresh link.
  */
 export const retryable = (operation: AccountOperation | null): operation is AccountOperation =>
   operation !== null &&
@@ -96,22 +83,18 @@ export const retryable = (operation: AccountOperation | null): operation is Acco
   operation.targets.length > 0 &&
   operation.targets.every(target => RETRYABLE.includes(target.state))
 
-/** The account a retryable operation repairs, by the id its request named; null for an add or an app-level start. */
-export const retryableAccount = (operation: AccountOperation | null): null | string =>
-  retryable(operation) ? (operation.request.connectionId ?? null) : null
-
 export function startAccountOperation(
   scope: ProfileScope,
   connectors: readonly string[],
   snapshot: ConnectorsConnectResult,
-  request: AccountOperationRequest = { reconnect: false },
+  reconnect = false,
   returnRoute?: string
 ): AccountOperation {
   const operation: AccountOperation = {
     connectors: [...connectors],
     deadlineAt: snapshot.deadline_at,
     opId: snapshot.op_id,
-    request,
+    reconnect,
     returnRoute,
     scope,
     seq: snapshot.seq,
@@ -119,8 +102,6 @@ export function startAccountOperation(
     settledBy: snapshot.settled_by ?? null,
     targets: parseTargets(snapshot.targets)
   }
-
-  resumeConnect(operation.connectors)
 
   const kept = Object.entries($accountOperations.get()).filter(
     ([, previous]) => !previous.settled || !previous.connectors.some(slug => operation.connectors.includes(slug))
@@ -209,15 +190,7 @@ export function clearAccountOperation(opId: string): void {
 }
 
 function refetchOnSettle(operation: AccountOperation): void {
-  if (!operation.settled) {
-    return
-  }
-
-  // The first connect can create the identity the page opened without, so its bundled catalog and
-  // empty rules are re-read too.
-  invalidateConnectors(operation.scope, 'list', 'accounts', 'catalog', 'policy')
-
-  if (operation.targets.some(target => target.state === 'connected')) {
-    noteFreeTierAppConnected()
+  if (operation.settled) {
+    invalidateConnectorsList(operation.scope)
   }
 }

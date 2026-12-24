@@ -111,7 +111,6 @@ export const coreCommands: SlashCommand[] = [
       sections.push(
         {
           rows: [
-            ['/connectors', t('slashCmd.core.help.connectors')],
             ['/verbose details [hidden|collapsed|expanded|cycle]', t('slashCmd.core.help.detailsGlobal')],
             ['/verbose details <section> [hidden|collapsed|expanded|reset]', t('slashCmd.core.help.detailsSection')],
             ['/fortune [random|daily]', t('slashCmd.core.help.fortune')],

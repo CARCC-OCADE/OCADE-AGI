@@ -9,14 +9,14 @@ flows Ocade drives but does not own:
   exactly like a vendor that detects refresh-token reuse. Every grant is
   recorded (:attr:`OAuthTokenServer.grants`) so a test can count refreshes and
   prove which token each one spent.
-* **RFC 8628 device authorization grant.** ``POST /api/oauth/device/code``
+* **RFC 8628 device authorization grant.** ``POST /oauth2/device/code``
   returns a device code with a configurable ``interval``; the token endpoint
   answers ``authorization_pending`` / ``slow_down`` from a script before
   approving, recording the arrival time of every poll so a test can assert the
   client honoured ``interval`` and the ``slow_down`` +5 s back-off (§3.5).
 
-Both the Anthropic (``/v1/oauth/token``) and Nous Portal (``/api/oauth/token``)
-paths are served; request bodies may be form-encoded or JSON.
+Both the Anthropic (``/v1/oauth/token``) and xAI (``/oauth2/token``, with its OIDC
+discovery document) paths are served; request bodies may be form-encoded or JSON.
 
 :class:`TLSInterceptProxy` lets a client whose token URL is a hardcoded
 ``https://<vendor host>`` reach this server with no product override: it is an
@@ -45,8 +45,9 @@ from typing import Any, Callable, Iterable
 from urllib.parse import parse_qs
 
 DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-TOKEN_PATHS = frozenset({"/v1/oauth/token", "/api/oauth/token"})
-DEVICE_CODE_PATH = "/api/oauth/device/code"
+TOKEN_PATHS = frozenset({"/v1/oauth/token", "/oauth2/token"})
+DEVICE_CODE_PATH = "/oauth2/device/code"
+DISCOVERY_PATH = "/.well-known/openid-configuration"
 
 
 def unsigned_jwt(claims: dict[str, Any]) -> str:
@@ -267,6 +268,13 @@ def _make_handler(server: OAuthTokenServer) -> type[BaseHTTPRequestHandler]:
             if path == DEVICE_CODE_PATH:
                 return self._send(*server.handle_device_code(form))
             self._send(404, {"error": "not_found"})
+
+        def do_GET(self) -> None:
+            if self.path.split("?", 1)[0] != DISCOVERY_PATH:
+                return self._send(404, {"error": "not_found"})
+            origin = f"https://{self.headers.get('Host', '')}"  # reached through TLSInterceptProxy
+            self._send(200, {"issuer": origin, "authorization_endpoint": f"{origin}/oauth2/authorize",
+                             "token_endpoint": f"{origin}/oauth2/token"})
 
         def _send(self, status: int, payload: dict[str, Any]) -> None:
             body = json.dumps(payload).encode()

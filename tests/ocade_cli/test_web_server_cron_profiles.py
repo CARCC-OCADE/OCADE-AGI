@@ -281,7 +281,7 @@ def test_external_provider_reconcile_fails_closed_with_multiple_profiles(
     class ExternalProvider:
         @property
         def name(self):
-            return "chronos"
+            return "acme-cron"
 
         def register_job(self, job):
             return None

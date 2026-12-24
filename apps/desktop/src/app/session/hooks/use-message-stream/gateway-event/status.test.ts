@@ -163,11 +163,10 @@ describe('gateway `error` event → error card + toast', () => {
   })
 })
 
-// One credits toast per key stands for every chat that raised it; a chat leaving the Nous route
-// (`notification.clear` with `scope: 'session'`, agent/credits_tracker.py clear_off_route_notices)
-// withdraws only its own claim.
-describe('credits notice shared across sessions', () => {
-  const DEPLETED = { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ Credits used up' }
+// One toast per key stands for every chat that raised it; a chat that no longer needs it
+// (`notification.clear` with `scope: 'session'`) withdraws only its own claim.
+describe('a notice shared across sessions', () => {
+  const DEPLETED = { key: 'storage.paused', kind: 'sticky', level: 'error', text: '✕ Session storage paused' }
 
   function frame(
     type: 'notification.clear' | 'notification.show',
@@ -194,60 +193,60 @@ describe('credits notice shared across sessions', () => {
     return { ...ctx, event: { ...ctx.event, session_id: undefined }, explicitSid: '' } as GatewayEventContext
   }
 
-  const depletedToasts = () => $notifications.get().filter(item => item.id === 'credits.depleted')
+  const depletedToasts = () => $notifications.get().filter(item => item.id === 'storage.paused')
 
   it("a sessionless show is no chat's claim, even routed to the focused chat", () => {
     handleStatusEvent(sessionless('notification.show', 'sess-a', DEPLETED))
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(1)
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused' }))
     expect(depletedToasts()).toHaveLength(0)
   })
 
   it('a claim ends with its toast: once the user closes it, a later chat owns the next one alone', () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
-    dismissNotification('credits.depleted')
+    dismissNotification('storage.paused')
 
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED))
-    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(0)
   })
 
-  it('keeps the toast when one chat leaves Nous while another still raised it', () => {
+  it('keeps the toast when one chat no longer needs it while another still raised it', () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED))
     expect(depletedToasts()).toHaveLength(1)
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(1)
 
-    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(0)
   })
 
-  it('an unscoped clear (credits restored) dismisses it for every chat', () => {
+  it('an unscoped clear (the problem is over) dismisses it for every chat', () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED))
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused' }))
     expect(depletedToasts()).toHaveLength(0)
 
     // The claims went with the toast: a later show by A alone is withdrawn by A alone.
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(0)
   })
   it("an account recovery on one backend leaves another backend's claim", () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED, 'local'))
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED, 'remote'))
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'account' }, 'local'))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'account' }, 'local'))
     expect(depletedToasts()).toHaveLength(1)
 
-    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'credits.depleted', scope: 'account' }, 'remote'))
+    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'storage.paused', scope: 'account' }, 'remote'))
     expect(depletedToasts()).toHaveLength(0)
   })
 
@@ -256,31 +255,31 @@ describe('credits notice shared across sessions', () => {
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED))
     handleStatusEvent(sessionless('notification.show', 'sess-a', DEPLETED))
 
-    handleStatusEvent(sessionless('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'account' }))
+    handleStatusEvent(sessionless('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'account' }))
     expect(depletedToasts()).toHaveLength(0)
   })
 
   it('a session clear naming no session withdraws nothing', () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
 
-    handleStatusEvent(sessionless('notification.clear', 'sess-a', { key: 'credits.depleted', scope: 'session' }))
+    handleStatusEvent(sessionless('notification.clear', 'sess-a', { key: 'storage.paused', scope: 'session' }))
     expect(depletedToasts()).toHaveLength(1)
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.depleted' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.paused' }))
   })
 
   it("a replacement show of the same key keeps the other sessions' claims", () => {
-    const usage = (text: string) => ({ key: 'credits.usage', kind: 'sticky', level: 'warn', text })
-    const usageToasts = () => $notifications.get().filter(item => item.id === 'credits.usage')
+    const usage = (text: string) => ({ key: 'storage.low', kind: 'sticky', level: 'warn', text })
+    const usageToasts = () => $notifications.get().filter(item => item.id === 'storage.low')
 
     handleStatusEvent(frame('notification.show', 'sess-a', usage('$5 of $10')))
     handleStatusEvent(frame('notification.show', 'sess-b', usage('$5 of $10')))
     handleStatusEvent(frame('notification.show', 'sess-a', usage('$8 of $10')))
 
-    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'credits.usage', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-a', { key: 'storage.low', scope: 'session' }))
     expect(usageToasts()).toEqual([expect.objectContaining({ message: '$8 of $10' })])
 
-    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'credits.usage', scope: 'session' }))
+    handleStatusEvent(frame('notification.clear', 'sess-b', { key: 'storage.low', scope: 'session' }))
     expect(usageToasts()).toHaveLength(0)
   })
 
@@ -305,14 +304,14 @@ describe('credits notice shared across sessions', () => {
       const pick = <T>(items: T[]) => items[Math.floor(next() * items.length)]
       const owners = new Set<string>()
 
-      handleStatusEvent(frame('notification.clear', 's1', { key: 'credits.depleted' })) // reset: an unscoped clear
+      handleStatusEvent(frame('notification.clear', 's1', { key: 'storage.paused' })) // reset: an unscoped clear
 
       for (let step = 0; step < 40; step++) {
         const backend = pick(backends)
         const session = pick(sessions)
         const show = next() < 0.5
         const scope = show ? undefined : pick(scopes)
-        const payload = show ? DEPLETED : { key: 'credits.depleted', ...(scope ? { scope } : {}) }
+        const payload = show ? DEPLETED : { key: 'storage.paused', ...(scope ? { scope } : {}) }
         const ctx = frame(show ? 'notification.show' : 'notification.clear', session, payload, backend)
 
         handleStatusEvent(

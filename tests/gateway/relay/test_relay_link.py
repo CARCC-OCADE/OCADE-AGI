@@ -65,7 +65,7 @@ def connector(monkeypatch):
     _Connector.managed_by = None
     monkeypatch.setenv("GATEWAY_RELAY_URL", f"ws://127.0.0.1:{server.server_port}/relay")
     monkeypatch.setenv("GATEWAY_RELAY_PLATFORMS", "telegram")
-    monkeypatch.setenv("GATEWAY_RELAY_BOT_IDS", json.dumps({"telegram": {"botId": "42", "username": "@NousOcadeBot"}}))
+    monkeypatch.setenv("GATEWAY_RELAY_BOT_IDS", json.dumps({"telegram": {"botId": "42", "username": "@SharedOcadeBot"}}))
     monkeypatch.setenv("GATEWAY_RELAY_ID", _GATEWAY_ID)
     yield _Connector
     server.shutdown()
@@ -84,7 +84,7 @@ def test_link_code_is_minted_with_the_gateway_bearer_and_points_at_the_shared_bo
 
     assert result["ok"] is True
     assert result["command"] == "/link AB12CD"
-    assert result["bot_url"] == "https://t.me/NousOcadeBot"
+    assert result["bot_url"] == "https://t.me/SharedOcadeBot"
     assert connector.seen == [("/manage/link", _GATEWAY_ID, {"platform": "telegram"})]
     # A platform the shared bot does not carry never reaches the connector.
     assert relay_link_verb({"action": "request", "platform": "slack"})["error"] == "platform_not_fronted"
@@ -93,19 +93,3 @@ def test_link_code_is_minted_with_the_gateway_bearer_and_points_at_the_shared_bo
     monkeypatch.setenv("GATEWAY_RELAY_SECRET", "rotated-elsewhere")
     refused = relay_link_verb({"action": "request", "platform": "telegram"})
     assert refused["error"] == "relay_not_authorized" and refused["status"] == 401
-
-
-def test_portal_managed_agent_is_sent_to_the_portal_instead_of_a_code_that_binds_nothing(connector, monkeypatch):
-    """On a Portal-managed agent a gateway-bearer code carries no owner, so its redeem binds no
-    account (connector scopeService: managed agents take only the Portal setting)."""
-    from gateway.relay.link import relay_link_verb
-
-    monkeypatch.setenv("GATEWAY_RELAY_SECRET", _SECRET)
-    connector.managed_by = "portal"
-
-    refused = relay_link_verb({"action": "request", "platform": "telegram"})
-    status = relay_link_verb({"action": "status"})
-
-    assert refused["ok"] is False and refused["error"] == "managed_by_portal"
-    assert [path for path, *_ in connector.seen] == ["/manage/link-status"]
-    assert status["managed_by"] == "portal" and status["portal_url"].endswith("/agents")

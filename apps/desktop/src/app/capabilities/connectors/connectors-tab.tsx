@@ -6,8 +6,6 @@ import { capabilityScoped } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import type { OcadeGateway, ProfileScope } from '@/ocade'
-import { $freeTierStatus } from '@/store/free-tier'
-import { $freeTierSignIn, $openAppWindows } from '@/store/free-tier-sign-in'
 
 import { useMcpServers } from '../mcp/use-mcp-servers'
 import { AgentCapabilityBanner } from '../ui/agent-capability'
@@ -16,32 +14,19 @@ import { useAgentCapabilityCopy } from '../ui/agent-capability-copy'
 import { AddServerDialog } from './add-dialog'
 import { AgentConnectors } from './agent-connectors'
 import { ConnectorsDirectory } from './connectors-directory'
-import { $abandonedConnects } from './data/account-operations'
+import { $accountOperations, withOpenSignIns } from './data/account-operations'
 import { claimRouteLink } from './data/deep-link'
 import { useHostedActions } from './data/hosted-actions'
-import { accountsFor, joinLocalServers } from './data/join'
-import { invalidateConnectors } from './data/keys'
-import { useRenameAccount, type WriteOutcome } from './data/mutations'
+import { joinLocalServers } from './data/join'
 import { seedLocalServers, startConnectorPersistence, storeLocalServers } from './data/persist'
-import { prefetchConnectorTools, usePrefetchConnectedTools } from './data/prefetch'
 import { useHostedConnectors, usePluginServers } from './data/queries'
-import { asConnectorError } from './data/rpc'
-import {
-  cardKey,
-  deriveCards,
-  EMPTY_CONNECTORS_FILTER,
-  forgetAbandoned,
-  hostedCardKey,
-  localServerName
-} from './derive'
-import { DisconnectConfirm, type Disconnecting } from './disconnect-confirm'
-import { HostedConnectorDialog, type PendingRename } from './hosted-dialog'
-import { HostedNotice } from './hosted-notice'
+import { cardKey, deriveCards, EMPTY_CONNECTORS_FILTER, hostedCardKey, localServerName } from './derive'
+import { HostedConnectorDialog } from './hosted-dialog'
 import { LocalConnectorDialog } from './local-dialog'
 import { RemoveServerConfirm } from './local-slots'
 import { ConnectionsView } from './redesign/connections-view'
 import { openToolsList, resetOpenedTools } from './tools-summary'
-import type { AccountRow, ConnectorCardModel, ConnectorsFilter } from './types'
+import type { ConnectorCardModel, ConnectorsFilter } from './types'
 
 const toolsListKey = (card: ConnectorCardModel) => (card.residency === 'local' ? localServerName(card) : card.slug)
 
@@ -75,24 +60,15 @@ export function ConnectorsTab({
   const hosted = useHostedConnectors(profile)
   const pluginServers = usePluginServers(profile)
   const mcp = useMcpServers({ gateway, pluginServers, profile })
-  const abandoned = useStore($abandonedConnects)
-  const freeTier = useStore($freeTierStatus)
+  const operations = useStore($accountOperations)
 
   const [filter, setFilter] = useState<ConnectorsFilter>(EMPTY_CONNECTORS_FILTER)
   const [openKey, setOpenKey] = useState<null | string>(null)
 
-  const hostedActions = useHostedActions(profile, hosted.accounts, {
-    onStarted: card => setOpenKey(cardKey(card))
-  })
-
-  const { connectAccount, connector, remover, retry, startConnect, switcher, write } = hostedActions
-  const renamer = useRenameAccount(profile)
+  const hostedActions = useHostedActions(profile, { onStarted: card => setOpenKey(cardKey(card)) })
 
   const [addOpen, setAddOpen] = useState(false)
   const [removeServer, setRemoveServer] = useState<null | ConnectorCardModel>(null)
-  const [disconnecting, setDisconnecting] = useState<Disconnecting | null>(null)
-  const [pendingRename, setPendingRename] = useState<null | PendingRename>(null)
-  const renameOpened = useCallback(() => setPendingRename(null), [])
 
   const local = useMemo(
     () =>
@@ -119,37 +95,21 @@ export function ConnectorsTab({
   }, [local, mcp.configLoading, profile])
 
   const cards = useMemo(
-    () =>
-      deriveCards({
-        hosted: forgetAbandoned(hosted.rows, new Set(abandoned)),
-        local: servers,
-        titles: hosted.titles
-      }),
-    [abandoned, hosted.rows, hosted.titles, servers]
+    () => deriveCards({ hosted: withOpenSignIns(hosted.rows, operations, profile), local: servers }),
+    [hosted.rows, operations, profile, servers]
   )
 
   useEffect(startConnectorPersistence, [])
 
   useEffect(() => {
     resetOpenedTools()
-    $abandonedConnects.set([])
   }, [profile])
-
-  usePrefetchConnectedTools(profile, cards)
 
   const openCard = useMemo(() => cards.find(card => cardKey(card) === openKey) ?? null, [cards, openKey])
 
-  useYieldToSignIn(openCard !== null, setOpenKey)
-
-  useOpenFromRoute(cards, profile, setOpenKey, setPendingRename)
+  useOpenFromRoute(cards, profile, setOpenKey)
 
   const runVerb = (card: ConnectorCardModel) => {
-    if (!agentControls && card.verb === 'turnBackOn') {
-      setOpenKey(cardKey(card))
-
-      return
-    }
-
     if (hostedActions.runHostedVerb(card)) {
       return
     }
@@ -167,7 +127,6 @@ export function ConnectorsTab({
   const busyKey = busySlug === null ? null : hostedCardKey(busySlug)
 
   const loading = (hosted.phase === 'loading' || mcp.configLoading) && cards.length === 0
-  const notices = <HostedNotice hasGuest={freeTier?.has_guest === true} phase={hosted.phase} />
 
   const onServerToggle = agentControls
     ? (card: ConnectorCardModel, next: boolean) => {
@@ -178,28 +137,6 @@ export function ConnectorsTab({
     : undefined
 
   const redesigned = redesignLayout && !agentLayout
-
-  // The app-level disconnect speaks for every active account the summary names, one after another.
-  const disconnectApp = async (card: ConnectorCardModel): Promise<WriteOutcome> => {
-    const accounts = accountsFor(hosted.accounts, card.slug)
-
-    if (accounts.length === 0) {
-      return {
-        error: asConnectorError(new Error(copy.page.disconnectNoAccount)),
-        ok: false
-      }
-    }
-
-    for (const account of accounts) {
-      const outcome = await remover.disconnect(account.connection_id)
-
-      if (!outcome.ok) {
-        return outcome
-      }
-    }
-
-    return { ok: true }
-  }
 
   const { pathname, search } = useLocation()
 
@@ -248,11 +185,9 @@ export function ConnectorsTab({
             filter={filter}
             hostedFailed={hosted.phase === 'failed'}
             loading={loading}
-            notices={notices}
             onAddServer={() => setAddOpen(true)}
             onFilterChange={setFilter}
             onOpen={card => setOpenKey(cardKey(card))}
-            onPrefetch={card => prefetchConnectorTools(profile, card)}
             onRetryHosted={hosted.refetch}
             onServerToggle={onServerToggle}
             onVerb={runVerb}
@@ -266,36 +201,20 @@ export function ConnectorsTab({
           busyKey={busyKey}
           cards={cards}
           controller={mcp}
-          hosted={hosted}
           hostedFailed={hosted.phase === 'failed'}
           loading={loading}
-          notices={notices}
           onAddServer={() => setAddOpen(true)}
           onCloseCard={() => setOpenKey(null)}
-          onConnect={(card, alias) =>
-            connectAccount(card, false, alias === undefined ? undefined : { alias })
-          }
-          onDisconnectApp={disconnectApp}
-          onGiveUp={opId => void write(connector.giveUp(opId))}
+          onConnect={hostedActions.connect}
+          onGiveUp={hostedActions.giveUp}
           onOpenCard={card => setOpenKey(cardKey(card))}
           onOpenPlugins={openPluginSettings}
-          onPrefetch={card => prefetchConnectorTools(profile, card)}
-          onReconnect={(card, account) => void startConnect(card, true, account)}
-          onRemoveAccount={(_, account) => remover.disconnect(account.connection_id)}
           onRemoveLocalServer={setRemoveServer}
-          onRenameAccount={renamer.rename}
-          onRenameOpened={renameOpened}
           onRetryHosted={hosted.refetch}
-          onStopWaiting={card => {
-            void hostedActions.runHostedVerb({ ...card, verb: 'stopWaiting' })
-          }}
           onSubviewChange={onSubviewChange}
-          onToggleForMe={(card, next) => void write(switcher.setEnabled(card.slug, next))}
           onVerb={runVerb}
           openCard={openCard}
-          pendingRename={pendingRename}
           profile={profile}
-          togglePendingKey={switcher.pending}
         />
       ) : (
         <ConnectorsDirectory
@@ -309,10 +228,8 @@ export function ConnectorsTab({
           filter={filter}
           hostedFailed={hosted.phase === 'failed'}
           loading={loading}
-          notices={notices}
           onFilterChange={setFilter}
           onOpen={card => setOpenKey(cardKey(card))}
-          onPrefetch={card => prefetchConnectorTools(profile, card)}
           onRetryHosted={hosted.refetch}
           onServerToggle={onServerToggle}
           onVerb={runVerb}
@@ -334,34 +251,13 @@ export function ConnectorsTab({
 
       {!redesigned && openCard?.ways.hosted ? (
         <HostedConnectorDialog
-          accountActions={{
-            add: async alias => {
-              const outcome = await connectAccount(openCard, false, { alias })
-
-              return outcome.ok ? { ok: true } : outcome
-            },
-            pendingRename,
-            reconnect: (account: AccountRow) => void startConnect(openCard, true, account),
-            reconnecting: connector.pending === openCard.slug,
-            retry: operation => retry(openCard, operation),
-            remove: (account: AccountRow) => setDisconnecting({ account, card: openCard }),
-            rename: renamer.rename,
-            renameOpened
-          }}
-          agentControls={agentControls}
           card={openCard}
-          hosted={hosted}
-          onClose={() => {
-            setOpenKey(null)
-            setPendingRename(null)
-          }}
-          onDisconnect={() => setDisconnecting({ card: openCard })}
-          onGiveUp={opId => void write(connector.giveUp(opId))}
-          onReconnect={() => void startConnect(openCard, true)}
-          onToggleForMe={agentControls ? next => void write(switcher.setEnabled(openCard.slug, next)) : undefined}
+          connecting={busySlug === openCard.slug}
+          onClose={() => setOpenKey(null)}
+          onGiveUp={hostedActions.giveUp}
+          onRetry={operation => hostedActions.retry(openCard, operation)}
           onVerb={() => runVerb(openCard)}
           profile={profile}
-          togglePending={switcher.pending === openCard.slug}
         />
       ) : null}
 
@@ -373,48 +269,14 @@ export function ConnectorsTab({
         onClose={() => setRemoveServer(null)}
         onRemoved={() => setOpenKey(null)}
       />
-
-      {redesigned ? null : (
-        <DisconnectConfirm
-          accounts={hosted.accounts}
-          disconnect={remover.disconnect}
-          onClose={() => setDisconnecting(null)}
-          onDisconnected={() => setOpenKey(null)}
-          target={disconnecting}
-        />
-      )}
     </div>
   )
-}
-
-/** An open app window holds the sign-in offer back, and closes when a sign-in starts, so the two
- *  never stack. The window's state is stale after a sign-in anyway. */
-export function useYieldToSignIn(open: boolean, setOpenKey: (key: null) => void): void {
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    $openAppWindows.set($openAppWindows.get() + 1)
-
-    const stop = $freeTierSignIn.subscribe(state => {
-      if (state.status !== 'closed') {
-        setOpenKey(null)
-      }
-    })
-
-    return () => {
-      stop()
-      $openAppWindows.set($openAppWindows.get() - 1)
-    }
-  }, [open, setOpenKey])
 }
 
 function useOpenFromRoute(
   cards: readonly ConnectorCardModel[],
   scope: ProfileScope,
-  open: (key: string) => void,
-  rename: (target: PendingRename) => void
+  open: (key: string) => void
 ): void {
   const { hash, key: locationKey, pathname, search } = useLocation()
   const navigate = useNavigate()
@@ -442,23 +304,14 @@ function useOpenFromRoute(
       openToolsList(toolsListKey(target))
     }
 
-    const connectionId = params.get('rename')
-
-    if (connectionId) {
-      // The cached list can predate an account connected since; the editor decides on a fresh read.
-      invalidateConnectors(scope, 'accounts')
-      rename({ connectionId, slug: target.slug })
-    }
-
     open(cardKey(target))
     params.delete('server')
     params.delete('connector')
     params.delete('tool')
-    params.delete('rename')
     params.delete('profile')
     params.delete('connection')
 
     const query = params.toString()
     navigate({ hash, pathname, search: query ? `?${query}` : '' }, { replace: true })
-  }, [cards, hash, locationKey, navigate, open, pathname, rename, scope, search])
+  }, [cards, hash, locationKey, navigate, open, pathname, scope, search])
 }

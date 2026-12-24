@@ -41,5 +41,6 @@ def test_oauth_poller_thread_keeps_the_request_home_override(tmp_path):
     finally:
         reset_ocade_home_override(token)
     assert done.wait(5)
-    oauth._drop_oauth_session(sid)
+    with oauth._oauth_sessions_lock:
+        oauth._oauth_sessions.pop(sid, None)
     assert seen["home"] == secondary

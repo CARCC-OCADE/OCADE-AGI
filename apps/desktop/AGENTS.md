@@ -72,7 +72,7 @@ connection atoms must agree.
 
 ## Cross everything as an observable ladder
 
-Every seam (versions, profiles, local/remote/cloud, older backends) resolves through ONE ordered
+Every seam (versions, profiles, local/remote, older backends) resolves through ONE ordered
 ladder per policy: precedence as data, a candidate trusted only after it is probed, a failed read
 falls to the next rung but a failed authoritative write surfaces or rolls back, a missing capability
 is not a transient failure, and retries are bounded and end in a recovery affordance. OAuth gateway
@@ -112,7 +112,7 @@ renderer (open a pane, read the in-app browser, react to a message) — it is a
 property of the SESSION's client, not of the backend host. Wire its
 availability off the session source the app already sends on `session.create`
 (`source: 'desktop'`), never off an env var on the backend process: that
-process might be a remote or cloud gateway this app merely connected to. See
+process might be a remote gateway this app merely connected to. See
 `tools/AGENTS.md`, "Surface capability is a property of the SESSION."
 
 ## Respect the person using it
@@ -162,10 +162,3 @@ actually run rather than inventing a command; when in doubt, read the scripts.
   locales?
 
 If any answer is "not sure," that's the part to go verify.
-
-## Nous free tier: state is pulled, never latched in the renderer
-
-`free_tier.status` / `free_tier.ack_notice` are the only source: the ready screen and the own-key
-strip render the same `notice_pending` state, with no localStorage latch, and every entry point
-opens the one sign-in dialog. Branch on `free_tier_row` / `free_tier`, never on provider display
-names. Long form: `ENGINEERING.md`.

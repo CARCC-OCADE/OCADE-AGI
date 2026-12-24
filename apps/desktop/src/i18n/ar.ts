@@ -101,7 +101,6 @@ export const arOverrides = {
   firstRun: arFirstRun,
   externalOpenFailed: arChrome.externalOpenFailed,
   sessionImport: arConnectors.sessionImport,
-  sendDiagnostics: arDiagnostics.sendDiagnostics,
   common: arCommon.common,
   fileMenu: arChrome.fileMenu,
   boot: arBoot.boot,
@@ -110,7 +109,6 @@ export const arOverrides = {
   butterbar: arBoot.butterbar,
   promptNotices: arBoot.promptNotices,
   keepAwakeOffer: arBoot.keepAwakeOffer,
-  freePlanLimit: arCommon.freePlanLimit,
   titlebar: arChrome.titlebar,
   keybinds: arChrome.keybinds,
   language: arSettings.language,
@@ -152,15 +150,7 @@ export const arOverrides = {
   desktop: arChat.desktop,
   errors: arDiagnostics.errors,
   tips: arChat.tips,
-  ui: arCommon.ui,
-  freeTier: {
-    offer: {
-      heading: 'واصل مع OCADE',
-      body: 'أنت تستخدم الحصة المجانية. إذا واصلت استخدام OCADE فستبدأ بمواجهة حدود الاستخدام. سجّل الدخول بحساب Nous مجاني للحصول على حصة أكبر.',
-      signIn: 'تسجيل الدخول',
-      notNow: 'ليس الآن'
-    }
-  }
+  ui: arCommon.ui
 } satisfies TranslationOverrides
 
 export const ar = defineLocale(arOverrides)

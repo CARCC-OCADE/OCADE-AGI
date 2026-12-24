@@ -1,6 +1,6 @@
 import './connections.css'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -14,140 +14,64 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Switch } from '@/components/ui/switch'
-import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
-import type { ProfileScope } from '@/ocade'
 
 import { StatusLabel } from '../../../redesign/status-label'
 import type { McpServersController } from '../../mcp/use-mcp-servers'
-import { connectorToolRows, memberDisabledTools, memberRevision } from '../data/join'
-import { type ConnectorToolsSaver, useConnectorToolsSave } from '../data/mutations'
-import { type HostedConnectorsView, useConnectorTools } from '../data/queries'
 import { localServerName } from '../derive'
-import { categoryLabel, conflictDifference, toolDisplayName, UNCATEGORISED } from '../derive-tools'
-import type { ConnectorCardModel, ToolRowModel, ToolsEditorPhase, ToolsEditorStatus } from '../types'
+import { toolDisplayName } from '../derive-tools'
+import type { ConnectorCardModel, ToolRowModel, ToolsEditorStatus } from '../types'
 import { type ToolsEditor, useToolsEditor } from '../use-tools-editor'
 
 import { canReauthenticateLocal, useLocalTools } from './connection-sheet-parts'
 import { ConnectionToolsToolbar } from './connection-tools-filter'
 import { type ConnectionsCopy, useConnectionsCopy } from './connections-copy'
 import {
-  type ConnectionToolAreaGroup,
   type ConnectionToolsFilterState,
   EMPTY_CONNECTION_TOOLS_FILTER,
   filterConnectionTools,
-  groupToolsByArea,
   isKnownFacet,
   type ToolFacet
 } from './filter-logic'
 
 /**
- * Figma `1560:28037` (`{App}` tools page), `1565:30694` (tool rows + active
- * chips) and `1565:31077` (Tool Filter). The page owns one
- * `ConnectionToolsFilterState` and one `useToolsEditor` draft, so a tool row and
- * a group's bulk action move the same dirty state and save together.
+ * One local server's Tools page. The page owns one `ConnectionToolsFilterState` and one
+ * `useToolsEditor` draft, so a tool row and the bulk action move the same dirty state and save together.
  */
 export interface ConnectionToolsPageProps {
   agentControls: boolean
   card: ConnectorCardModel
   controller: McpServersController
-  hosted: HostedConnectorsView
   onBack: () => void
-  onDisconnect: () => void
   onOpenPlugins?: (plugin: string) => void
-  onReconnect: () => void
   onRemoveLocalServer?: () => void
-  profile: ProfileScope
-}
-
-function useConnectionToolsSource(
-  card: ConnectorCardModel,
-  controller: McpServersController,
-  hosted: HostedConnectorsView,
-  profile: ProfileScope,
-  agentControls: boolean
-) {
-  const revision = memberRevision(hosted.policy)
-  const hostedConnected = card.ways.hosted?.connected === true
-  const localInstalled = card.ways.local !== null
-  const localMode = !hostedConnected && localInstalled
-  const name = localServerName(card)
-  const tools = useConnectorTools(profile, localMode ? null : card.slug, hosted.listSlugs.has(card.slug))
-  const localTools = useLocalTools(controller, card, localMode)
-  const saver = useConnectorToolsSave(profile, card.slug, revision)
-
-  const rows = useMemo(
-    () => (localMode ? localTools.rows : connectorToolRows(hosted.policy, card.slug, tools.tools)),
-    [card.slug, hosted.policy, localMode, localTools.rows, tools.tools]
-  )
-  const savedDisabled = useMemo(
-    () => (localMode ? localTools.savedDisabled : memberDisabledTools(hosted.policy, card.slug)),
-    [card.slug, hosted.policy, localMode, localTools.savedDisabled]
-  )
-  const editor = useToolsEditor({
-    editorKey: localMode ? name : card.slug,
-    onSave: localMode ? localTools.onSave : saver.onSave,
-    savedDisabled,
-    status: localMode ? localTools.status : tools.status,
-    tools: rows
-  })
-
-  const connected = hostedConnected || localInstalled
-  const canEdit = localMode
-    ? agentControls
-    : connected && agentControls && !hosted.rulesFailed && revision !== undefined
-
-  return { canEdit, connected, editor, localMode, name, rows, saver, tools }
 }
 
 export function ConnectionToolsPage({
   agentControls,
   card,
   controller,
-  hosted,
   onBack,
-  onDisconnect,
   onOpenPlugins,
-  onReconnect,
-  onRemoveLocalServer,
-  profile
+  onRemoveLocalServer
 }: ConnectionToolsPageProps) {
   const copy = useConnectionsCopy()
-  const { canEdit, connected, editor, localMode, name, rows, saver, tools } = useConnectionToolsSource(
-    card,
-    controller,
-    hosted,
-    profile,
-    agentControls
-  )
+  const name = localServerName(card)
   const plugin = card.plugin
-
+  const { onSave, rows, savedDisabled, status } = useLocalTools(controller, card)
+  const editor = useToolsEditor({ editorKey: name, onSave, savedDisabled, status, tools: rows })
   const [filter, setFilter] = useState<ConnectionToolsFilterState>(EMPTY_CONNECTION_TOOLS_FILTER)
-  const patchFilter = useCallback((patch: Partial<ConnectionToolsFilterState>) => {
-    setFilter(previous => ({ ...previous, ...patch }))
-  }, [])
 
   const phase = editor.phase
-  const ready = isReadyPhase(phase)
+  const ready = phase === 'ready' || phase === 'saving'
   const onCount = rows.filter(tool => editor.isOn(tool.slug)).length
+
   const subtitle =
-    canEdit && ready && rows.length > 0
+    agentControls && ready && rows.length > 0
       ? copy.tools.pageSummary(onCount, rows.length, card.name)
       : copy.tools.subtitle(card.name)
 
-  const refreshTools = () => {
-    if (localMode) {
-      void controller.runProbe(name, { refresh: true })
-
-      return
-    }
-
-    tools.refresh()
-  }
-
-  const canReconnectLocal = localMode && canReauthenticateLocal(controller.servers[name], card.ways.local)
-  const reconnect = localMode ? () => void controller.authenticate(name) : onReconnect
-  const openPlugins = plugin && onOpenPlugins ? () => onOpenPlugins(plugin) : undefined
+  const reconnect = () => void controller.authenticate(name)
 
   return (
     <section className="conn-tools-page" data-slot="connection-tools-page">
@@ -158,25 +82,19 @@ export function ConnectionToolsPage({
       <header className="conn-tools-header">
         <div className="conn-tools-title-row">
           <h1 className="conn-tools-title">{copy.tools.pageTitle(card.name)}</h1>
-          {connected ? <StatusLabel tone="ok">{copy.card.connected}</StatusLabel> : null}
-          {connected ? (
-            <ToolsMenu
-              canReconnect={canReconnectLocal}
-              copy={copy}
-              local={localMode}
-              onDisconnect={onDisconnect}
-              onOpenPlugins={openPlugins}
-              onReconnect={reconnect}
-              onRefresh={refreshTools}
-              onRemove={onRemoveLocalServer}
-              plugin={plugin}
-            />
-          ) : null}
+          <StatusLabel tone="ok">{copy.card.connected}</StatusLabel>
+          <ToolsMenu
+            copy={copy}
+            onOpenPlugins={plugin && onOpenPlugins ? () => onOpenPlugins(plugin) : undefined}
+            onReconnect={canReauthenticateLocal(controller.servers[name], card.ways.local) ? reconnect : undefined}
+            onRefresh={() => void controller.runProbe(name, { refresh: true })}
+            onRemove={plugin === undefined ? onRemoveLocalServer : undefined}
+          />
         </div>
         <p className="conn-tools-subtitle">{subtitle}</p>
       </header>
 
-      {isReadyPhase(phase) ? (
+      {phase === 'ready' || phase === 'saving' ? (
         rows.length === 0 ? (
           <EmptyState
             className="conn-tools-empty"
@@ -188,62 +106,47 @@ export function ConnectionToolsPage({
             <ConnectionToolsToolbar
               appName={card.name}
               filter={filter}
-              onFilterChange={patchFilter}
+              onFilterChange={patch => setFilter(previous => ({ ...previous, ...patch }))}
               tools={rows}
             />
             <ConnectionToolsBody
-              canEdit={canEdit}
+              canEdit={agentControls}
               copy={copy}
               editor={editor}
               filter={filter}
               onClearFilter={() => setFilter(EMPTY_CONNECTION_TOOLS_FILTER)}
               rows={rows}
             />
-            <ToolsSaveBar copy={copy} editor={editor} saver={saver} />
+            <ToolsSaveBar copy={copy} editor={editor} />
           </>
         )
       ) : (
         <ToolsStatus
           card={card}
           copy={copy}
-          onDisconnect={localMode ? (onRemoveLocalServer ?? onDisconnect) : onDisconnect}
           onReconnect={reconnect}
           phase={phase}
-          retry={localMode ? () => void controller.runProbe(name) : tools.retry}
+          retry={() => void controller.runProbe(name)}
         />
       )}
     </section>
   )
 }
 
-function isReadyPhase(phase: ToolsEditorPhase): phase is 'conflict' | 'ready' | 'saving' {
-  return phase === 'ready' || phase === 'saving' || phase === 'conflict'
-}
-
 function ToolsMenu({
-  canReconnect,
   copy,
-  local,
-  onDisconnect,
   onOpenPlugins,
   onReconnect,
   onRefresh,
-  onRemove,
-  plugin
+  onRemove
 }: {
-  canReconnect?: boolean
   copy: ConnectionsCopy
-  local: boolean
-  onDisconnect: () => void
   onOpenPlugins?: () => void
-  onReconnect: () => void
+  onReconnect?: () => void
   onRefresh: () => void
   onRemove?: () => void
-  plugin?: string
 }) {
   const { t } = useI18n()
-  const canRemove = local ? plugin === undefined && onRemove !== undefined : true
-  const showReconnect = !local || canReconnect === true
 
   return (
     <DropdownMenu>
@@ -253,19 +156,16 @@ function ToolsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {showReconnect ? <DropdownMenuItem onSelect={onReconnect}>{copy.card.reconnect}</DropdownMenuItem> : null}
-        <DropdownMenuItem onSelect={() => onRefresh()}>{copy.card.refreshTools}</DropdownMenuItem>
+        {onReconnect ? <DropdownMenuItem onSelect={onReconnect}>{copy.card.reconnect}</DropdownMenuItem> : null}
+        <DropdownMenuItem onSelect={onRefresh}>{copy.card.refreshTools}</DropdownMenuItem>
         {onOpenPlugins ? (
           <DropdownMenuItem onSelect={onOpenPlugins}>{t.connectorsPage.dialog.openPlugins}</DropdownMenuItem>
         ) : null}
-        {canRemove ? (
+        {onRemove ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => (local ? onRemove?.() : onDisconnect())}
-              variant="destructive"
-            >
-              {local ? copy.card.remove : `${copy.card.disconnect}…`}
+            <DropdownMenuItem onSelect={onRemove} variant="destructive">
+              {copy.card.remove}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -277,13 +177,12 @@ function ToolsMenu({
 interface ToolsStatusProps {
   card: ConnectorCardModel
   copy: ConnectionsCopy
-  onDisconnect: () => void
   onReconnect: () => void
   phase: ToolsEditorStatus
   retry: () => void
 }
 
-function ToolsStatus({ card, copy, onDisconnect, onReconnect, phase, retry }: ToolsStatusProps) {
+function ToolsStatus({ card, copy, onReconnect, phase, retry }: ToolsStatusProps) {
   const { t } = useI18n()
   const strings = t.connectorsPage.tools
 
@@ -306,9 +205,7 @@ function ToolsStatus({ card, copy, onDisconnect, onReconnect, phase, retry }: To
     )
   }
 
-  if (phase === 'needsAuth' || phase === 'signedOut') {
-    const needsAuth = phase === 'needsAuth'
-
+  if (phase === 'needsAuth') {
     return (
       <EmptyState
         action={
@@ -317,23 +214,8 @@ function ToolsStatus({ card, copy, onDisconnect, onReconnect, phase, retry }: To
           </Button>
         }
         className="conn-tools-error"
-        description={needsAuth ? strings.needsAuthBody : strings.signedOutBody}
-        title={needsAuth ? strings.needsAuthTitle(card.name) : strings.signedOutTitle}
-      />
-    )
-  }
-
-  if (phase === 'gone') {
-    return (
-      <EmptyState
-        action={
-          <Button className="conn-cta-btn is-manage" onClick={onDisconnect} size="sm" variant="outline">
-            {copy.card.remove}
-          </Button>
-        }
-        className="conn-tools-error"
-        description={strings.goneBody}
-        title={strings.goneTitle(card.name)}
+        description={strings.needsAuthBody}
+        title={strings.needsAuthTitle(card.name)}
       />
     )
   }
@@ -376,22 +258,6 @@ function ConnectionToolsBody({
   rows
 }: ConnectionToolsBodyProps) {
   const filtered = useMemo(() => filterConnectionTools(rows, filter), [filter, rows])
-  const groups = useMemo(() => groupToolsByArea(filtered), [filtered])
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-
-  const toggleExpanded = useCallback((slug: string) => {
-    setExpanded(previous => {
-      const next = new Set(previous)
-
-      if (next.has(slug)) {
-        next.delete(slug)
-      } else {
-        next.add(slug)
-      }
-
-      return next
-    })
-  }, [])
 
   if (filtered.length === 0) {
     return (
@@ -408,85 +274,43 @@ function ConnectionToolsBody({
     )
   }
 
-  return (
-    <div className="conn-tools-groups" data-slot="connection-tools-groups">
-      {groups.map(group => (
-        <AreaGroup
-          canEdit={canEdit}
-          copy={copy}
-          editor={editor}
-          expanded={expanded}
-          group={group}
-          key={group.area}
-          onToggleExpanded={toggleExpanded}
-        />
-      ))}
-    </div>
-  )
-}
-
-function AreaGroup({
-  canEdit,
-  copy,
-  editor,
-  expanded,
-  group,
-  onToggleExpanded
-}: {
-  canEdit: boolean
-  copy: ConnectionsCopy
-  editor: ToolsEditor
-  expanded: ReadonlySet<string>
-  group: ConnectionToolAreaGroup
-  onToggleExpanded: (slug: string) => void
-}) {
-  const area = group.area === UNCATEGORISED ? copy.toolFilters.uncategorised : categoryLabel(group.area)
-  const mutable = group.tools.filter(tool => tool.lockedBy === null)
-  const onCount = mutable.filter(tool => editor.isOn(tool.slug)).length
-  const allOn = mutable.length > 0 && onCount === mutable.length
+  const onCount = filtered.filter(tool => editor.isOn(tool.slug)).length
+  const allOn = onCount === filtered.length
   const action = allOn ? copy.bulk.turnAllOff : onCount === 0 ? copy.bulk.turnAllOn : copy.bulk.someOn
 
-  // "Some on" turns every mutable tool on, as its label promises.
+  // "Some on" turns every listed tool on, as its label promises.
   const turnAll = () => {
-    const target = !allOn
-
-    for (const tool of mutable) {
-      if (editor.isOn(tool.slug) !== target) {
+    for (const tool of filtered) {
+      if (editor.isOn(tool.slug) === allOn) {
         editor.toggle(tool.slug)
       }
     }
   }
 
   return (
-    <section className="conn-tools-group" data-slot="connection-tools-group">
-      <header className="conn-tools-group-header">
-        <h2 className="conn-tools-group-title">{`${area} (${group.tools.length})`}</h2>
-        {canEdit && mutable.length > 0 ? (
-          <button
-            aria-label={`${allOn ? copy.bulk.turnAllOff : copy.bulk.turnAllOn}: ${area}`}
-            className="conn-tools-group-action"
-            onClick={turnAll}
-            type="button"
-          >
-            {action}
-          </button>
-        ) : null}
-      </header>
+    <div className="conn-tools-groups">
+      <section className="conn-tools-group" data-slot="connection-tools-group">
+        <header className="conn-tools-group-header">
+          <h2 className="conn-tools-group-title">{`${copy.tools.title} (${filtered.length})`}</h2>
+          {canEdit ? (
+            <button
+              aria-label={`${allOn ? copy.bulk.turnAllOff : copy.bulk.turnAllOn}: ${copy.tools.title}`}
+              className="conn-tools-group-action"
+              onClick={turnAll}
+              type="button"
+            >
+              {action}
+            </button>
+          ) : null}
+        </header>
 
-      <div className="conn-tools-group-card">
-        {group.tools.map(tool => (
-          <ToolRowItem
-            canEdit={canEdit}
-            copy={copy}
-            editor={editor}
-            expanded={expanded.has(tool.slug)}
-            key={tool.slug}
-            onToggleExpanded={() => onToggleExpanded(tool.slug)}
-            tool={tool}
-          />
-        ))}
-      </div>
-    </section>
+        <div className="conn-tools-group-card">
+          {filtered.map(tool => (
+            <ToolRowItem canEdit={canEdit} copy={copy} editor={editor} key={tool.slug} tool={tool} />
+          ))}
+        </div>
+      </section>
+    </div>
   )
 }
 
@@ -500,21 +324,20 @@ function ToolRowItem({
   canEdit,
   copy,
   editor,
-  expanded,
-  onToggleExpanded,
   tool
 }: {
   canEdit: boolean
   copy: ConnectionsCopy
   editor: ToolsEditor
-  expanded: boolean
-  onToggleExpanded: () => void
   tool: ToolRowModel
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const onToggleExpanded = () => setExpanded(previous => !previous)
   const { t } = useI18n()
   const strings = t.connectorsPage.tools
   const name = toolDisplayName(tool.name || tool.slug)
   const on = editor.isOn(tool.slug)
+
   const badge =
     on && isKnownFacet(tool.facet)
       ? { ...FACET_BADGES[tool.facet], label: copy.badges[tool.facet] }
@@ -552,7 +375,14 @@ function ToolRowItem({
           )}
         </span>
 
-        <ToolSwitch canEdit={canEdit} copy={copy} editor={editor} tool={tool} />
+        <span className="conn-tools-switch">
+          <Switch
+            aria-label={on ? strings.turnToolOff(tool.name) : strings.turnToolOn(tool.name)}
+            checked={on}
+            disabled={!canEdit}
+            onCheckedChange={() => editor.toggle(tool.slug)}
+          />
+        </span>
       </div>
 
       {expanded ? (
@@ -569,96 +399,22 @@ function ToolRowItem({
   )
 }
 
-function ToolSwitch({
-  canEdit,
-  copy,
-  editor,
-  tool
-}: {
-  canEdit: boolean
-  copy: ConnectionsCopy
-  editor: ToolsEditor
-  tool: ToolRowModel
-}) {
+function ToolsSaveBar({ copy, editor }: { copy: ConnectionsCopy; editor: ToolsEditor }) {
   const { t } = useI18n()
-  const strings = t.connectorsPage.tools
-  const on = editor.isOn(tool.slug)
-  const locked = tool.lockedBy === 'org'
-  const control = (
-    <Switch
-      aria-label={on ? strings.turnToolOff(tool.name) : strings.turnToolOn(tool.name)}
-      checked={on}
-      disabled={!canEdit || locked}
-      onCheckedChange={() => editor.toggle(tool.slug)}
-    />
-  )
-
-  if (!locked) {
-    return <span className="conn-tools-switch">{control}</span>
-  }
-
-  return (
-    <Tip label={copy.tools.lockedByOrg}>
-      <span className="conn-tools-switch">{control}</span>
-    </Tip>
-  )
-}
-
-function ToolsSaveBar({
-  copy,
-  editor,
-  saver
-}: {
-  copy: ConnectionsCopy
-  editor: ToolsEditor
-  saver: ConnectorToolsSaver
-}) {
-  const { t } = useI18n()
-  const strings = t.connectorsPage.tools
-  const difference = conflictDifference(saver.theirs ?? [], editor.local)
   const changed = editor.counts.off + editor.counts.backOn
   const saving = editor.phase === 'saving'
-  const reloadTheirs = () => {
-    editor.discard()
-    saver.reload()
-  }
 
   return (
     <>
-      {editor.phase === 'conflict' ? (
+      {editor.saveFailed ? (
         <div className="conn-conflict-bar" role="alert">
           <div className="conn-conflict-copy">
-            <p className="conn-conflict-title">{strings.conflictTitle}</p>
-            <p className="conn-conflict-body">
-              {strings.conflictBody(difference.theyOff, difference.theyOn)}
-            </p>
-          </div>
-          <div className="conn-save-actions">
-            <Button className="conn-cta-btn is-manage" onClick={reloadTheirs} size="sm" variant="outline">
-              {strings.conflictReload}
-            </Button>
-            <Button
-              className="conn-primary"
-              loading={saving}
-              onClick={() => void editor.keepMine()}
-              size="sm"
-              variant="default"
-            >
-              {strings.conflictSave}
-            </Button>
+            <p className="conn-conflict-title">{t.connectorsPage.tools.saveFailed}</p>
           </div>
         </div>
       ) : null}
 
-      {editor.saveFailed && editor.phase !== 'conflict' ? (
-        <div className="conn-conflict-bar" role="alert">
-          <div className="conn-conflict-copy">
-            <p className="conn-conflict-title">{strings.saveFailed}</p>
-          </div>
-        </div>
-      ) : null}
-
-      {editor.dirty && editor.phase !== 'conflict' ? (
+      {editor.dirty ? (
         <div aria-label={copy.tools.unsavedChanges(changed)} className="conn-save-bar" role="region">
           <span className="conn-save-count">{copy.tools.unsavedChanges(changed)}</span>
           <div className="conn-save-actions">

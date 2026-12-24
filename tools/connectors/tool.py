@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Connection lifecycle tool for managed gateway accounts and local MCP servers.
 
-Disconnecting accounts remains a portal-only user decision.
+Disconnecting accounts remains a user-only decision.
 """
 
 from typing import Any, Callable, Dict, Optional
@@ -10,7 +10,7 @@ from tools.connectors.catalog_tool import MANAGE_CATALOG_SCHEMA, manage_catalog
 from tools.connectors.gateway import config as gateway_config
 from tools.connectors.managed import run_managed_action
 from tools.connectors.mcp import run_mcp_operation
-from tools.connectors.targets import ALIAS_PATTERN, ALL_ACTIONS, MCP_ACTIONS, normalize_targets, validate_action
+from tools.connectors.targets import ALL_ACTIONS, MCP_ACTIONS, normalize_targets, validate_action
 from tools.registry import registry, tool_error
 
 
@@ -57,13 +57,13 @@ MANAGE_CONNECTIONS_SCHEMA = {
         "an MCP server or a local server, or when the name exists only in mcp_servers; "
         "otherwise it is hosted. A target the other side owns is refused with the call "
         "that does work. "
-        "Hosted: 'status' lists connectors, their accounts and whether each is connected. "
+        "Hosted: 'status' lists connectors and whether each is connected. "
         "'display' (desktop only; elsewhere returns status) shows every connector and waits for "
         "Continue (300 s); put slugs to suggest in 'connectors'. Returns connected/newly_connected "
         "(+timed_out); the user saw the list, so do not repeat it. 'connect' starts an "
         "authorization for apps the user names; use it when a hosted connector tool call returns "
         "CONNECTION_REQUIRED. 'reconnect' checks each one and repairs only what is not connected. "
-        "'rename' names or renames an account. Pass SEVERAL slugs in one call. In the desktop "
+        "Pass SEVERAL slugs in one call. In the desktop "
         "app, the terminal UI and the interactive CLI the call shows the user a card and blocks "
         "until every app is connected, skipped, or the deadline passes; the result lists each "
         "target as connected / skipped / not_connected and never carries a link. Where no card "
@@ -79,7 +79,7 @@ MANAGE_CONNECTIONS_SCHEMA = {
         "re-ask on your own: continue without the app or ask in chat. A later request from the "
         "USER for that same app is not a re-ask — run it. This tool can NOT disconnect, delete, "
         "or revoke an account — that is deliberately user-only. When asked, say so and direct the "
-        "user to the Nous Portal (their org's Connectors page) or the desktop app."
+        "user to whoever runs the connector gateway."
     ),
     "parameters": {
         "type": "object",
@@ -88,7 +88,7 @@ MANAGE_CONNECTIONS_SCHEMA = {
                 "type": "string",
                 "enum": list(ALL_ACTIONS),
                 "description": (
-                    "connect, reconnect and rename take hosted connector slugs only; "
+                    "connect and reconnect take hosted connector slugs only; "
                     "enable and authorize take mcp:true targets only."
                 ),
                 "default": "status",
@@ -115,14 +115,8 @@ MANAGE_CONNECTIONS_SCHEMA = {
                                         "Hosted only: the account's name. connect: a new name adds another "
                                         "account of the app (pick a short lowercase name from the user's "
                                         "words, e.g. 'work'; ask the user if unsure); reconnect: repairs "
-                                        "that account; rename: its current name (or its label when "
-                                        "unnamed). One aliased target per call."
+                                        "that account. One aliased target per call."
                                     ),
-                                },
-                                "to": {
-                                    "type": "string",
-                                    "pattern": ALIAS_PATTERN,
-                                    "description": "rename only: the new name.",
                                 },
                             },
                             "required": ["name"],
@@ -150,9 +144,8 @@ registry.register(
     name="manage_connections",
     toolset="connections",
     schema=MANAGE_CONNECTIONS_SCHEMA,
-    # The portal gate decides schema presence: an account the portal has not enabled for
-    # connectors never sees the tool, so the model cannot call it and read the gateway's
-    # 404 back to them. The handler runs the same gate so the RPC path (methods_connectors) and
+    # The gate decides schema presence: without a configured connector gateway the model never
+    # sees the tool, so it cannot call it and read a failure back to the user. The handler runs the same gate so the RPC path (methods_connectors) and
     # a cached schema agree. Read as a module attribute so tests patch
     # ``gateway.config.connectors_available`` at one seam.
     handler=lambda args, **kw: manage_connections(

@@ -70,20 +70,20 @@ describe('createGatewayEventHandler', () => {
   })
 
   // ── Credits notice (Strategy B) ──────────────────────────────────────
-  describe('credits notice', () => {
+  describe('notice', () => {
     it('shows a notice immediately when idle (no turn in flight)', () => {
       const onEvent = createGatewayEventHandler(buildCtx([]))
 
       onEvent({
-        payload: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ credits exhausted' },
+        payload: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ quota exhausted' },
         type: 'notification.show'
       } as any)
 
       expect(getUiState().notice).toMatchObject({
-        key: 'credits.depleted',
+        key: 'quota.depleted',
         kind: 'sticky',
         level: 'error',
-        text: '✕ credits exhausted'
+        text: '✕ quota exhausted'
       })
     })
 
@@ -94,7 +94,7 @@ describe('createGatewayEventHandler', () => {
       expect(getUiState().busy).toBe(true)
 
       onEvent({
-        payload: { key: 'credits.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
+        payload: { key: 'quota.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
         type: 'notification.show'
       } as any)
 
@@ -104,7 +104,7 @@ describe('createGatewayEventHandler', () => {
       onEvent({ payload: { text: 'done' }, type: 'message.complete' } as any)
 
       // Turn end flushes the held notice.
-      expect(getUiState().notice).toMatchObject({ key: 'credits.90', text: '⚠ 90% used' })
+      expect(getUiState().notice).toMatchObject({ key: 'quota.90', text: '⚠ 90% used' })
     })
 
     it('flushes a held notice at interruptTurn (turn-end via ctrl-c)', () => {
@@ -118,7 +118,7 @@ describe('createGatewayEventHandler', () => {
         patchUiState({ sid: 'sess-1' })
         onEvent({ payload: {}, type: 'message.start' } as any)
         onEvent({
-          payload: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ out' },
+          payload: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ out' },
           type: 'notification.show'
         } as any)
         expect(getUiState().notice).toBeNull()
@@ -130,7 +130,7 @@ describe('createGatewayEventHandler', () => {
           sys: ctx.system.sys
         })
 
-        expect(getUiState().notice).toMatchObject({ key: 'credits.depleted', text: '✕ out' })
+        expect(getUiState().notice).toMatchObject({ key: 'quota.depleted', text: '✕ out' })
       } finally {
         vi.runAllTimers()
         vi.useRealTimers()
@@ -142,14 +142,14 @@ describe('createGatewayEventHandler', () => {
 
       onEvent({ payload: {}, type: 'message.start' } as any)
       onEvent({
-        payload: { key: 'credits.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
+        payload: { key: 'quota.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
         type: 'notification.show'
       } as any)
       expect(getUiState().notice).toBeNull()
 
       onEvent({ payload: { message: 'boom' }, type: 'error' } as any)
 
-      expect(getUiState().notice).toMatchObject({ key: 'credits.90', text: '⚠ 90% used' })
+      expect(getUiState().notice).toMatchObject({ key: 'quota.90', text: '⚠ 90% used' })
     })
 
     it('latest-wins: a second mid-turn notice replaces the first held one', () => {
@@ -157,35 +157,35 @@ describe('createGatewayEventHandler', () => {
 
       onEvent({ payload: {}, type: 'message.start' } as any)
       onEvent({
-        payload: { key: 'credits.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
+        payload: { key: 'quota.90', kind: 'sticky', level: 'warn', text: '⚠ 90% used' },
         type: 'notification.show'
       } as any)
       onEvent({
-        payload: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ exhausted' },
+        payload: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ exhausted' },
         type: 'notification.show'
       } as any)
 
       onEvent({ payload: { text: 'done' }, type: 'message.complete' } as any)
 
       // Only the latest held notice surfaces.
-      expect(getUiState().notice).toMatchObject({ key: 'credits.depleted', text: '✕ exhausted' })
+      expect(getUiState().notice).toMatchObject({ key: 'quota.depleted', text: '✕ exhausted' })
     })
 
     it('clears a visible notice only when the clear key matches (no-op otherwise)', () => {
       const onEvent = createGatewayEventHandler(buildCtx([]))
 
       onEvent({
-        payload: { key: 'credits.grant_spent', kind: 'sticky', level: 'warn', text: '⚠ grant spent' },
+        payload: { key: 'quota.warn', kind: 'sticky', level: 'warn', text: '⚠ quota low' },
         type: 'notification.show'
       } as any)
       expect(getUiState().notice).not.toBeNull()
 
       // Stale/late clear for a DIFFERENT key must not wipe the newer notice.
-      onEvent({ payload: { key: 'credits.something_else' }, type: 'notification.clear' } as any)
-      expect(getUiState().notice).toMatchObject({ key: 'credits.grant_spent' })
+      onEvent({ payload: { key: 'quota.something_else' }, type: 'notification.clear' } as any)
+      expect(getUiState().notice).toMatchObject({ key: 'quota.warn' })
 
       // Matching key clears.
-      onEvent({ payload: { key: 'credits.grant_spent' }, type: 'notification.clear' } as any)
+      onEvent({ payload: { key: 'quota.warn' }, type: 'notification.clear' } as any)
       expect(getUiState().notice).toBeNull()
     })
 
@@ -194,11 +194,11 @@ describe('createGatewayEventHandler', () => {
 
       onEvent({ payload: {}, type: 'message.start' } as any)
       onEvent({
-        payload: { key: 'credits.grant_spent', kind: 'sticky', level: 'warn', text: '⚠ grant spent' },
+        payload: { key: 'quota.warn', kind: 'sticky', level: 'warn', text: '⚠ quota low' },
         type: 'notification.show'
       } as any)
       // Clear arrives mid-turn before the held notice flushes.
-      onEvent({ payload: { key: 'credits.grant_spent' }, type: 'notification.clear' } as any)
+      onEvent({ payload: { key: 'quota.warn' }, type: 'notification.clear' } as any)
 
       onEvent({ payload: { text: 'done' }, type: 'message.complete' } as any)
 
@@ -220,10 +220,10 @@ describe('createGatewayEventHandler', () => {
 
         // 1. While idle, show a ttl notice → applies immediately, arms noticeTimer.
         onEvent({
-          payload: { key: 'credits.restored', kind: 'ttl', level: 'success', text: '✓ restored', ttl_ms: 8000 },
+          payload: { key: 'quota.restored', kind: 'ttl', level: 'success', text: '✓ restored', ttl_ms: 8000 },
           type: 'notification.show'
         } as any)
-        expect(getUiState().notice).toMatchObject({ key: 'credits.restored' })
+        expect(getUiState().notice).toMatchObject({ key: 'quota.restored' })
 
         // 2. A goal status.update arms turnController.statusTimer (via restoreStatusAfter).
         onEvent({
@@ -231,7 +231,7 @@ describe('createGatewayEventHandler', () => {
           type: 'status.update'
         } as any)
         // statusTimer is now live; notice must still be visible.
-        expect(getUiState().notice).toMatchObject({ key: 'credits.restored' })
+        expect(getUiState().notice).toMatchObject({ key: 'quota.restored' })
 
         // 3. Advance past the TTL — the notice's own dedicated timer fires.
         vi.advanceTimersByTime(8001)
@@ -252,7 +252,7 @@ describe('createGatewayEventHandler', () => {
 
         onEvent({ payload: {}, type: 'message.start' } as any)
         onEvent({
-          payload: { key: 'credits.restored', kind: 'ttl', level: 'success', text: '✓ restored', ttl_ms: 8000 },
+          payload: { key: 'quota.restored', kind: 'ttl', level: 'success', text: '✓ restored', ttl_ms: 8000 },
           type: 'notification.show'
         } as any)
 
@@ -261,7 +261,7 @@ describe('createGatewayEventHandler', () => {
         expect(getUiState().notice).toBeNull()
 
         onEvent({ payload: { text: 'done' }, type: 'message.complete' } as any)
-        expect(getUiState().notice).toMatchObject({ key: 'credits.restored' })
+        expect(getUiState().notice).toMatchObject({ key: 'quota.restored' })
 
         // Full 8s starts now (on apply), so it survives nearly that long.
         vi.advanceTimersByTime(7999)
@@ -280,7 +280,7 @@ describe('createGatewayEventHandler', () => {
         const onEvent = createGatewayEventHandler(buildCtx([]))
 
         onEvent({
-          payload: { id: 'a', key: 'credits.restored', kind: 'ttl', level: 'success', text: '✓ a', ttl_ms: 5000 },
+          payload: { id: 'a', key: 'quota.restored', kind: 'ttl', level: 'success', text: '✓ a', ttl_ms: 5000 },
           type: 'notification.show'
         } as any)
 
@@ -288,7 +288,7 @@ describe('createGatewayEventHandler', () => {
 
         // A newer sticky arrives before the first's TTL fires.
         onEvent({
-          payload: { id: 'b', key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ b' },
+          payload: { id: 'b', key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ b' },
           type: 'notification.show'
         } as any)
         expect(getUiState().notice).toMatchObject({ id: 'b' })
@@ -306,17 +306,17 @@ describe('createGatewayEventHandler', () => {
 
       // A standing sticky notice from a prior turn.
       onEvent({
-        payload: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ exhausted' },
+        payload: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ exhausted' },
         type: 'notification.show'
       } as any)
-      expect(getUiState().notice).toMatchObject({ key: 'credits.depleted' })
+      expect(getUiState().notice).toMatchObject({ key: 'quota.depleted' })
 
       // A new turn runs with NO new notice arriving.
       onEvent({ payload: {}, type: 'message.start' } as any)
       onEvent({ payload: { text: 'reply' }, type: 'message.complete' } as any)
 
       // The standing sticky must REappear untouched at turn end.
-      expect(getUiState().notice).toMatchObject({ key: 'credits.depleted', text: '✕ exhausted' })
+      expect(getUiState().notice).toMatchObject({ key: 'quota.depleted', text: '✕ exhausted' })
     })
 
     it('reset()/fullReset() clears pending + timer + visible notice (no cross-session leak)', () => {
@@ -327,15 +327,15 @@ describe('createGatewayEventHandler', () => {
 
         // Session A: a visible sticky + a held pending notice mid-turn.
         onEvent({
-          payload: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ A cut' },
+          payload: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ A cut' },
           type: 'notification.show'
         } as any)
         onEvent({ payload: {}, type: 'message.start' } as any)
         onEvent({
-          payload: { key: 'credits.90', kind: 'sticky', level: 'warn', text: '⚠ A 90%' },
+          payload: { key: 'quota.90', kind: 'sticky', level: 'warn', text: '⚠ A 90%' },
           type: 'notification.show'
         } as any)
-        expect(getUiState().notice).toMatchObject({ key: 'credits.depleted' })
+        expect(getUiState().notice).toMatchObject({ key: 'quota.depleted' })
 
         // Session boundary.
         turnController.fullReset()
@@ -354,38 +354,8 @@ describe('createGatewayEventHandler', () => {
     it('ignores a notification.show with no text', () => {
       const onEvent = createGatewayEventHandler(buildCtx([]))
 
-      onEvent({ payload: { key: 'credits.90', level: 'warn' }, type: 'notification.show' } as any)
+      onEvent({ payload: { key: 'quota.90', level: 'warn' }, type: 'notification.show' } as any)
       expect(getUiState().notice).toBeNull()
-    })
-  })
-
-  describe('billing.step_up.verification', () => {
-    beforeEach(() => {
-      openExternalUrlMock.mockClear()
-    })
-
-    it('renders the verification link + code and opens the browser', () => {
-      const ctx = buildCtx([])
-      const onEvent = createGatewayEventHandler(ctx)
-
-      onEvent({
-        payload: { user_code: 'WXYZ-9999', verification_url: 'https://portal.example/device?code=WXYZ' },
-        type: 'billing.step_up.verification'
-      } as any)
-
-      const printed = (ctx.system.sys as ReturnType<typeof vi.fn>).mock.calls.map(c => c[0]).join('\n')
-      expect(printed).toContain('https://portal.example/device?code=WXYZ')
-      expect(printed).toContain('WXYZ-9999')
-      expect(openExternalUrlMock).toHaveBeenCalledWith('https://portal.example/device?code=WXYZ')
-    })
-
-    it('no-ops on a missing verification_url (never opens a browser)', () => {
-      const ctx = buildCtx([])
-      const onEvent = createGatewayEventHandler(ctx)
-
-      onEvent({ payload: { verification_url: '' }, type: 'billing.step_up.verification' } as any)
-
-      expect(openExternalUrlMock).not.toHaveBeenCalled()
     })
   })
 

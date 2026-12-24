@@ -129,7 +129,7 @@ describe('the first-time splash', () => {
   })
 
   it('shows once: any close marks it seen, and the next visit does not show it', () => {
-    for (const how of ['close', 'escape', 'nav', 'signup'] as const) {
+    for (const how of ['close', 'escape', 'nav'] as const) {
       $guidanceLedger.set({})
       settle('fresh')
       closeFirstTimeSplash(how)

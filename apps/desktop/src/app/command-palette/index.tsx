@@ -489,7 +489,6 @@ export function connectionsSearchTerms({
       'multi',
       'instances',
       'ssh',
-      'cloud',
       'add gateway',
       'machine',
       'machines',
@@ -1019,19 +1018,14 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
             label: cc.restartGateway,
             run: () => void runGatewayRestart()
           },
-          // Ocade Cloud updates its agents itself.
-          ...(updateVersionLabel === null
-            ? []
-            : [
-                {
-                  detail: updateVersionLabel,
-                  icon: Download,
-                  id: 'cc-update-ocade',
-                  keywords: ['update', 'upgrade', 'ocade', 'version', 'system', 'restart'],
-                  label: cc.updateOcade,
-                  run: () => requestActiveUpdate()
-                }
-              ]),
+          {
+            detail: updateVersionLabel,
+            icon: Download,
+            id: 'cc-update-ocade',
+            keywords: ['update', 'upgrade', 'ocade', 'version', 'system', 'restart'],
+            label: cc.updateOcade,
+            run: () => requestActiveUpdate()
+          },
           {
             icon: RefreshCw,
             id: 'cc-reload-window',
@@ -1226,7 +1220,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
       ]
     })
 
-    // Apply a theme directly from the root search (e.g. "nous" → Nous). Live
+    // Apply a theme directly from the root search (e.g. "blue" → Blue). Live
     // preview via keepOpen, mirroring the nested theme picker. If the theme
     // can't render the current light/dark mode, flip to the one it supports.
     result.push({

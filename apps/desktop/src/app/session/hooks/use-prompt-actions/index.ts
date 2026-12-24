@@ -26,7 +26,6 @@ import {
 import { serverOwnsComposerQueue } from '@/store/composer-queue'
 import { resetSessionBackground } from '@/store/composer-status'
 import { confirm } from '@/store/confirm'
-import { holdPrompt } from '@/store/held-prompt'
 import { clearNotifications, notify, notifyError } from '@/store/notifications'
 import { clearPreviewArtifacts } from '@/store/preview-status'
 import { clearAllPrompts } from '@/store/prompts'
@@ -47,7 +46,6 @@ import { pruneFinishedSessionSubagents } from '@/store/subagents'
 import { runGatewayRestart } from '@/store/system-actions'
 import { clearSessionTodos } from '@/store/todos'
 import { setSessionDraftingTool } from '@/store/tool-drafting'
-import { $signUpRequired } from '@/store/visitor-access'
 
 import type {
   ClientSessionState,
@@ -702,21 +700,6 @@ export function usePromptActions({
 
       const attachments = options?.attachments ?? $composerAttachments.get()
 
-      // Nothing runs for a visitor who must sign up: the composer, a starter idea and a queue drain all
-      // send through here, so the message is held for after sign up and never reaches the gateway.
-      // Attachments are memory-only and cannot survive that navigation (or a checkout), so an
-      // attachment send is refused instead: the draft stays intact rather than losing its files
-      // behind a "sent" that never happened.
-      if ($signUpRequired.get()) {
-        if (attachments.length) {
-          return false
-        }
-
-        holdPrompt(visibleText)
-
-        return true
-      }
-
       if (isSlashCommandText(visibleText)) {
         if (attachments.length) {
           notify({
@@ -1083,8 +1066,7 @@ export function usePromptActions({
       truncateRowId?: number,
       sourceText?: string,
       rebindRowIds?: readonly number[],
-      confirmDeepTruncate?: boolean,
-      submissionId?: string
+      confirmDeepTruncate?: boolean
     ) =>
       runRewindSubmit(
         requestGateway,
@@ -1103,8 +1085,7 @@ export function usePromptActions({
         truncateRowId,
         sourceText,
         rebindRowIds,
-        confirmDeepTruncate,
-        submissionId
+        confirmDeepTruncate
       ),
     [activeSessionIdRef, requestGateway, selectedStoredSessionIdRef]
   )
@@ -1155,8 +1136,7 @@ export function usePromptActions({
           plan.truncateRowId,
           plan.sourceText,
           durableRowIdsForRebind(messages),
-          plan.confirmDeepTruncate,
-          plan.submissionId
+          plan.confirmDeepTruncate
         )
 
         applySurvivorRowIds(sessionId, survivorRowIds)

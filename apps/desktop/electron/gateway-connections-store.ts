@@ -328,9 +328,9 @@ const urlKey = (value: unknown) =>
 const sshKey = (c: RegistryConnection) =>
   `${(c.user || '').toLowerCase()}@${(c.host || '').toLowerCase()}:${c.port ?? 22}::${(c.remoteProfile || '').trim()}`
 
-/** The duplicate identity normalizeConnectionInput refuses twice: URL for remote/cloud, target for ssh. */
+/** The duplicate identity normalizeConnectionInput refuses twice: URL for remote, target for ssh. */
 export function dialIdentity(c: RegistryConnection): null | string {
-  if (c.kind === 'remote' || c.kind === 'cloud') {
+  if (c.kind === 'remote') {
     return `url:${urlKey(c.url)}`
   }
 
@@ -551,7 +551,7 @@ function connectionIdForUrl(registry: ConnectionRegistry, baseUrl: string): null
   const key = safeUrl(baseUrl)
 
   return (
-    registry.connections.find(c => (c.kind === 'remote' || c.kind === 'cloud') && key && safeUrl(c.url) === key)?.id ||
+    registry.connections.find(c => c.kind === 'remote' && key && safeUrl(c.url) === key)?.id ||
     null
   )
 }

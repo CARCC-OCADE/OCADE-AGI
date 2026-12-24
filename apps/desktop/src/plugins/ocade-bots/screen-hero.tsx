@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { botSelectionKey } from './data'
 import { useBots } from './i18n'
-import { displayRequest, type DisplayThumbnail, isManagedBackend } from './screen-connection'
+import { displayRequest, type DisplayThumbnail } from './screen-connection'
 import { openBotScreen } from './screen-open'
 import { type PortalTone, useScreenPortalState } from './screen-portal'
 import type { BotMeta, RosterRow } from './types'
@@ -110,6 +110,7 @@ const HERO_DOT_CLASS: Partial<Record<PortalTone | 'idle', string>> = {
   live: 'bg-emerald-400',
   other: 'bg-amber-400'
 }
+
 export function ScreenHero({ bot, meta }: { bot: RosterRow; meta?: BotMeta | null }) {
   // A profile switch must discard the previous owner's pixels before painting.
   return <ScreenHeroContent bot={bot} key={botSelectionKey(bot)} meta={meta} />
@@ -136,7 +137,7 @@ function ScreenHeroContent({ bot, meta }: { bot: RosterRow; meta?: BotMeta | nul
           off: t.screen.heroStopped,
           missing: t.screen.heroNotInstalled,
           unsupported: t.screen.portalUnsupported,
-          unavailable: isManagedBackend(bot) ? t.screen.portalUnavailableManaged : t.screen.portalUnavailable,
+          unavailable: t.screen.portalUnavailable,
           unknown: t.screen.heroConnecting
         }[tone]
 
@@ -147,6 +148,7 @@ function ScreenHeroContent({ bot, meta }: { bot: RosterRow; meta?: BotMeta | nul
       : tone === 'off'
         ? t.screen.heroStart
       : ''
+
   const dotState: PortalTone | 'idle' = running && !stale ? tone : 'idle'
   const dotToneClass = HERO_DOT_CLASS[dotState] ?? 'bg-white/40'
 

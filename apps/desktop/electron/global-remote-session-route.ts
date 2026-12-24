@@ -110,7 +110,7 @@ type FetchPublicJson = (url: string, options?: { timeoutMs?: number }) => Promis
 export async function probeRemoteAuthMode(rawUrl: string, fetchPublicJson: FetchPublicJson) {
   // Determine how a remote gateway expects callers to authenticate, WITHOUT
   // sending any credentials. ``/api/status`` is public on every Ocade
-  // gateway (it backs the portal liveness probe) and reports:
+  // gateway (it backs the liveness probe) and reports:
   //   auth_required: true  → OAuth gate is engaged (cookie + ws-ticket auth)
   //   auth_required: false → loopback/--insecure: legacy session-token auth
   // ``/api/auth/providers`` (also public, only meaningful when gated) gives

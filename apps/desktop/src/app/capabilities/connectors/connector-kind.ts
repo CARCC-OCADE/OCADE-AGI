@@ -13,7 +13,3 @@ export function connectorKindWord(card: ConnectorCardModel, copy: Translations['
 
   return copy.kindCustom
 }
-
-export function showsCatalogMark(card: ConnectorCardModel): boolean {
-  return card.inCatalog && card.plugin === undefined
-}

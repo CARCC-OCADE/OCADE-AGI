@@ -21,10 +21,8 @@ export interface ConnectorsDirectoryProps {
   filter: ConnectorsFilter
   hostedFailed?: boolean
   loading?: boolean
-  notices?: ReactNode
   onFilterChange: (next: ConnectorsFilter) => void
   onOpen: (card: ConnectorCardModel) => void
-  onPrefetch?: (card: ConnectorCardModel) => void
   onRetryHosted?: () => void
   onServerToggle?: (card: ConnectorCardModel, next: boolean) => void
   onVerb?: (card: ConnectorCardModel) => void
@@ -40,10 +38,8 @@ export function ConnectorsDirectory({
   filter,
   hostedFailed = false,
   loading = false,
-  notices,
   onFilterChange,
   onOpen,
-  onPrefetch,
   onRetryHosted,
   onServerToggle,
   onVerb,
@@ -106,8 +102,6 @@ export function ConnectorsDirectory({
         </>
       )}
 
-      {notices ? <div className="mt-(--capabilities-gap-controls) shrink-0 empty:hidden">{notices}</div> : null}
-
       {hostedFailed && onRetryHosted ? (
         <ErrorBanner className="mt-(--capabilities-gap-controls) shrink-0 items-center">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -130,7 +124,6 @@ export function ConnectorsDirectory({
               group={group}
               key={group.id}
               onOpen={onOpen}
-              onPrefetch={onPrefetch}
               onServerToggle={onServerToggle}
               onVerb={onVerb}
               owner={group.id === 'available' ? undefined : owner}
@@ -166,7 +159,6 @@ function Group({
   busyKey,
   group,
   onOpen,
-  onPrefetch,
   onServerToggle,
   onVerb,
   owner,
@@ -177,7 +169,6 @@ function Group({
   busyKey: null | string
   group: ConnectorGroupModel
   onOpen: (card: ConnectorCardModel) => void
-  onPrefetch?: (card: ConnectorCardModel) => void
   onServerToggle?: (card: ConnectorCardModel, next: boolean) => void
   onVerb?: (card: ConnectorCardModel) => void
   selectedKey: null | string
@@ -210,7 +201,6 @@ function Group({
               card={card}
               key={key}
               onOpen={() => onOpen(card)}
-              onPrefetch={onPrefetch ? () => onPrefetch(card) : undefined}
               onServerToggle={onServerToggle ? next => onServerToggle(card, next) : undefined}
               onVerb={onVerb ? () => onVerb(card) : undefined}
               selected={selectedKey === key}

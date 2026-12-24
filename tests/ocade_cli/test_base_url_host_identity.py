@@ -4,8 +4,7 @@ not raw substrings.
 Port of earendil-works/pi#7933's bug class (DeepSeek base-URL detection used a
 substring check, missing case variants and matching lookalike URLs). Ocade
 had the same class at several sites: keyless-endpoint detection, /model
-catalog routing, local-endpoint detection, and Nous Portal cache-layout
-detection all used ``"host" in base_url``. A proxy URL that merely *contains*
+catalog routing, and local-endpoint detection all used ``"host" in base_url``. A proxy URL that merely *contains*
 a provider host in its path (``https://proxy.internal/openrouter.ai/v1``) or
 a lookalike domain (``https://openrouter.ai.evil.com``) must not be treated
 as that provider, and casing must not matter.
@@ -80,15 +79,6 @@ def test_local_endpoint_hostname_detection():
         "127.0.0.1",
         "0.0.0.0",
     )
-
-
-def test_nous_portal_host_detection():
-    from utils import base_url_host_matches
-
-    assert base_url_host_matches("https://inference-api.nousresearch.com/v1", "nousresearch.com")
-    assert base_url_host_matches("https://portal.nousresearch.com", "nousresearch.com")
-    assert not base_url_host_matches("https://carcc.com.evil.io/v1", "nousresearch.com")
-    assert not base_url_host_matches("https://proxy.example/nousresearch.com/v1", "nousresearch.com")
 
 
 # ── Widened class coverage (follow-up to #85737) ─────────────────────────────

@@ -218,13 +218,12 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
   for (const view of VIEWS) if (!menu.includes(view)) note('menu', `no ${view} in the sidebar`)
   if (phone !== (await page.getByRole('button', { name: 'Open sidebar' }).isVisible())) note('layout', phone ? 'no Open sidebar button on a phone' : 'sidebar hidden on a computer')
 
-  // Pairing: a code opens and closes with Escape.
+  // Connecting: the dialog offers a link, never a code, and closes with Escape.
   await go(page, 'devices')
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
-  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
-  await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('pairing', 'no pairing code shown'))
+  if (!info.project.name.includes('iphone')) await expect(page.locator('#open-companion')).toHaveAttribute('href', /^ocade:\/\/connect/, { timeout: 15000 }).catch(() => note('connect', 'no connect link'))
   await page.keyboard.press('Escape')
-  if (await page.locator('#connect-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
+  if (await page.locator('#connect-dialog').isVisible()) note('connect', 'the connect dialog does not close with Escape')
   // OCADE Control needs a device before it can send.
   await page.waitForTimeout(5000) // the device list refreshes every 4 s
   await go(page, 'control')

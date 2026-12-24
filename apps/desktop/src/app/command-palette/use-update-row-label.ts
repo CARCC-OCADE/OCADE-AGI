@@ -4,18 +4,16 @@ import { useMemo } from 'react'
 import { useI18n } from '@/i18n'
 import { rollbackSentence } from '@/lib/update-copy'
 import { resolveVersionStatus } from '@/lib/version-status'
-import { $cloudOwnsUpdates, updateTargetFor } from '@/store/cloud-updates'
 import { $connection } from '@/store/session'
-import { $backendUpdateApply, $backendUpdateStatus, $desktopVersion, $updateApply, $updateStatus } from '@/store/updates'
+import { $backendUpdateApply, $backendUpdateStatus, $desktopVersion, $updateApply, $updateStatus, updateTargetFor } from '@/store/updates'
 
 /**
  * The palette's Update row label: the same install the statusbar names, same
  * target selection, same resolver. Reduced to the label string: an in-flight
  * apply rewrites these stores on every progress line, and only a changed
- * string should rebuild the palette's groups. Null in a Webapp served by
- * Ocade Cloud, where nothing is updatable, so the row is not listed at all.
+ * string should rebuild the palette's groups.
  */
-export function useUpdateRowLabel(): null | string {
+export function useUpdateRowLabel(): string {
   const { t } = useI18n()
   const connection = useStore($connection)
   const desktopVersion = useStore($desktopVersion)
@@ -23,15 +21,9 @@ export function useUpdateRowLabel(): null | string {
   const clientApply = useStore($updateApply)
   const backendStatus = useStore($backendUpdateStatus)
   const backendApply = useStore($backendUpdateApply)
-  // Desktop connected to Cloud: the row names (and updates) this machine's own app.
-  const hidden = useStore($cloudOwnsUpdates).client
   const backend = updateTargetFor(connection) === 'backend'
 
   return useMemo(() => {
-    if (hidden) {
-      return null
-    }
-
     const apply = backend ? backendApply : clientApply
     const status = backend ? backendStatus : clientStatus
 
@@ -49,5 +41,5 @@ export function useUpdateRowLabel(): null | string {
       updateAvailable: status?.updateAvailable,
       version: backend ? status?.currentVersion : desktopVersion?.appVersion
     }).label
-  }, [backend, backendApply, backendStatus, clientApply, clientStatus, desktopVersion?.appVersion, hidden, t])
+  }, [backend, backendApply, backendStatus, clientApply, clientStatus, desktopVersion?.appVersion, t])
 }

@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { $shellChoice } from '@/store/shell-variant'
 import { type ThemeContextValue, ThemeProvider, useTheme } from '@/themes/context'
-import { nousTheme } from '@/themes/presets'
+import { blueTheme } from '@/themes/presets'
 import { installUserTheme, removeUserTheme } from '@/themes/user-themes'
 
 import { ComposerSurfaceBacking } from './composer-surface-backing'
@@ -19,7 +19,7 @@ afterEach(() => {
 
 it('keeps the normal shell across real light, dark and custom skins, with classic rollback', () => {
   $shellChoice.set(null)
-  installUserTheme({ ...nousTheme, name: customName, label: 'Custom shell test' })
+  installUserTheme({ ...blueTheme, name: customName, label: 'Custom shell test' })
   let appearance!: ThemeContextValue
 
   function Surface({ guidedChat = false }) {
@@ -33,9 +33,10 @@ it('keeps the normal shell across real light, dark and custom skins, with classi
       <Surface />
     </ThemeProvider>
   )
+
   const edge = () => view.container.querySelector('.portal-composer-edge')
 
-  for (const skin of ['nous', 'portal', customName]) {
+  for (const skin of ['blue', 'portal', customName]) {
     for (const mode of ['light', 'dark'] as const) {
       act(() => {
         appearance.setTheme(skin)

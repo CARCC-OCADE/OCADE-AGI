@@ -18,7 +18,7 @@ Plan a concrete calendar across selected social platforms. This skill owns campa
 ## When to Use
 
 - "Build next month's social calendar."
-- "Turn this launch into posts for X, LinkedIn, Instagram, and TikTok."
+- "Turn this launch into posts for X, Instagram, and TikTok."
 - "Draft and schedule a campaign."
 - "Repurpose these articles/videos into social content."
 

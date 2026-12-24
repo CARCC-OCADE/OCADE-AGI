@@ -195,7 +195,7 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
 
 # Small categories fold into a bigger tab to avoid one-field orphan tabs. Several sources
 # (models_dev, onboarding, mcp, computer_use, telemetry, plugins, doctor, runtime, session,
-# nous, telegram) currently surface a single schema field each.
+# telegram) currently surface a single schema field each.
 _CATEGORY_MERGE: dict[str, str] = {
     "privacy": "security",
     "context": "agent",
@@ -223,7 +223,6 @@ _CATEGORY_MERGE: dict[str, str] = {
     # agent tab rather than spawning a one-field orphan category.
     "runtime": "agent",
     "session": "general",
-    "nous": "agent",
     "connections": "agent",
     "auth": "security",
     # `fallback.min_switch_reset_seconds` is the only schema-surfaced fallback field.
@@ -541,21 +540,6 @@ def _resolve_assignment_credentials(model_cfg: dict, provider: str, provider_ent
         model_cfg["api_key"] = raw_key if raw_key.startswith("${") and raw_key.endswith("}") else provider_entry["api_key"]
 
 
-def _apply_nous_gateway_defaults(cfg: dict) -> list:
-    """Mirror the CLI's post-model-selection behaviour when switching main to Nous: route
-    *unconfigured* tools through the Nous Tool Gateway. Purely additive — tools with a direct
-    key or explicit backend are skipped. Failures never block saving the assignment."""
-    try:
-        from ocade_cli.nous_subscription import apply_nous_managed_defaults
-        from tools.toolsets import _get_platform_tools
-
-        enabled = _get_platform_tools(cfg, "cli", include_default_mcp_servers=False)
-        return sorted(apply_nous_managed_defaults(cfg, enabled_toolsets=enabled, force_fresh=True))
-    except Exception:
-        _log.debug("apply_nous_managed_defaults skipped", exc_info=True)
-        return []
-
-
 def _endpoint_known_to_config(cfg: dict, base_url: str) -> bool:
     """True when *base_url* is already an endpoint fact in *cfg*: the inline ``model.base_url``,
     a ``providers.<slug>`` entry, or a ``custom_providers`` row. Comparison is trailing-slash
@@ -662,7 +646,7 @@ def _prepare_main_assignment(cfg: dict, provider: str, model: str, base_url: str
 def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: str, api_key: str,
                                 prepared: "Optional[tuple[str, ModelSwitchResult]]" = None) -> dict:
     from ocade_cli.config import save_config
-    from ocade_cli.free_tier_bootstrap import reconcile_record
+    from ocade_cli.setup_record import reconcile_record
     from ocade_cli.model_assignment import (
         BARE_CUSTOM_SELECTORS, apply_main_model_assignment, entry_points_elsewhere, is_explicit_custom_endpoint,
     )
@@ -712,7 +696,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
             repoint_endpoint_key_env(cfg, result.base_url, shared_env, env_name)
 
     new_provider = provider.strip().lower()
-    gateway_tools = _apply_nous_gateway_defaults(cfg) if new_provider == "nous" else []
     # One route: a model.* key locked by the time the save runs (even after the preflight guard
     # above, or on its CAS retry) refuses the whole save instead of being omitted from it.
     with refusing_locked_omissions("model"):
@@ -728,7 +711,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
         "provider": provider,
         "model": model,
         "base_url": model_cfg.get("base_url", ""),
-        "gateway_tools": gateway_tools,
         "stale_aux": _stale_aux_pins(cfg, new_provider),
     }
 

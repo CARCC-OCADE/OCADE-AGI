@@ -3,7 +3,7 @@
  * session list: resolved descriptors straight from the backend pool, never
  * dialing. SSH sources list every pooled (connection, profile) backend: the
  * default one reads every profile through the remote aggregate, the rest serve
- * older runtimes' per-profile lists; remote/cloud sources are one shared host.
+ * older runtimes' per-profile lists; remote sources are one shared host.
  *
  * The SSH connection that IS the window's primary has no pooled default
  * backend: its registry routes reuse the primary descriptor (and named profiles

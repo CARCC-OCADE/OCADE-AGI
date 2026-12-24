@@ -25,7 +25,7 @@ from ocade_cli.dashboard_auth import (
 
 _log = logging.getLogger(__name__)
 
-# JWKS Cache-Control max-age (nous contract C7); self-hosted mirrors it.
+# JWKS Cache-Control max-age.
 JWKS_CACHE_SECONDS = 300
 # How long a failed JWKS fetch is answered from memory before the next fetch (see make_jwks_client).
 JWKS_FAILURE_BACKOFF_SECONDS = 30
@@ -260,9 +260,9 @@ def verify_jwt(
     unknown kid, expired, not yet valid, bad signature, wrong aud/iss, missing claim) is
     ``InvalidCodeError``: the token is not ours (verify_session -> None -> 401 / next
     provider). Folding "not ours" into 503 produced #94558 (opaque bearers) and #47815
-    (clock skew), and answered a Portal token minted for another client with "unreachable".
+    (clock skew), and answered a token minted for another client with "unreachable".
     A wrong aud/iss is logged with the token's and the configured values, because it is also
-    what config drift (wrong client_id / portal URL) looks like.
+    what config drift (wrong client_id / issuer URL) looks like.
     """
     import jwt  # lazy — keeps startup fast for the ungated path
 
@@ -276,7 +276,7 @@ def verify_jwt(
             options={"require": ["exp", "iat", "aud", "iss", "sub"]})
     except (jwt.InvalidAudienceError, jwt.InvalidIssuerError) as exc:
         # Raised only after the signature verified, so only a real IdP-signed token gets here:
-        # a foreign client's token, or config drift (wrong client_id / portal URL). Log it, since
+        # a foreign client's token, or config drift (wrong client_id / issuer URL). Log it, since
         # the caller only sees a 401. The re-decode is for diagnostics only; values are capped.
         unverified = jwt.decode(token, options={"verify_signature": False, "verify_exp": False})
         message = (
@@ -309,7 +309,7 @@ class NonInteractiveMixin:
 
 class JwtOAuthProvider(DashboardAuthProvider):
     """Authorization-code + PKCE provider whose session token is a JWT we verify ourselves
-    (nous: Portal access token; self-hosted: OIDC ID token). Subclasses set ``_client_id`` and
+    (self-hosted: OIDC ID token). Subclasses set ``_client_id`` and
     implement: ``_jwks_uri() -> str``; ``_claims_for(token) -> claims`` (raises
     ``InvalidCodeError`` for a token that is not ours, ``ProviderError`` for an outage or a
     provider-wide contract failure);

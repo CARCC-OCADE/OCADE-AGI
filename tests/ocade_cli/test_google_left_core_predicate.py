@@ -1,4 +1,4 @@
-"""Tests for the prepared Google (Gemini + Solstice) left-core migration predicate."""
+"""Tests for the prepared Google (Gemini) left-core migration predicate."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from ocade_cli.left_core_migration.provider_use import _GOOGLE_PROVIDERS
 
 
 @pytest.mark.parametrize("alias", _GOOGLE_PROVIDERS)
-def test_explicit_google_or_solstice_provider_selection_counts_as_in_use(tmp_path, alias):
+def test_explicit_google_provider_selection_counts_as_in_use(tmp_path, alias):
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text(f"model:\n  provider: {alias}\n", encoding="utf-8")

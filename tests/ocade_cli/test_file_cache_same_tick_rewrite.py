@@ -109,12 +109,12 @@ def audit(event, args):
 sys.addaudithook(audit)
 from agent import skill_utils
 import providers
-from ocade_cli import free_tier_bootstrap, model_switch, profiles
+from ocade_cli import setup_record, model_switch, profiles
 calls = {
     "skills": skill_utils.get_external_skills_dirs,
     "named_custom": lambda: providers._has_named_custom_provider("foo", home, "k"),
     "alias_source": model_switch._direct_alias_source_identity,
-    "free_tier": free_tier_bootstrap._config_stamp,
+    "setup_record": setup_record._config_stamp,
     "standalone": lambda: profiles.profile_is_standalone(home),
 }
 for name, call in calls.items():
@@ -159,9 +159,9 @@ from agent.safe_worker_policy import _bind_worker_config
 _bind_worker_config({"agent": {"max_turns": 3}})
 bound = keys()
 from ocade_cli.config_backend import config_cache_version
-from ocade_cli import free_tier_bootstrap
+from ocade_cli import setup_record
 print(json.dumps({"unbound": unbound, "bound": bound, "config_layer": [
-    config_cache_version(cfg)[-1], free_tier_bootstrap._config_stamp()[0][-1]]}))
+    config_cache_version(cfg)[-1], setup_record._config_stamp()[0][-1]]}))
 """
 
 

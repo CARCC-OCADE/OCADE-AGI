@@ -783,8 +783,6 @@ def _build_result_entry(
         _resets_at = result.get("failure_resets_at")
         if isinstance(_resets_at, (int, float)) and not isinstance(_resets_at, bool):
             entry["failure_resets_at"] = _resets_at
-        if isinstance(result.get("usage_limit"), dict):
-            entry["usage_limit"] = result["usage_limit"]
     elif interrupt_note:
         entry["error"] = interrupt_note
 

@@ -30,7 +30,7 @@ const defaultSignInCopy = (): SignInCopy => ({
   withProvider: provider => `Sign in with ${provider}`
 })
 
-// True when the app is pointed at a remote/cloud backend (either resolves to a
+// True when the app is pointed at a remote backend (either resolves to a
 // remote URL). Any boot failure in this shape is fixable from Settings →
 // Machines (edit URL / token / sign in) — the local Retry/Repair buttons target
 // the bundled backend and can't help. Drives the escape-hatch emphasis.
@@ -42,7 +42,7 @@ export function isRemoteConfig(config: DesktopConnectionConfig | null | undefine
   const ssh = config as DesktopConnectionConfig & { sshHost?: string }
 
   return (
-    ((config.mode === 'remote' || config.mode === 'cloud') && Boolean(config.remoteUrl)) ||
+    (config.mode === 'remote' && Boolean(config.remoteUrl)) ||
     ((config.mode as string) === 'ssh' && Boolean(ssh.sshHost))
   )
 }
@@ -143,8 +143,7 @@ function isRemoteTransportFailure(error: string | null | undefined): boolean {
 // boot error is auth-shaped (connected-but-expired, see isRemoteReauthError), or
 // when the session isn't connected and the failure is not a timeout/transport
 // fault. Only re-establishing the remote session fixes it; the local
-// Retry/Repair buttons can't. 'cloud' counts as remote (it resolves to a remote
-// oauth backend), so a lapsed cloud session is the same failure.
+// Retry/Repair buttons can't.
 export function isRemoteReauthFailure(
   config: DesktopConnectionConfig | null | undefined,
   error?: string | null

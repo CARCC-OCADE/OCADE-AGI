@@ -1,7 +1,7 @@
 import { ocadeApi, profileScoped } from './client'
 
-// Web access: turn on the Webapp the gateway on THIS machine serves, for other devices, behind Nous
-// sign-in. The backend owns every fact here; the pane renders /status and asks for changes.
+// Web access: turn on the Webapp the gateway on THIS machine serves, for other devices, behind the
+// dashboard sign-in. The backend owns every fact here; the pane renders /status and asks for changes.
 
 export type WebAccessMode = 'lan' | 'public'
 
@@ -20,7 +20,6 @@ export interface WebAccessStatus {
   lan_address: null | string
   /** Who the configured web app serves; `local` is a loopback bind, reachable from this computer only. */
   mode: 'local' | null | WebAccessMode
-  nous_signed_in: boolean
   port: number
   public_url: string
   /** The newest restart of this gateway exited without replacing it; `pid` is the `restart_pid` that
@@ -36,7 +35,7 @@ export interface WebAccessStatus {
  *  config, also after the Start's request has answered. Building the bundle can take minutes. */
 export interface WebAccessStartProgress {
   started_at: number
-  step: 'building' | 'preparing' | 'registering' | 'restarting'
+  step: 'building' | 'preparing' | 'restarting'
 }
 
 /** Start/stop save the config and restart the gateway; a refused restart keeps the config.

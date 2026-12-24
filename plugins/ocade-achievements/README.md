@@ -1,6 +1,6 @@
 # OCADE Achievements
 
-> **Bundled with OCADE.** Originally authored by @PCinkusz at  — vendored into `plugins/ocade-achievements/` so it ships with the dashboard out-of-the-box and stays in lockstep with OCADE feature changes. Upstream repo remains the staging ground for new badges and UI iteration.
+> **Bundled with OCADE.** Originally authored by @PCinkusz, vendored into `plugins/ocade-achievements/` so it ships with the dashboard out-of-the-box and stays in lockstep with OCADE feature changes.
 >
 > When OCADE is installed via the install script or cloned from source, this plugin auto-registers as a dashboard tab on first `ocade dashboard` launch. No separate install step. See [Built-in Plugins → ocade-achievements](../../website/docs/user-guide/features/built-in-plugins.md) in the main docs.
 
@@ -12,7 +12,7 @@ The screenshots use temporary demo tier data to show the full visual range. The 
 
 > **Update notice (2026-04-29):** If you installed this plugin before today, update to the latest version. The achievements scan path was refactored for much faster warm loads (snapshot cache + incremental checkpoint scan).
 >
-> **Share cards (2026-05-04, vendored in ocade v0.4.0):** Unlocked achievement cards now have a "Share" button that renders a 1200×630 PNG share card (client-side canvas, no backend, no network) with Download + Copy-to-clipboard actions. Fits X/Twitter, Discord, LinkedIn, Bluesky link-preview dimensions.
+> **Share cards (2026-05-04, vendored in ocade v0.4.0):** Unlocked achievement cards now have a "Share" button that renders a 1200×630 PNG share card (client-side canvas, no backend, no network) with Download + Copy-to-clipboard actions. Fits X/Twitter, Discord, Bluesky link-preview dimensions.
 
 ## What it does
 
@@ -58,20 +58,9 @@ Version `0.2.x` expands the catalog to 60+ achievements, including model/provide
 
 ## Install
 
-Clone into your OCADE plugins directory:
+The plugin ships with OCADE; nothing to install.
 
-```bash
-git clone https://github.com/PCinkusz/hermes-achievements ~/.ocade/plugins/ocade-achievements
-```
-
-For local development, keep the repo elsewhere and symlink it:
-
-```bash
-git clone https://github.com/PCinkusz/hermes-achievements ~/ocade-achievements
-ln -s ~/ocade-achievements ~/.ocade/plugins/ocade-achievements
-```
-
-Then rescan dashboard plugins:
+To reload it after editing its files, rescan dashboard plugins:
 
 ```bash
 curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
@@ -81,29 +70,7 @@ If backend API routes 404, restart `ocade dashboard`; plugin APIs are mounted at
 
 ## Updating
 
-If you installed with git:
-
-```bash
-cd ~/.ocade/plugins/ocade-achievements
-git pull --ff-only
-curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
-```
-
-If the update changes backend routes or `plugin_api.py`, restart `ocade dashboard` after pulling.
-
-As of 2026-04-29, updating is strongly recommended because scan performance changed significantly:
-- removed duplicate `/overview` scan path
-- added cached `/achievements` snapshot
-- added incremental checkpoint reuse for unchanged sessions
-
-Achievement unlock state is stored locally in `state.json` and is not overwritten by git updates. New achievements are evaluated from your existing OCADE session history. Achievement IDs are stable and should not be renamed casually because they are the unlock-state keys.
-
-Releases are tagged in git, for example:
-
-```bash
-git fetch --tags
-git checkout v0.2.0
-```
+`ocade update` updates the plugin with the rest of OCADE.
 
 ## Files
 

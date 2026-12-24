@@ -5,7 +5,7 @@ import { detectDevice, MOBILE_PLATFORMS } from './detect.js'
 import * as offline from './offline.js'
 import { icon } from './icons.js'
 import { render as markdown } from './markdown.js'
-import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
+import { accountStore, autoTitle, files, prefs, setPref, wipeWork } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
@@ -23,6 +23,15 @@ import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
 import { ownerPage } from './owner.js'
 import { renderFormPanel, reopenFormPanel } from './formpanel.js'
+import { connectFlow } from './connect.js'
+import { isInstalled, mountInstallButton } from './install.js'
+import { watchRelease } from './release.js'
+import { activityPage, permissionsPage, skillsPage, speedCard } from './control-pages.js'
+import { isAction } from './device-actions.js'
+import { startSync, syncOn } from './sync.js'
+import { watchCrashes } from './crash.js'
+import { mountVoice, spoken } from './voice.js'
+import { addPlace, placeOf } from './nearby.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -46,8 +55,8 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
-export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, copyLink, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
+  loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -87,7 +96,18 @@ $('#theme-toggle').onclick = () => {
   setPref('theme', dark ? 'light' : 'dark')
   applyPrefs()
 }
-const ready = () => $('#boot').classList.add('done')
+// The opening animation plays once per device, in the installed app only, and never with reduced motion.
+const INTRO_MS = 1100
+const intro = isInstalled() && !localStorage.getItem('ocade.intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches && prefs().reduceMotion !== 'reduce'
+if (intro) {
+  localStorage.setItem('ocade.intro', '1')
+  $('#boot').classList.add('intro')
+}
+const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
+for (const node of document.querySelectorAll('[data-install]')) mountInstallButton(node, say)
+
+// Safari sends the Enter that only accepts a Hindi, Japanese or Chinese suggestion as a plain Enter (key code 229).
+addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.stopImmediatePropagation() }, true)
 
 // ---------- feedback ----------
 let noticeTimer
@@ -102,22 +122,25 @@ function say(text, action) {
 addEventListener('ocade:quota', () => say('This browser is out of storage space. Delete old chats or files in Settings → Data controls.'))
 
 /** Confirm or prompt in a dialog. Resolves true / the entered text, or null when cancelled. */
-function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text' }) {
+/** `long` asks for a text of any length, with its line breaks, instead of one line. */
+function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text', long = false }) {
   const d = $('#ask-dialog')
   $('#ask-title').textContent = title
   $('#ask-text').textContent = text
   $('#ask-text').hidden = !text
   $('#ask-ok').textContent = ok
   $('#ask-ok').className = 'btn ' + (danger ? 'danger solid' : 'primary')
+  if (long !== ($('#ask-input').tagName === 'TEXTAREA')) $('#ask-input').replaceWith(long ? el('textarea', { id: 'ask-input', rows: 8 }) : el('input', { id: 'ask-input' }))
+  $('#ask-input').maxLength = long ? 400000 : 300
   $('#ask-input').hidden = $('#ask-label').hidden = !input
   $('#ask-label').textContent = input || ''
   $('#ask-input').value = value
-  $('#ask-input').type = type
+  if (!long) $('#ask-input').type = type
   $('#ask-input').required = Boolean(input)
   d.showModal()
   if (input) $('#ask-input').select()
   // Enter confirms. Implicit form submission would pick the first button, which is Cancel.
-  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
+  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !long && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
   return new Promise(resolve => {
     d.onclose = () => resolve(d.returnValue === 'ok' ? (input ? $('#ask-input').value.trim() || null : true) : null)
     d.returnValue = ''
@@ -142,7 +165,8 @@ function openMenu(anchor, items) {
   menu.style.top = (box.bottom + height + 8 > innerHeight ? Math.max(8, box.top - height - 4) : box.bottom + 4) + 'px'
   anchor.setAttribute('aria-expanded', 'true')
   menu.anchor = anchor
-  menu.querySelector('[role=menuitem]:not(:disabled)')?.focus()
+  menu.tabIndex = -1
+  ;(menu.querySelector('[role=menuitem]:not(:disabled)') || menu).focus()
 }
 function closeMenu() {
   const menu = $('#menu')
@@ -164,6 +188,12 @@ $('#menu').onkeydown = e => {
 }
 addEventListener('pointerdown', e => !$('#menu').contains(e.target) && !$('#menu').anchor?.contains(e.target) && closeMenu())
 
+/** Safari copies only straight after a tap. A link that had to be fetched first is then offered with its own button. */
+async function copyLink(url, action) {
+  const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false)
+  if (copied) say('Link copied: ' + url, action)
+  else say('Your link is ready: ' + url, { label: 'Copy link', run: () => copy(url) })
+}
 async function copy(text, button) {
   try {
     await navigator.clipboard.writeText(text)
@@ -190,7 +220,7 @@ async function api(route, body, signal) {
     body: JSON.stringify(body)
   })
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status })
+  if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status, data })
   return data
 }
 // Interface language: translated on this device when the browser can, else online once and cached.
@@ -198,12 +228,24 @@ const translateOnline = body => (state.session && navigator.onLine ? api('transl
 function applyLanguage() {
   return setLanguage(prefs().uiLang || 'en', translateOnline)
 }
-function applyNetwork() {
+function showNetwork() {
   const on = navigator.onLine
   document.body.classList.toggle('is-offline', !on)
   $('#net').textContent = !on ? 'Offline' : state.session ? 'Online' : 'Offline account'
-  route()
+  $('#net-gate').hidden = on || !['online', 'control'].includes(state.route.view)
 }
+/** The connection came or went: what is on screen stays, with everything typed into it. Only what depends on it changes. */
+function applyNetwork() {
+  showNetwork()
+  if (!state.account) return
+  if (state.route.view in MODES) {
+    for (const m of state.conv?.messages || []) if (!$(`#messages [data-id="${m.id}"] .edit-box`)) rerender(state.conv, m)
+    refreshOffline()
+    updateComposer()
+  } else if (!(state.route.view in STUDIOS) && !typed) route()
+}
+let typed = false // something was entered on the page on screen
+$('#page').addEventListener('input', () => { typed = true })
 addEventListener('online', applyNetwork)
 addEventListener('offline', applyNetwork)
 
@@ -218,6 +260,17 @@ export function forget(id) {
   localStorage.setItem('ocade.accounts', JSON.stringify(knownAccounts().filter(a => a.id !== id)))
   return accountStore(id).wipe()
 }
+/** Everything of the person on screen. An open document or project is left first: it saves itself on the way out. */
+async function clearBrowser() {
+  if (!(state.route.view in MODES)) {
+    const left = new Promise(resolve => addEventListener('hashchange', resolve, { once: true }))
+    location.hash = '#/online'
+    await left
+  }
+  await forget(state.account.id)
+  await wipeWork()
+}
+ctx.clearBrowser = clearBrowser
 ctx.knownAccounts = knownAccounts
 ctx.forget = forget
 
@@ -227,6 +280,10 @@ function showLogin() {
   $('#app').hidden = true
   $('#login').hidden = false
   $('#login-offline').hidden = navigator.onLine
+  if (sessionStorage.getItem('ocade.ended')) {
+    sessionStorage.removeItem('ocade.ended')
+    say('This device was signed out from another device.')
+  }
 }
 $('#google').onclick = async () => {
   if (!navigator.onLine) return say('Connect to the internet to sign in.')
@@ -243,6 +300,9 @@ $('#use-password').onclick = () => {
   $('#use-password').textContent = on ? 'Email me a code instead' : 'Use a password instead'
   ;(on ? $('#password') : $('#email')).focus()
 }
+/** Only a refusal by the server is the person's mistake; anything else is ours or the connection's. */
+const signInProblem = (error, refused) => error.status === 429 ? 'Too many tries. Wait a minute and try again.'
+  : !error.status || error.status >= 500 ? 'OCADE could not be reached. Check your connection and try again in a moment.' : refused
 $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
@@ -251,7 +311,7 @@ $('#email-form').onsubmit = async e => {
     const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
     $('#send-code').disabled = false
     $('#password').value = ''
-    if (error) say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
+    if (error) say(signInProblem(error, 'That email and password did not match. Use an email code if you have not set a password.'))
     return
   }
   $('#send-code').disabled = true
@@ -262,7 +322,7 @@ $('#email-form').onsubmit = async e => {
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   $('#send-code').disabled = false
   $('#send-code').textContent = 'Email me a code'
-  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : 'We could not send a code. Check the address and try again.')
+  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : signInProblem(error, 'We could not send a code. Check the address and try again.'))
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))
   $('#code-form').hidden = false
@@ -272,17 +332,27 @@ $('#email-form').onsubmit = async e => {
 $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
+  const button = $('#code-form button')
+  button.disabled = true
+  button.textContent = 'Checking…'
   const { error } = await sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' })
-  if (error) say('That code did not match or has expired. Request a new one.')
+  button.disabled = false
+  button.textContent = 'Verify and sign in'
+  if (error) say(signInProblem(error, 'That code did not match or has expired. Request a new one.'))
 }
 
 // Full-page workspaces beside the chats, each its own module.
+// Full-page views around OCADE Control: (page, ctx, id).
+const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
+// Links that do something once instead of showing a page: app shortcuts, shares and notifications.
+const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
 const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
 
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
-  const [view = 'online', id = ''] = path.split('/').map(decodeURIComponent)
+  // A link cut in the middle of a %-code cannot be decoded: it is then an address that leads nowhere, not a crash.
+  const [view = 'online', id = ''] = path.split('/').map(part => { try { return decodeURIComponent(part) } catch { return part } })
   return { view: view || 'online', id, query }
 }
 function go(hash) {
@@ -295,15 +365,16 @@ function route() {
   if (!state.account) return
   const r = (state.route = parse())
   const chat = r.view in MODES
-  if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['explore', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
+  if (Object.hasOwn(ONCE, r.view)) return void ONCE[r.view](r.id)
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
-  $('#net-gate').hidden = navigator.onLine || !['online', 'control'].includes(r.view)
+  showNetwork()
+  typed = false
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
   if (chat) {
     state.mode = r.view
@@ -323,11 +394,18 @@ function route() {
       $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
       $('#page').replaceChildren()
       STUDIOS[r.view]($('#page'), ctx, r.query)
+    } else if (CONTROL_PAGES[r.view]) {
+      const inner = el('div', { className: 'page-in' })
+      $('#page').replaceChildren(inner)
+      CONTROL_PAGES[r.view](inner, ctx, r.id)
     } else renderPage($('#page'), r, ctx)
   }
   renderHistory()
   renderAgentsBar()
 }
+
+/** Smooth scrolling, unless the person or their system asked for less movement. */
+const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
 function toggleSidebar(force) {
@@ -337,6 +415,7 @@ function toggleSidebar(force) {
     shell.classList.toggle('drawer', open)
     $('.scrim').hidden = !open
     if (open) $('#sidebar a[aria-current], #new-chat').focus()
+    else if ($('#sidebar').contains(document.activeElement)) $('.topbar [data-action=toggle-sidebar]')?.focus()
   } else {
     setPref('sidebar', force ?? !prefs().sidebar)
     applyPrefs()
@@ -347,6 +426,7 @@ $$('[data-action=toggle-sidebar]').forEach(b => (b.onclick = () => toggleSidebar
 $('#sidebar').addEventListener('click', e => {
   if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
 })
+$('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#history-filter').oninput = () => renderHistory()
@@ -358,6 +438,8 @@ $('#profile').onclick = e =>
     { text: 'Keyboard shortcuts', icon: 'apps', run: () => go('#/settings/shortcuts') },
     { text: 'Help and support', icon: 'link', run: () => go('#/settings/help') },
     state.staff && { text: 'Owner dashboard', icon: 'chart', run: () => go('#/admin') },
+    { text: 'OCADE home page', icon: 'link', href: '/' },
+    { text: 'Invest in OCADE', icon: 'chart', href: '/#invest' },
     { text: 'Take the tour', icon: 'spark', run: () => startTour(ctx) },
     '-',
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
@@ -374,6 +456,8 @@ function useRecipe(goal) {
   go('#/control')
 }
 function newChat(mode = state.route.view in MODES ? state.route.view : state.store?.settings().defaultMode || 'online') {
+  // From another page the message box appears only once the address has changed.
+  if ($('#chat-view').hidden) addEventListener('hashchange', () => $('#prompt').focus(), { once: true })
   go('#/' + mode)
   $('#prompt').focus()
 }
@@ -462,9 +546,8 @@ async function shareConversation(c) {
   try {
     const { id } = await api('share', { title: c.title, messages: c.messages.filter(m => m.text && m.state !== 'error').map(m => ({ role: m.role, text: m.text })) })
     const url = location.origin + '/s/' + id
-    await navigator.clipboard?.writeText(url).catch(() => {})
+    await copyLink(url, { label: 'Open', run: () => open(url, '_blank', 'noopener') })
     if (navigator.share && device === 'phone') navigator.share({ title: c.title, url }).catch(() => {})
-    say('Link copied: ' + url, { label: 'Open', run: () => open(url, '_blank', 'noopener') })
   } catch (e) {
     say(ERRORS[e.message]?.() || 'The link could not be created. Try again.')
   }
@@ -472,23 +555,19 @@ async function shareConversation(c) {
 
 // ---------- conversation view ----------
 const SUGGEST = {
-  // [label, what goes in the box] or [label, '#/route']: each starter shows what OCADE is for.
-  online: [
-    ['Help me fix a bug in my code', 'Help me find and fix a bug. Here is the code and the error message:\n\n'],
-    ['Summarise research on a topic', 'Summarise the current research on this topic, with the key findings and open questions: '],
-    ['Plan a project with milestones', 'Plan this project for me as milestones with tasks, risks and a first step: '],
-    ['Computer control (preview)', '#/control']
-  ],
+  online: ['Explain a concept simply', 'Draft a polite follow-up email', 'Summarise a long text I paste', 'Plan a week of meals on a budget'],
   offline: ['Describe an image I attach', 'Rewrite this paragraph more clearly', 'Brainstorm names for a project', 'Explain an error message'],
   control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode', 'Take a screenshot of my screen']
 }
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
+  const open = conv && conv === state.conv
+  flushDraft()
   state.conv = conv
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
-  showModel()
+  $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
   $('#device').hidden = $('#perm').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
@@ -503,35 +582,34 @@ function openConversation(conv) {
       ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
   }
   renderEmpty()
-  renderThread()
+  renderThread(open)
   restoreDraft()
   renderAttachments()
   refreshOffline()
   updateComposer()
   if (mode === 'control') renderDeviceSelect()
 }
+/** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
+const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
 function renderEmpty() {
   const mode = state.mode
   const show = !state.conv?.messages.length && !(mode === 'offline' && !state.offlineReady)
-  const temporary = mode !== 'control' && (state.temporary || state.conv?.temporary)
+  const temporary = mode !== 'control' && isTemporary()
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     mode === 'control' && !state.devices.length ? el('p', { className: 'muted' }, 'Pair a computer or phone first. ', el('a', { href: '#/devices', textContent: 'Connect a device' })) : '',
-    el('div', { className: 'suggest' }, ...SUGGEST[mode].map(item => {
-      const [label, value] = Array.isArray(item) ? item : [item, item]
-      return el('button', { type: 'button', textContent: label, onclick: () => {
-        if (value.startsWith('#/')) return go(value)
-        $('#prompt').value = value; autosize(); $('#prompt').focus()
-      } })
-    }))] : []))
+    el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
 }
 
 const LONG = 2400
-function renderThread() {
+/** `stay`: something changed in the chat being read, so the reader's place is kept instead of jumping to the end. */
+function renderThread(stay = false) {
   const conv = state.conv
   const thread = $('#messages')
+  const at = scroller.scrollTop
   thread.replaceChildren(...(conv?.messages || []).map((m, i) => messageNode(conv, m, i)))
-  scrollToEnd(false)
+  if (stay && !pinned) scroller.scrollTop = at
+  else scrollToEnd(false)
 }
 function rerender(conv, m) {
   if (state.conv?.id !== conv.id) return renderHistory()
@@ -547,11 +625,12 @@ function messageNode(conv, m, index) {
   const body = el('div', { className: 'body' })
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
+  else if (m.approve) body.append(approvalCard(m.approve))
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
-  if (m.state === 'error') body.append(el('div', { className: 'error-row', role: 'alert' }, el('p', { textContent: m.error || 'OCADE could not answer.' }),
-    el('button', { type: 'button', className: 'btn small', textContent: 'Retry', disabled: needsNet(conv.mode) && !navigator.onLine, onclick: () => regenerate(conv, m) })))
+  if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
@@ -587,6 +666,8 @@ function messageActions(conv, m, index) {
   if (m.role === 'user') {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
     if (conv.mode !== 'control') add('edit', 'Edit', () => editMessage(conv, m))
+    // The browser was closed before the answer came: the question is still here, so it can be asked again.
+    if (last && conv.mode !== 'control' && !state.busy.has(conv.id)) add('refresh', 'Retry' + why, () => { if (!state.busy.has(conv.id)) reply(conv) }, { disabled: netless })
   } else if (m.taskId) {
     add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
@@ -599,7 +680,7 @@ function messageActions(conv, m, index) {
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
   add('more', 'More actions', e => openMenu(e.currentTarget, [
     m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
+    m.role === 'assistant' && !m.taskId && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
@@ -640,7 +721,7 @@ function readAloud(text, button) {
     speechSynthesis.cancel()
     return
   }
-  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
+  const u = spoken(text)
   u.lang = document.documentElement.lang
   button.setAttribute('aria-pressed', 'true')
   u.onend = u.onerror = () => button.setAttribute('aria-pressed', 'false')
@@ -650,8 +731,8 @@ function deleteMessage(conv, m) {
   const at = conv.messages.indexOf(m)
   conv.messages.splice(at, 1)
   state.store.save()
-  renderThread()
-  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread() } })
+  renderThread(true)
+  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread(true) } })
 }
 function editMessage(conv, m) {
   const node = $(`#messages [data-id="${m.id}"]`)
@@ -661,10 +742,16 @@ function editMessage(conv, m) {
     later ? el('p', { className: 'muted', textContent: 'Sending replaces the replies below. Use Branch from here to keep them.' }) : '',
     el('div', { className: 'row end' },
       el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => rerender(conv, m) }),
-      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: () => {
+      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: async e => {
+        const button = e.currentTarget
         const text = area.value.trim()
         if (!text) return
         if (needsNet(conv.mode) && !navigator.onLine) return say('You are offline. Connect to send, or use offline chat.')
+        // The answer to the old wording ends first: two at once would write into the same chat.
+        button.disabled = true // a second press while the old answer ends must not ask twice
+        const running = state.busy.get(conv.id)
+        running?.controller.abort()
+        await running?.done
         m.text = text
         m.at = Date.now()
         conv.messages.splice(conv.messages.indexOf(m) + 1)
@@ -682,11 +769,19 @@ function editMessage(conv, m) {
   node.replaceChildren(box)
   area.focus()
 }
-function regenerate(conv, m) {
+/** The old answer is replaced only by a new one: when that fails or is stopped before a word, the old one comes back. */
+async function regenerate(conv, m) {
   conv.messages.splice(conv.messages.indexOf(m))
-  state.store.save()
   renderThread()
-  reply(conv)
+  const fresh = await reply(conv)
+  if (m.state === 'error' || !m.text || (fresh.state !== 'error' && fresh.text)) return
+  delete m.failed
+  if (fresh.state === 'error') m.failed = fresh.error
+  const at = conv.messages.indexOf(fresh)
+  if (at < 0) return
+  conv.messages[at] = m
+  state.store.save()
+  if (state.conv === conv) renderThread()
 }
 function continueReply(conv, m) {
   reply(conv, m)
@@ -722,7 +817,7 @@ function preface(mode) {
   }
   return parts.length ? `[Context from my OCADE settings — use it when relevant, do not repeat it.]\n${parts.join('\n')}\n\n` : ''
 }
-const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text)
+const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text) + placeOf(m)
 // After /compact, only the messages since the summary are sent; the summary stands in for the rest.
 const liveMessages = conv => conv.messages.slice(conv.compactAt || 0)
 
@@ -742,7 +837,7 @@ function contextUsed(conv) {
 function renderContext() {
   const pct = contextUsed(state.conv)
   const node = $('#context')
-  node.hidden = !state.conv || state.mode === 'control' || pct < 1
+  node.hidden = !state.conv || state.mode === 'control'
   node.textContent = pct < 1 ? '' : pct + '%'
   node.title = `Context used: about ${pct}% of the model's window. Type /compact to summarise.`
   node.style.setProperty('--p', pct)
@@ -766,40 +861,95 @@ async function compact(conv = state.conv) {
   }
 }
 
+/** Shows what a plugin is about to do inside the answer, and resolves to true (allow) or false. */
+function approval(conv, m, actions, signal) {
+  return new Promise((resolve, reject) => {
+    const done = allow => {
+      signal.removeEventListener('abort', stop)
+      delete m.approve
+      m.activity = allow ? 'Working in ' + actions[0].server : 'Thinking'
+      rerender(conv, m)
+      resolve(allow)
+    }
+    const stop = () => {
+      delete m.approve
+      reject(new DOMException('Stopped', 'AbortError'))
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    // Kept off the stored conversation: a reload ends the wait, so nothing can be allowed later by accident.
+    Object.defineProperty(m, 'approve', { value: { actions, done }, configurable: true, enumerable: false })
+    rerender(conv, m)
+    scrollToEnd()
+  })
+}
+function approvalCard({ actions, done }) {
+  return el('div', { className: 'approve', role: 'group', ariaLabel: 'Permission needed' },
+    ...actions.map(a => el('div', {}, el('strong', { textContent: `${a.server} wants to: ${a.title}` }), a.args !== '{}' ? el('pre', { textContent: a.args }) : '')),
+    el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small primary', textContent: 'Allow', onclick: () => done(true) }),
+      el('button', { type: 'button', className: 'btn small', textContent: 'Don\'t allow', onclick: () => done(false) })))
+}
+
 async function send(text) {
   const mode = state.mode
-  if (state.busy.has(state.conv?.id)) return
+  if (state.busy.has(state.conv?.id) || state.storing) return
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
-  const attached = state.attachments
+  const attached = [...state.attachments]
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
+  const from = draftKey()
+  const temporary = isTemporary()
   let conv = state.conv
+  let stored = []
+  if (attached.length) {
+    state.storing = true // storing takes a moment: a second Enter must not send the message again
+    try {
+      stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, temporary ? 'temporary' : 'chat')))
+    } catch {
+      return say('This browser has no room for the attached files. Your message is still here. Delete old files on the Files page and send again.')
+    } finally {
+      state.storing = false
+    }
+  }
+  // Another chat may have been opened meanwhile; the message still goes to the chat it was written in.
+  const here = state.conv === conv && state.route.view === mode
   if (!conv) {
-    conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
-    state.conv = conv
-    history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    conv = state.store.create(mode, temporary ? { temporary: true } : {})
+    if (here) {
+      state.conv = conv
+      history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    }
   }
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (attached.length) {
-    const stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
-    const texts = attached.filter(a => a.text != null).map(a => `[Attached file: ${a.file.name}]\n\`\`\`\n${a.text}\n\`\`\``)
-    if (texts.length) message.context = texts.join('\n\n').slice(0, 60000)
+    // One message carries 60,000 characters of files. Short files go whole; long ones share what is left.
+    const texts = attached.filter(a => a.text != null)
+    let left = 60_000
+    const room = new Map([...texts].sort((a, b) => a.text.length - b.text.length).map((a, i) => {
+      const part = Math.min(a.text.length, Math.floor(left / (texts.length - i)))
+      left -= part
+      return [a, part]
+    }))
+    const cut = texts.filter(a => room.get(a) < a.text.length)
+    if (texts.length) message.context = texts.map(a => `[Attached file: ${a.file.name}${cut.includes(a) ? ', only its beginning' : ''}]\n\`\`\`\n${a.text.slice(0, room.get(a))}\n\`\`\``).join('\n\n')
+    if (cut.length) say(`Too long for one message: only the beginning of ${cut.map(a => a.file.name).join(', ')} was sent.`)
   }
   conv.messages.push(message)
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
-  state.attachments = []
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  state.store.setDraft(draftKey(), '')
-  autosize()
-  renderAttachments()
-  openConversation(conv)
+  for (const a of attached) URL.revokeObjectURL(a.url)
+  state.attachments = state.attachments.filter(a => !attached.includes(a))
+  if (here) {
+    promptSent(from)
+    pinned = true // the sent message is what the person wants to see
+    openConversation(conv)
+  } else state.store.setDraft(from, '')
   renderHistory()
-  reply(conv)
+  if (mode === 'online') await addPlace(message)
+  // Asking for the place can take a while; a message sent meanwhile, or Retry, may have brought the answer already.
+  if (!state.busy.has(conv.id) && conv.messages.at(-1)?.role === 'user') reply(conv)
 }
 
 /** Writes the next assistant message, or extends `cont` when continuing a cut-off answer. */
@@ -808,7 +958,10 @@ async function reply(conv, cont) {
   if (!cont) conv.messages.push(m)
   delete m.state
   const controller = new AbortController()
-  state.busy.set(conv.id, { messageId: m.id, controller })
+  let late = false
+  let ended
+  state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
+  if (!cont && conv.messages.length > 1) rerender(conv, conv.messages.at(-2)) // no longer unanswered: its Retry goes
   rerender(conv, m)
   updateComposer()
   renderHistory()
@@ -831,11 +984,23 @@ async function reply(conv, cont) {
     if (conv.mode === 'online') {
       const search = prefs().webSearch === true
       if (search) m.activity = 'Searching the web'
-      const { text, activity, sources } = await api('chat', { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
+      const ask = { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }
+      // No answer in this time means none will come; the wait for a person's Allow does not count.
+      const answered = async body => {
+        const limit = setTimeout(() => { late = true; controller.abort() }, 170_000)
+        try { return await api('chat', body, controller.signal) } finally { clearTimeout(limit) }
+      }
+      let answer = await answered(ask)
+      // A plugin wants to change something: the chat waits here until the person decides.
+      while (answer.approve) {
+        const allow = await approval(conv, m, answer.approve, controller.signal)
+        answer = await answered({ ...ask, resume: answer.resume, allow })
+      }
+      const { text, activity, sources } = answer
       if (activity?.length) m.activity = activity.join(' · ')
       if (sources?.length) m.sources = sources
+      m.text = cont ? before + text : text || '(No answer)'
       refreshUsage()
-      await reveal(conv, m, cont ? before : '', text || '(No answer)', controller.signal)
     } else {
       const lastUser = [...history].reverse().find(x => x.role === 'user')
       const img = lastUser?.files?.find(f => f.type.startsWith('image/'))
@@ -853,12 +1018,12 @@ async function reply(conv, cont) {
     }
     m.at = Date.now()
   } catch (error) {
-    if (error.name === 'AbortError') {
+    if (error.name === 'AbortError' && !late) {
       m.state = 'stopped'
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
+      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
             : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
@@ -872,40 +1037,48 @@ async function reply(conv, cont) {
     renderHistory()
     scrollToEnd()
     if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
-    else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(ocadeVoice(new SpeechSynthesisUtterance(m.text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))))
+    else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(spoken(m.text))
+    ended()
   }
+  return m
 }
 function stop() {
   state.busy.get(state.conv?.id)?.controller.abort()
-}
-/** Writes an online answer in word by word, as a streamed reply would arrive; Stop keeps what is shown. */
-async function reveal(conv, m, before, text, signal) {
-  const words = text.split(/(?<=\s)/)
-  if (words.length < 12 || matchMedia('(prefers-reduced-motion: reduce)').matches) return void (m.text = before + text)
-  const step = Math.max(1, Math.ceil(words.length / 45))
-  for (let i = step; i < words.length + step; i += step) {
-    if (signal.aborted) {
-      m.state = 'stopped'
-      return
-    }
-    m.text = before + words.slice(0, i).join('')
-    rerender(conv, m)
-    scrollToEnd()
-    await new Promise(r => setTimeout(r, 28))
-  }
-  m.text = before + text
 }
 
 // ---------- OCADE Control ----------
 const STATUS = { queued: ['Waiting for device', 'run'], running: ['Working', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], cancelled: ['Stopped', ''] }
 const taskSummary = t => (t ? t.result || STATUS[t.status]?.[0] || '' : '')
-async function sendTask(goal) {
+let sending = false // a task on its way to the server; until it is there, nothing sends it a second time
+/** `again`: the app limit of the task that is repeated; without it, the apps picked in the message box. */
+async function sendTask(goal, again) {
+  if (sending) return
+  sending = true
+  updateComposer()
+  try {
+    await startTask(goal, again)
+  } finally {
+    sending = false
+    updateComposer()
+  }
+}
+async function startTask(goal, again) {
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
-  if (!target) return say('Pair a computer or phone first, then choose it here.')
+  if (goal.length > 4000) return say(`A task can have up to 4,000 characters. This one has ${goal.length.toLocaleString()}. Shorten it and send again.`)
+  if (deviceId === ALL) {
+    if (mentions.scope()) return say('A task that may use only some apps works on one device. Choose the device, or remove the apps.')
+    const blocked = new Set(state.store.settings().blocked)
+    const phone = state.devices.find(d => ctx.deviceIsPhone(d) && !blocked.has(d.id))
+    if (phone && state.store.settings().confirmPhone &&
+      !(await ask({ title: 'Send this task to ' + phone.name + ' too?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
+    return sendToAll(goal)
+  }
+  if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
+  const from = draftKey()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create('control', { deviceId })
@@ -913,24 +1086,88 @@ async function sendTask(goal) {
     history.replaceState(null, '', `#/control/${conv.id}`)
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
-  const scope = mentions.scope()
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
+  const scope = again === undefined ? mentions.scope() : again
+  if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
+  const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
-  mentions.reset()
+  if (again === undefined) {
+    mentions.reset()
+    state.store.setDraft('apps.' + from, '')
+  }
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  state.store.setDraft(draftKey(), '')
-  autosize()
+  promptSent(from)
+  pinned = true
   openConversation(conv)
   renderHistory()
   scrollToEnd()
 }
+/** One task on the computer and phones together: the server splits it, and each device starts when it can. */
+async function sendToAll(goal) {
+  const blocked = new Set(state.store.settings().blocked)
+  let r
+  try {
+    r = await api('group', { goal, devices: state.devices.filter(d => !blocked.has(d.id)).map(d => d.id).slice(0, 6), permission: prefs().permission, max_calls: prefs().maxCalls, background: prefs().background === true })
+  } catch (e) {
+    return say(ERRORS[e.message]?.() || 'The task could not be split between your devices. Try again, or choose one device.')
+  }
+  refreshUsage()
+  const from = draftKey()
+  const conv = state.conv || state.store.create('control', { deviceId: ALL })
+  state.conv = conv
+  history.replaceState(null, '', `#/control/${conv.id}`)
+  conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() })
+  for (const t of r.tasks) {
+    state.tasks.set(t.id, t)
+    conv.messages.push({ id: crypto.randomUUID(), role: 'assistant', text: '', taskId: t.id, deviceId: t.device_id, part: t.goal, at: Date.now() })
+  }
+  if (conv.titleAuto) conv.title = autoTitle(goal)
+  state.store.touch(conv.id)
+  promptSent(from)
+  pinned = true
+  openConversation(conv)
+  renderHistory()
+  scrollToEnd()
+}
+/** The panic button: every task on every device, from anywhere in the app or the Stop shortcut. */
+async function stopEverything() {
+  if (location.hash.startsWith('#/stop')) history.replaceState(null, '', '#/control')
+  const { data, error } = await sb.rpc('ocade_app_stop_all')
+  say(error ? 'Could not reach OCADE. Press Ctrl+Alt+Q on the computer, or Stop in the OCADE bubble on the phone.' : data ? `Stopped ${data} ${data === 1 ? 'task' : 'tasks'} on all your devices.` : 'Nothing was running.')
+  if (state.store) route()
+  loadTasks()
+}
+/** "Share to OCADE" from another app: what was shared is waiting in this browser's cache (sw.js). */
+async function takeShare() {
+  history.replaceState(null, '', '#/online')
+  route()
+  const inbox = await caches.open('share-inbox')
+  const note = await (await inbox.match('/share-inbox/text'))?.json()
+  if (!note) return
+  if (note.text) {
+    $('#prompt').value = note.text
+    autosize()
+    saveDraft()
+  }
+  const list = await Promise.all(note.files.map(async (f, i) => new File([await (await inbox.match('/share-inbox/' + i)).blob()], f.name, { type: f.type })))
+  await caches.delete('share-inbox')
+  if (list.length) await attach(list)
+  $('#prompt').focus()
+}
+/** A pressed notification opens the chat the task belongs to, and its question when it has one. */
+async function openTask(id) {
+  const conv = state.store.list('control').find(c => c.messages.some(m => m.taskId === id))
+  go(conv ? `#/control/${conv.id}` : '#/control')
+  await loadTasks()
+  const t = state.tasks.get(id)
+  if (t?.form && !t.answers) reopenFormPanel(ctx, t)
+}
+navigator.serviceWorker?.addEventListener('message', e => e.data?.open?.startsWith('/app#/') && go(e.data.open.slice(4)))
 /** A running task is one quiet line that keeps changing, as in ChatGPT and Claude; the result replaces it. */
 function taskCard(conv, m) {
   const t = state.tasks.get(m.taskId)
@@ -939,6 +1176,7 @@ function taskCard(conv, m) {
   const live = ['queued', 'running'].includes(status)
   const box = el('div', { className: 'task' })
   box.dataset.status = status
+  if (m.part) box.append(el('p', { className: 'task-part' }, el('strong', { textContent: dev?.name || 'Device' }), ' ', m.part))
   if (live) {
     const offline = status === 'queued' && dev && !ctx.deviceOnline(dev)
     const line = offline ? `Waiting for ${dev.name} to come online`
@@ -960,6 +1198,7 @@ function taskCard(conv, m) {
   if (result) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
   if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
     box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, 'Try again')))
+  if (t) box.append(...speedCard(ctx, t))
   if (status === 'done' && t?.goal)
     box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => saveRecipe(t.goal) }, 'Save as recipe')))
   return box
@@ -969,7 +1208,7 @@ async function steerTask(t) {
   const text = await ask({ title: 'Change instructions', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send' })
   if (!text) return
   const { data, error } = await sb.rpc('ocade_app_steer', { p_task: t.id, p_text: text })
-  say(error || !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
+  say(error ? 'The new instructions could not be sent. Check your connection and try again.' : !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
 }
 /** The agents bar: while any task runs, a small panel on every page says how many agents are working and how
  * far each task has come, so the person can do something else meanwhile. Minimised, it is one pill. */
@@ -989,7 +1228,7 @@ function renderAgentsBar() {
   const title = `${agents} ${agents === 1 ? 'agent' : 'agents'} working`
   if (small) {
     const pill = el('button', { type: 'button', className: 'agents-pill', ariaExpanded: 'false', title: 'Show the agents bar',
-      onclick: () => { if (shown) return $('#messages .task')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
+      onclick: () => { if (shown) return $('#messages .task')?.scrollIntoView({ block: 'center', behavior: glide() }); setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
     return host.replaceChildren(pill)
   }
   const open = t => {
@@ -1021,10 +1260,12 @@ function renderAgentsBar() {
           if (await ask({ title: 'Stop this task?', text: 'Every agent on it stops where it is. Finished parts stay done.', ok: 'Stop task', danger: true })) cancelTask(t)
         } })))
   }
-  const bar = el('section', { className: 'agents-bar', ariaLabel: 'Agents at work' },
+  const bar = el('section', { className: 'agents-bar', ariaLabel: 'OCADE is controlling your devices' },
     el('header', {}, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), el('strong', { textContent: title }),
       iconButton('expand', 'Minimise the agents bar', () => { setPref('agentsBarMin', true); renderAgentsBar(); $('.agents-pill').focus() })),
-    ...running.slice(0, 3).map(task))
+    ...running.slice(0, 3).map(task),
+    // No question first: this is the emergency stop.
+    el('button', { type: 'button', className: 'btn danger solid stop-all', textContent: 'Stop everything', onclick: stopEverything }))
   host.replaceChildren(bar)
 }
 /** The shimmering one-line status: the text sweeps like a watermark and fades when it changes. */
@@ -1039,41 +1280,53 @@ async function cancelTask(t) {
   loadTasks()
 }
 function retryTask(conv, m) {
-  const goal = conv.messages[conv.messages.indexOf(m) - 1]?.text
+  const goal = m.part || conv.messages[conv.messages.indexOf(m) - 1]?.text // a part of a shared task repeats itself
   if (!goal) return
   $('#device').value = m.deviceId
-  sendTask(goal)
+  // The same limit as before: a task that might use one app only must not get the whole computer the second time.
+  const apps = (state.tasks.get(m.taskId)?.scope || []).filter(x => !x.startsWith('do:'))
+  sendTask(goal, apps.length ? apps : null)
 }
+const ALL = 'all'
 function renderDeviceSelect() {
   const select = $('#device')
   const blocked = new Set(state.store.settings().blocked)
   const usable = state.devices.filter(d => !blocked.has(d.id))
   const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice')
-  select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device paired' })]))
-  if (usable.some(d => d.id === keep)) select.value = keep
+  select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device connected' })]),
+    usable.length > 1 ? el('option', { value: ALL, textContent: 'All my devices together' }) : '')
+  if (usable.some(d => d.id === keep) || (keep === ALL && usable.length > 1)) select.value = keep
 }
 $('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
 
+// Pages opened straight from a link wait for the first device list instead of claiming that there is none.
+let devicesRead
+ctx.devicesKnown = new Promise(resolve => { devicesRead = resolve })
 async function loadDevices() {
-  const columns = 'id,name,platform,last_seen,created_at'
-  // apps arrives with the task-modes migration; until then the list loads without it.
-  let { data, error } = await sb.from('ocade_app_devices').select(columns + ',apps').is('revoked_at', null).order('created_at')
-  if (error) ({ data, error } = await sb.from('ocade_app_devices').select(columns).is('revoked_at', null).order('created_at'))
-  if (error) return
+  const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
+  state.devicesFailed = Boolean(error)
+  if (error) {
+    devicesRead() // pages that wait for the list say that it could not be loaded
+    if (!state.devices.length && ['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
+    return
+  }
   state.devices = data || []
+  devicesRead()
   if (state.route.view === 'control') {
     renderDeviceSelect()
+    updateComposer() // a task typed before the devices arrived can now be sent
     if (!state.conv) renderEmpty()
   }
-  if (['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
+  if (['devices', 'settings', 'skills'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
 }
 async function loadTasks() {
-  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id,form,answers').order('created_at', { ascending: false }).limit(50)
+  const { data, error } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id,form,answers,scope,usage').order('created_at', { ascending: false }).limit(80)
+  if (error) return // not the same as having no tasks: an open question keeps what is typed into it
   let changed = false
   renderFormPanel(ctx, data || [])
-  for (const t of data || []) {
+  for (const t of (data || []).filter(x => !isAction(x) || state.tasks.has(x.id))) {
     const old = state.tasks.get(t.id)
-    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result && Boolean(old.form) === Boolean(t.form)) continue
+    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result && old.form?.id === t.form?.id) continue
     state.tasks.set(t.id, t)
     changed = true
     if (old && ['queued', 'running'].includes(old.status) && !['queued', 'running'].includes(t.status)) taskFinished(t)
@@ -1092,90 +1345,12 @@ async function loadTasks() {
   renderHistory()
 }
 function taskFinished(t) {
-  if (!prefs().notify || document.visibilityState === 'visible' || Notification?.permission !== 'granted') return
-  new Notification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/favicon.svg', tag: t.id })
+  if (!prefs().notify || document.visibilityState === 'visible' || globalThis.Notification?.permission !== 'granted') return
+  // Phones (iPhone and Android) allow notifications only through the service worker.
+  navigator.serviceWorker?.ready.then(r => r.showNotification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/investor-assets/icon-192.png', tag: t.id, data: { task: t.id } })).catch(() => {})
 }
-/** Connect a device without a code: an installed Companion opens from the ocade:// link and connects
- * itself; otherwise its download starts, and on first launch it finishes connecting in this browser. */
-async function pair() {
-  if (!navigator.onLine) return say('Connect to the internet to add a device.')
-  const d = $('#connect-dialog')
-  const known = new Set(state.devices.map(x => x.id))
-  const phase = name => { d.dataset.phase = name }
-  phase('opening')
-  $('#open-companion').setAttribute('aria-disabled', 'true')
-  $('#open-companion').href = '#'
-  d.showModal()
-  const wait = connectWatcher(known, d)
-  // Without a claim (server unreachable) the install and pairing-code paths still work.
-  const claim = await api('link-offer', {}).then(r => r.claim, () => null)
-  // The hand-off is a link the person presses, never automatic: a scripted ocade:// navigation that no app
-  // answers leaves Chrome waiting on it, and every later link in the page then stops working.
-  const link = $('#open-companion')
-  if (claim) {
-    link.href = 'ocade://connect?c=' + encodeURIComponent(claim)
-    link.removeAttribute('aria-disabled')
-  } else phase('install')
-  const dev = await wait
-  if (dev) say(`${dev.name} is connected. It waits in the tray for your tasks.`)
-}
-function connectWatcher(known, d) {
-  return new Promise(resolve => {
-    const tick = setInterval(async () => {
-      if (!d.open) return finish(null)
-      await loadDevices()
-      const fresh = state.devices.find(x => !known.has(x.id))
-      if (fresh) finish(fresh)
-    }, 1500)
-    function finish(dev) {
-      clearInterval(tick)
-      if (d.open) d.close()
-      resolve(dev)
-    }
-  })
-}
-/** #/connect/<claim>: a Companion opened this page on its first start; this signed-in browser approves it. */
-async function approveConnect(claim) {
-  history.replaceState(null, '', '#/control')
-  try {
-    let r = await api('link-approve', { claim }).catch(e => e)
-    if (r.message === 'confirm' || r.status === 409) {
-      const ok = await ask({ title: 'Connect this computer?', text: 'A computer on another network asked to join your account. Connect it only if it is yours.', ok: 'Connect' })
-      if (!ok) return route()
-      r = await api('link-approve', { claim, confirm: true })
-    }
-    if (r instanceof Error) throw r
-    await loadDevices()
-    say(`${r.device.name} is connected. You can close the Companion's browser tab.`)
-  } catch (e) {
-    say(e.status === 404 ? 'That connect link has expired. Open the Companion again to get a new one.' : 'Connecting did not finish. Try again.')
-  }
-  route()
-}
-ctx.approveConnect = approveConnect
-const DOWNLOADS = { windows: '/download/windows', mac: '/download/macos', android: '/download/android' }
-function osKey() {
-  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase()
-  return /android/.test(navigator.userAgent.toLowerCase()) ? 'android' : /mac/.test(p) ? 'mac' : /win/.test(p) ? 'windows' : 'linux'
-}
-$('[data-action=need-companion]').onclick = () => { $('#connect-dialog').dataset.phase = 'install' }
-$('#open-companion').onclick = e => {
-  if (e.currentTarget.getAttribute('aria-disabled') === 'true') return e.preventDefault()
-  $('#connect-dialog').dataset.phase = 'waiting'
-}
-$('[data-action=get-companion]').onclick = () => {
-  const href = DOWNLOADS[osKey()]
-  if (href) location.href = href
-  $('#connect-dialog').dataset.phase = 'waiting'
-}
-$('[data-action=pair-code]').onclick = async () => {
-  const { data, error } = await sb.rpc('ocade_app_pairing_code')
-  if (error) return say('Could not create a pairing code. Try again.')
-  $('#pair-code').textContent = data
-  $('#connect-dialog').dataset.phase = 'code'
-  // The button that was pressed hides in this phase: keep focus inside the dialog.
-  $('[data-action=copy-pair]').focus()
-}
+const { pair, pairThis, approve } = connectFlow(ctx, { api, route })
+Object.assign(ctx, { pair, controlPhone: pairThis, approveConnect: approve })
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
 addEventListener('keydown', e => {
@@ -1185,27 +1360,15 @@ addEventListener('keydown', e => {
     open.close()
   }
 })
-$('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
 // ---------- model picker (online chat): the choices come from the owner dashboard, live ----------
 const choices = () => (state.site.models.choices?.length ? state.site.models.choices : [{ id: 'ocade', label: 'OCADE' }])
 const modelName = id => choices().find(m => m.id === id)?.label || choices()[0].label
-// The one picker for where answers come from: an online model, or the offline model on this device.
 function showModel() {
-  $('#model-name').textContent = state.mode === 'offline' ? 'Offline' : modelName(prefs().model)
+  $('#model-name').textContent = modelName(prefs().model)
 }
-function pickOffline() {
-  go('#/offline')
-  // The setup offer appears only when someone chooses offline chat and the model is not on this device yet.
-  if (!state.offlineReady && !document.querySelector('dialog[open]')) $('#setup-dialog').showModal()
-}
-$('#model').onclick = e => openMenu(e.currentTarget, [
-  { label: 'Online' },
-  ...choices().map(m => ({ text: m.label, icon: state.mode === 'online' && (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark',
-    run: () => { setPref('model', m.id); if (state.mode !== 'online') go('#/online'); showModel(); $('#prompt').focus() } })),
-  flagOn('offline_chat') && '-',
-  flagOn('offline_chat') && { text: 'Offline', sub: state.offlineReady ? 'Runs on this device' : 'Download once, then chat without internet', icon: state.mode === 'offline' ? 'check' : 'offline', run: pickOffline }
-])
+$('#model').onclick = e => openMenu(e.currentTarget, choices().map(m =>
+  ({ text: m.label, icon: (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } })))
 showModel()
 
 // How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
@@ -1214,12 +1377,15 @@ const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().
 $('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
   ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
 showPermission()
-const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => {})
+const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => keepScope())
 
 // ---------- composer ----------
 const draftKey = () => state.conv?.id || 'new-' + state.mode
+/** The apps picked for a task belong to its draft: text that comes back without them would be free to use the whole computer. */
+const keepScope = () => { if (state.mode === 'control' && state.store) state.store.setDraft('apps.' + draftKey(), mentions.picked().length ? JSON.stringify(mentions.picked()) : '') }
 function restoreDraft() {
   $('#prompt').value = state.store.draft(draftKey())
+  if (state.mode === 'control') mentions.set(JSON.parse(state.store.draft('apps.' + draftKey()) || '[]'))
   autosize()
 }
 /** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
@@ -1250,38 +1416,27 @@ function updateComposer() {
     send.replaceChildren(icon(send.dataset.icon, 18))
   }
   send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : 'Send (Enter)'
-  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
+  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && (sending || !state.devices.length)))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
-  $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
+  $('#status').textContent = sending && mode === 'control' ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
   $('#attach').hidden ||= !flagOn('attachments')
-  $('#mic').hidden = !Recognition || mode === 'offline'
-  $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
+  $('#mic').hidden = !canListen || mode === 'offline'
+  $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
   $('#mic').hidden ||= !flagOn('voice')
-  $('#model').hidden = mode === 'control'
+  $('#model').hidden = mode !== 'online'
   $('#team').hidden = mode !== 'control' || !flagOn('swarm')
   const web = $('#web')
   web.hidden = mode !== 'online' || !flagOn('web_search')
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
-  temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
-  $('#tools').hidden = $$('#tools-pop > button').every(b => b.hidden)
+  temp.setAttribute('aria-pressed', String(isTemporary()))
 }
-// The + menu holds the less frequent tools so the message box keeps four controls: attach, model, mic, send.
-const toolsPop = $('#tools-pop')
-toolsPop.addEventListener('beforetoggle', e => {
-  if (e.newState !== 'open') return
-  const box = $('#tools').getBoundingClientRect()
-  toolsPop.style.left = Math.max(8, Math.min(box.left, innerWidth - 248)) + 'px'
-  toolsPop.style.bottom = innerHeight - box.top + 8 + 'px'
-})
-toolsPop.addEventListener('toggle', e => $('#tools').setAttribute('aria-expanded', String(e.newState === 'open')))
-toolsPop.addEventListener('click', e => e.target.closest('button') && toolsPop.hidePopover())
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
 // Web search (as ChatGPT search, Claude's web search and Grok's DeepSearch): answers cite their sources.
@@ -1291,7 +1446,7 @@ $('#web').onclick = e => {
   say(prefs().webSearch ? 'Web search on: answers cite their sources.' : 'Web search off.')
 }
 $('#temporary').onclick = () => {
-  state.temporary = !(state.temporary || state.conv?.temporary)
+  state.temporary = !isTemporary()
   say(state.temporary ? 'Temporary chat on: this chat will not be saved.' : 'Temporary chat off.')
   go('#/' + state.mode)
   renderEmpty()
@@ -1299,19 +1454,25 @@ $('#temporary').onclick = () => {
 }
 $('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
 let draftTimer
+let draftFor // the chat the unsaved text belongs to, which may no longer be the one on screen
 $('#prompt').oninput = () => {
   autosize()
   // Saving on every key makes typing stutter on slow devices; save once the typing pauses.
   clearTimeout(draftTimer)
-  const key = draftKey()
-  draftTimer = setTimeout(() => state.store.setDraft(key, $('#prompt').value), 250)
+  draftFor = draftKey()
+  draftTimer = setTimeout(flushDraft, 250)
 }
-// A reload or closed tab must not lose the last keys typed.
-const flushDraft = () => {
-  if (!state.store || !draftTimer) return
+// A reload, a closed tab or another chat opening must not lose the last keys typed.
+function flushDraft() {
   clearTimeout(draftTimer)
-  draftTimer = 0
-  state.store.setDraft(draftKey(), $('#prompt').value)
+  if (!state.store || !draftFor) return
+  state.store.setDraft(draftFor, $('#prompt').value)
+  draftFor = undefined
+}
+/** Text the app itself put in the box (a share, an enhanced prompt) is a draft like any other. */
+function saveDraft() {
+  draftFor = draftKey()
+  flushDraft()
 }
 addEventListener('pagehide', flushDraft)
 $('#prompt').addEventListener('blur', flushDraft)
@@ -1336,16 +1497,20 @@ $('#composer').onsubmit = e => {
   send(text)
 }
 slashMenu($('#prompt'), $('#composer'))
-const clearPrompt = () => {
+/** Empties the message box and its saved draft, which a new chat keeps under another name (`from`) than the chat it became. */
+function promptSent(from) {
+  clearTimeout(draftTimer)
+  draftFor = undefined
+  state.store.setDraft(from, '')
   $('#prompt').value = ''
   autosize()
-  updateComposer()
 }
+const clearPrompt = () => promptSent(draftKey())
 const COMMAND_RUN = {
   plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
   goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
-  control: arg => { go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
-  search: arg => { if (prefs().webSearch !== true) $('#web').click(); if (arg) send(arg) },
+  control: arg => { clearPrompt(); go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
+  search: arg => { if (prefs().webSearch !== true) $('#web').click(); arg ? send(arg) : clearPrompt() },
   compact: () => { clearPrompt(); compact() },
   tone: arg => {
     const v = arg.toLowerCase()
@@ -1382,7 +1547,10 @@ async function attach(list) {
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
   if (!flagOn('attachments')) return say('Attachments are turned off right now.')
   for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
+    if (state.attachments.length >= LIMITS.count) {
+      say(`Attach up to ${LIMITS.count} files at a time.`)
+      break
+    }
     const seen = await inspect(file)
     if (seen.refused) {
       say(`${file.name} was not attached: ${seen.refused}.`)
@@ -1407,6 +1575,7 @@ function renderAttachments() {
   )
   updateComposer()
 }
+$('#attach').onclick = () => $('#file').click()
 $('#file').onchange = () => {
   attach([...$('#file').files])
   $('#file').value = ''
@@ -1438,98 +1607,8 @@ chat.ondrop = e => {
   if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
 }
 
-// Voice input: the browser's speech recognition (often a cloud service, so online only).
-const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition
-let listening = null
-$('#mic').onclick = () => {
-  if (listening) return listening.stop()
-  if (!navigator.onLine) return say('Voice input needs the internet in this browser.')
-  const rec = (listening = new Recognition())
-  rec.lang = navigator.language
-  rec.interimResults = true
-  const start = $('#prompt').value
-  rec.onresult = e => {
-    $('#prompt').value = (start ? start + ' ' : '') + [...e.results].map(r => r[0].transcript).join('')
-    autosize()
-  }
-  rec.onerror = e => say(e.error === 'not-allowed' ? 'Allow microphone access to use voice input.' : 'Voice input stopped.')
-  rec.onend = () => {
-    listening = null
-    $('#mic').setAttribute('aria-pressed', 'false')
-    state.store.setDraft(draftKey(), $('#prompt').value)
-  }
-  $('#mic').setAttribute('aria-pressed', 'true')
-  rec.start()
-}
-
-// Voice conversation (as ChatGPT's voice mode and Grok's voice): OCADE listens, answers aloud, then listens
-// again, hands-free, until the person presses the button again or says nothing.
-function listenOnce(overSpeech = false) {
-  if (!state.talk || listening) return
-  const rec = (listening = new Recognition())
-  rec.lang = navigator.language
-  let heard = ''
-  rec.onresult = e => {
-    heard = [...e.results].map(r => r[0].transcript).join('').trim()
-    if (heard && speechSynthesis.speaking) speechSynthesis.cancel()
-  }
-  rec.onerror = e => {
-    if (e.error === 'not-allowed') say('Allow microphone access to talk with OCADE.')
-    stopTalk()
-  }
-  rec.onend = () => {
-    listening = null
-    if (!state.talk) return
-    if (!heard && overSpeech) return speechSynthesis.speaking ? listenOnce(true) : listenOnce()
-    if (!heard) return stopTalk('Voice conversation ended.')
-    setTalkStatus('Thinking…')
-    // In OCADE Control a spoken sentence is a command for the computer: it becomes a task right away.
-    if (state.mode === 'control') return send(heard).then(() => speakThenListen('On it. Tell me the next thing whenever you like.'))
-    send(heard)
-  }
-  if (!overSpeech) setTalkStatus('Listening…')
-  rec.start()
-}
-/** OCADE speaks with a female voice when the browser has one for this language. */
-const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|zira|aria|jenny|sonia|libby|natasha|hazel|susan|serena|allison|ava|nova|emma|joanna|salli|kendra|heera|veena/i
-function ocadeVoice(u) {
-  const lang = (document.documentElement.lang || navigator.language || 'en').slice(0, 2).toLowerCase()
-  const voices = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith(lang))
-  u.voice = voices.find(v => FEMALE.test(v.name) && v.localService === false) || voices.find(v => FEMALE.test(v.name)) || voices[0] || null
-  u.pitch = 1.05
-  u.rate = Number(prefs().voiceRate) || 1.02
-  return u
-}
-if ('speechSynthesis' in globalThis) speechSynthesis.getVoices() // starts loading the list early
-// Barge-in: OCADE listens while it speaks, so the person can interrupt as in a real conversation; the moment
-// words are heard, it stops talking and takes the new turn.
-function speakThenListen(text) {
-  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
-  u.lang = document.documentElement.lang
-  u.onend = u.onerror = () => { if (!listening) listenOnce() }
-  setTalkStatus('Speaking… (talk to interrupt)')
-  speechSynthesis.speak(u)
-  listenOnce(true)
-}
-function setTalkStatus(text) {
-  $('#talk').title = text
-  $('#status').textContent = text
-}
-function stopTalk(message) {
-  state.talk = false
-  listening?.abort()
-  speechSynthesis.cancel()
-  $('#talk').setAttribute('aria-pressed', 'false')
-  $('#status').textContent = ''
-  if (message) say(message)
-}
-$('#talk').onclick = () => {
-  if (state.talk) return stopTalk('Voice conversation ended.')
-  if (!navigator.onLine) return say('Voice conversation needs the internet in this browser.')
-  state.talk = true
-  $('#talk').setAttribute('aria-pressed', 'true')
-  listenOnce()
-}
+// Voice input and the hands-free voice conversation (voice.js).
+const { speakThenListen, canListen } = mountVoice({ state, $, say, send: text => send(text), autosize: () => autosize(), saved: () => state.store.setDraft(draftKey(), $('#prompt').value) })
 
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')
@@ -1550,7 +1629,7 @@ function scrollToEnd(onlyIfPinned = true) {
 }
 $('#to-bottom').onclick = () => {
   pinned = true
-  scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+  scroller.scrollTo({ top: scroller.scrollHeight, behavior: glide() })
 }
 
 // ---------- offline model ----------
@@ -1625,7 +1704,8 @@ function openPalette() {
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
-  ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
+  ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
+  ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
@@ -1643,7 +1723,7 @@ function paletteResults() {
     o.onclick = () => { $('#palette').close(); run() }
     return o
   }
-  const convs = state.store.all().filter(c => !c.deletedAt && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
+  const convs = state.store.all().filter(c => !c.deletedAt && !c.temporary && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
     .sort((a, b) => b.updated - a.updated).slice(0, q ? 30 : 8)
   const commands = COMMANDS().filter(([label]) => !q || label.toLowerCase().includes(q)).slice(0, q ? 12 : 6)
   const out = []
@@ -1671,9 +1751,9 @@ $('#palette').onclick = e => e.target === $('#palette') && $('#palette').close()
 
 // ---------- keyboard shortcuts ----------
 addEventListener('keydown', e => {
-  if (!state.account || $('#app').hidden) return
+  if (!state.account || $('#app').hidden || e.defaultPrevented) return // an editor on the page already used this key
   const mod = e.ctrlKey || e.metaKey
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable
   const k = e.key.toLowerCase()
   const run = fn => { e.preventDefault(); fn() }
   if (mod && !e.shiftKey && k === 'k') run(openPalette)
@@ -1707,6 +1787,7 @@ const ERRORS = {
   files_too_large: () => 'The attachments are too large together. Send up to 12 MB of PDFs and pictures per message.',
   too_many_files: () => 'Attach up to 8 files per message.',
   own_key_failed: () => 'Your own API key did not answer. Check it in Settings → API keys, or remove it to use OCADE\'s models.',
+  approval_expired: () => 'That permission request ran out. Send the message again.',
   too_large: () => 'This message is too large. Send fewer or smaller files.'
 }
 async function refreshUsage() {
@@ -1719,7 +1800,6 @@ async function refreshUsage() {
 ctx.refreshUsage = refreshUsage
 function renderMeter() {
   const box = $('#meter')
-  if (!box) return
   box.hidden = !state.usage
   if (!state.usage) return
   const pro = state.usage.plan === 'pro'
@@ -1791,24 +1871,11 @@ $('#bell').onclick = e => {
   renderBell()
 }
 
-// ---------- live updates: a new release applies itself, without losing anything ----------
+// ---------- live updates (release.js): never while something unsaved is open ----------
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
-let updating = false
-async function checkRelease() {
-  if (!navigator.onLine || !MY_VERSION || updating) return
-  const html = await fetch('/app', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.text() : ''), () => '')
-  const v = html.match(/\/app\.js\?v=([\w-]+)/)?.[1]
-  if (!v || v === MY_VERSION) return
-  updating = true
-  const idle = () => !state.busy.size && !$('#prompt').value.trim() && !document.querySelector('dialog[open]')
-  const apply = () => { flushDraft(); location.reload() }
-  // A hidden, idle tab refreshes by itself; an open one offers it, as ChatGPT does.
-  if (document.hidden && idle()) return apply()
-  say('A new version of OCADE is ready.', { label: 'Update', run: apply })
-  document.addEventListener('visibilitychange', () => { if (document.hidden && idle()) apply() })
-}
-setInterval(checkRelease, 5 * 60_000)
-addEventListener('focus', () => checkRelease())
+watchCrashes(BASE, KEY, MY_VERSION || '')
+watchRelease({ version: MY_VERSION, el, beforeReload: () => flushDraft(),
+  busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
 $('#enhance').onclick = async () => {
@@ -1822,8 +1889,8 @@ $('#enhance').onclick = async () => {
     const { text } = await api('enhance', { text: before, mode: state.mode })
     box.value = text
     autosize()
-    flushDraft()
-    say('Prompt enhanced.', { label: 'Undo', run: () => { box.value = before; autosize(); flushDraft() } })
+    saveDraft()
+    say('Prompt enhanced.', { label: 'Undo', run: () => { box.value = before; autosize(); saveDraft() } })
   } catch (e) {
     say(e.status === 429 ? 'Too many enhancements this hour. Try again later.' : ERRORS[e.message]?.() || 'The prompt could not be enhanced right now.')
   } finally {
@@ -1846,7 +1913,7 @@ async function deleteAccount() {
     return say(e.message === 'owner_account' ? 'The owner account cannot be deleted here.' : 'The account could not be deleted. Check your connection and try again.')
   }
   const id = state.account.id
-  await forget(id)
+  await clearBrowser()
   for (const key of Object.keys(localStorage)) if (key.includes(id)) localStorage.removeItem(key)
   leaving = true
   await sb.auth.signOut({ scope: 'local' }).catch(() => {})
@@ -1859,20 +1926,52 @@ ctx.renderBell = () => renderBell()
 async function signOut() {
   const keep = await new Promise(resolve => {
     const d = $('#ask-dialog')
-    ask({ title: 'Sign out of OCADE?', text: 'On a shared computer, remove your chats, memory and files from this browser. Kept data stays available to offline chat here.', ok: 'Sign out and remove data', danger: true }).then(v => resolve(v ? false : d.returnValue === 'keep' ? true : null))
+    ask({ title: 'Sign out of OCADE?', text: 'On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.', ok: 'Sign out and remove data', danger: true }).then(v => resolve(v ? false : d.returnValue === 'keep' ? true : null))
     const keepBtn = el('button', { className: 'btn', value: 'keep', textContent: 'Sign out, keep data' })
     $('#ask-ok').before(keepBtn)
     d.addEventListener('close', () => keepBtn.remove(), { once: true })
   })
   if (keep === null) return
-  const id = state.account.id
   document.cookie = 'ocade_staff=; path=/admin; max-age=0; secure'
   for (const n of $$('[data-staff]')) n.hidden = true
-  if (!keep) await forget(id)
+  if (!keep) await clearBrowser()
   leaving = true
   await sb.auth.signOut().catch(() => {})
   location.href = '/'
 }
+
+/** Ends every session of the account. The page leaves by itself, so the sign-out event must not reload it first. */
+ctx.signOutEverywhere = async () => {
+  leaving = true
+  await sb.auth.signOut({ scope: 'global' }).catch(() => {})
+  location.href = '/'
+}
+async function endedElsewhere() {
+  clearTimeout(timer)
+  leaving = true
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+  sessionStorage.setItem('ocade.ended', '1')
+  location.href = '/app'
+}
+document.addEventListener('ocade:synced', () => {
+  renderHistory()
+  const conv = state.conv && state.store.get(state.conv.id)
+  if (conv && conv !== state.conv && !state.busy.has(conv.id)) openConversation(conv)
+})
+
+// Another tab of this account saved its chats: show them here too, unless a message is being edited on this screen.
+addEventListener('storage', e => {
+  if (!state.store || (e.key && e.key !== `ocade.v2.${state.account.id}.convos`)) return
+  const changed = state.store.pull()
+  const conv = state.conv
+  if (!changed.size) return
+  if (conv && !conv.temporary && !state.store.get(conv.id)) return go('#/' + conv.mode)
+  renderHistory()
+  if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
+    $('#view-title').textContent = conv.title
+    renderThread(true)
+  }
+})
 
 // ---------- shell ----------
 let timer
@@ -1881,12 +1980,8 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
-  // The sidebar shows a name, never the raw email: the saved name, the sign-in name, or the address's local part.
-  const local = (a.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-  const name = state.store.settings().name || a.name || local || 'You'
-  $('#who').textContent = name
-  $('#profile').title = a.email || ''
-  $('#avatar').textContent = name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  $('#who').textContent = state.store.settings().name || a.email
+  $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
 }
 ctx.useAccount = a => {
   useAccount(a)
@@ -1896,8 +1991,9 @@ function openShell() {
   ready()
   $('#login').hidden = true
   $('#app').hidden = false
+  $('#meter').hidden = !state.session || !navigator.onLine
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
-  applyNetwork()
+  route()
 }
 /** Only staff and the owner get the dashboard link and the cookie the server checks before /admin exists for them. */
 async function staffGate(s) {
@@ -1917,8 +2013,7 @@ async function enter(s) {
   if (state.session?.user.id === s.user.id) return void (state.session = s) // a refreshed token, same account
   state.session = s
   remember(s.user)
-  const meta = s.user.user_metadata || {}
-  useAccount({ id: s.user.id, email: s.user.email || '', name: meta.full_name || meta.name || '' })
+  useAccount({ id: s.user.id, email: s.user.email || 'Signed in' })
   openShell()
   refreshOffline()
   await loadSite()
@@ -1926,18 +2021,31 @@ async function enter(s) {
   watchSite()
   refreshUsage()
   loadNotices()
-  checkRelease()
   // First sign-in, or new terms: accept them, then a short tour of where things are.
   if (await onboard(ctx)) sessionStorage.setItem('ocade.setupAsked', '1')
   // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.
+  const sync = startSync(ctx)
+  let rounds = 0
   const poll = async () => {
-    if (document.visibilityState === 'visible' && navigator.onLine) await loadDevices().then(loadTasks).catch(() => {})
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      await loadDevices().then(loadTasks).catch(() => {})
+      if (syncOn(ctx)) await sync().catch(() => {})
+      // Signed out from another device: leave at once, not when this browser's token runs out.
+      if (rounds++ % 5 === 0 && (await sb.rpc('ocade_app_session_ok').then(r => r.data, () => null)) === false) return endedElsewhere()
+    }
     const live = [...state.tasks.values()].some(t => ['queued', 'running'].includes(t.status))
     clearTimeout(timer)
     timer = setTimeout(poll, live ? 1200 : 4000)
   }
   clearTimeout(timer)
   poll()
+  // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
+  if (navigator.onLine && flagOn('offline_chat') && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
+    && !document.querySelector('dialog[open]') && location.hash.startsWith('#/online')) {
+    // Asked only on a calm chat screen: never stacked over another dialog or a page the person opened.
+    sessionStorage.setItem('ocade.setupAsked', '1')
+    $('#setup-dialog').showModal()
+  }
 }
 $('#setup-dialog').onclose = () => $('#setup-dialog').returnValue === 'setup' && setupOffline()
 

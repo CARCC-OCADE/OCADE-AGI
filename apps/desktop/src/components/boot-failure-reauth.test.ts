@@ -25,7 +25,6 @@ function config(overrides: Partial<DesktopConnectionConfig> = {}): DesktopConnec
     secureTokenStorage: true,
     remoteTokenPlainText: false,
     remoteUrl: 'https://box:9119',
-    cloudOrg: '',
     sshHost: '',
     sshUser: '',
     sshPort: null,
@@ -37,9 +36,9 @@ function config(overrides: Partial<DesktopConnectionConfig> = {}): DesktopConnec
 }
 
 describe('isRemoteConfig', () => {
-  it('true for remote/cloud with a URL, regardless of auth mode or connection', () => {
+  it('true for remote with a URL, regardless of auth mode or connection', () => {
     expect(isRemoteConfig(config({ remoteAuthMode: 'token', remoteOauthConnected: false }))).toBe(true)
-    expect(isRemoteConfig(config({ mode: 'cloud', remoteOauthConnected: true }))).toBe(true)
+    expect(isRemoteConfig(config({ remoteOauthConnected: true }))).toBe(true)
   })
 
   it('recognizes SSH as remote recovery without treating it as OAuth reauth', () => {
@@ -80,16 +79,6 @@ describe('isRemoteReauthFailure', () => {
     expect(isRemoteReauthFailure(config({ mode: 'local' }))).toBe(false)
   })
 
-  it('true for a cloud connection with a lapsed session (cloud resolves to remote oauth)', () => {
-    // A 'cloud' connection is a remote oauth backend under the hood (Q6), so a
-    // lapsed cloud session is the same reauth failure as a lapsed remote one.
-    expect(isRemoteReauthFailure(config({ mode: 'cloud' }))).toBe(true)
-  })
-
-  it('false for a connected cloud session', () => {
-    expect(isRemoteReauthFailure(config({ mode: 'cloud', remoteOauthConnected: true }))).toBe(false)
-  })
-
   it('false for a token (non-gated) remote gateway', () => {
     expect(isRemoteReauthFailure(config({ remoteAuthMode: 'token' }))).toBe(false)
   })
@@ -103,9 +92,7 @@ describe('isRemoteReauthFailure', () => {
     expect(isRemoteReauthFailure(undefined)).toBe(false)
   })
 
-  it.each(['remote', 'cloud'] as const)(
-    'keeps a disconnected %s timeout or transport failure on the retry path',
-    mode => {
+  it('keeps a disconnected remote timeout or transport failure on the retry path', () => {
       for (const error of [
         'Timed out minting the gateway WebSocket URL',
         // What the IPC bridge hands the renderer for a ticket-mint transport
@@ -114,23 +101,19 @@ describe('isRemoteReauthFailure', () => {
           'while refreshing its WebSocket ticket. Try reconnecting.',
         'Ocade backend did not become ready: timeout'
       ]) {
-        expect(isRemoteReauthFailure(config({ mode }), error), error).toBe(false)
+        expect(isRemoteReauthFailure(config(), error), error).toBe(false)
       }
-    }
-  )
+    })
 
-  it.each(['remote', 'cloud'] as const)(
-    'still offers sign-in for the not-signed-in and expired %s boot errors',
-    mode => {
+  it('still offers sign-in for the not-signed-in and expired remote boot errors', () => {
       for (const error of [
         makeUnsignedOauthError().message,
         `Error invoking remote method 'ocade:connection': Error: ${makeUnsignedOauthError().message}`,
         makeReauthRequiredError().message
       ]) {
-        expect(isRemoteReauthFailure(config({ mode }), error), error).toBe(true)
+        expect(isRemoteReauthFailure(config(), error), error).toBe(true)
       }
-    }
-  )
+    })
 })
 
 describe('isRemoteReauthError', () => {
@@ -182,20 +165,20 @@ describe('deriveProviderShape', () => {
   })
 
   it('OAuth shape when the provider is a redirect IDP', () => {
-    expect(deriveProviderShape([{ name: 'nous', displayName: 'CARCC', supportsPassword: false }])).toEqual({
+    expect(deriveProviderShape([{ name: 'google', displayName: 'Google', supportsPassword: false }])).toEqual({
       isPassword: false,
-      providerLabel: 'CARCC'
+      providerLabel: 'Google'
     })
   })
 
   it('mixed deployment keeps generic OAuth copy (not every provider is password)', () => {
     const shape = deriveProviderShape([
       { name: 'basic', displayName: 'Username & Password', supportsPassword: true },
-      { name: 'nous', displayName: 'CARCC', supportsPassword: false }
+      { name: 'google', displayName: 'Google', supportsPassword: false }
     ])
 
     expect(shape.isPassword).toBe(false)
-    expect(shape.providerLabel).toBe('Username & Password / CARCC')
+    expect(shape.providerLabel).toBe('Username & Password / Google')
   })
 
   it('falls back to name when displayName is empty', () => {

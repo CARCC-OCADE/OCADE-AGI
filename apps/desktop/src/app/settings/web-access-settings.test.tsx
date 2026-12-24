@@ -42,7 +42,6 @@ const OFF: WebAccessStatus = {
   gateway: { reason: null, state: 'off', url: null },
   lan_address: '192.168.1.50',
   mode: null,
-  nous_signed_in: true,
   port: 9120,
   public_url: ''
 }
@@ -81,17 +80,6 @@ afterEach(() => {
 })
 
 describe('WebAccessSettings', () => {
-  it('offers Start only with a Nous account to sign in with', async () => {
-    const signedOut = renderPane({ ...OFF, nous_signed_in: false })
-
-    expect((await screen.findByRole('button', { name: 'Start' })).hasAttribute('disabled')).toBe(true)
-    signedOut.unmount()
-    queryClient.clear()
-    renderPane(OFF)
-
-    expect((await screen.findByRole('button', { name: 'Start' })).hasAttribute('disabled')).toBe(false)
-  })
-
   it('warns that everyone a multi-account sign-in admits acts as you, and links the docs', async () => {
     renderPane({ ...SERVING, gateway: { ...SERVING.gateway, multi_account_sign_in: ['self-hosted'] } })
 
@@ -400,10 +388,10 @@ describe('WebAccessSettings', () => {
     expect(screen.queryByText(/192\.168\.1\.50/)).toBeNull()
 
     fireEvent.change(screen.getByPlaceholderText('https://ocade.example.com'), {
-      target: { value: 'https://hermes.tail.ts.net' }
+      target: { value: 'https://ocade.tail.ts.net' }
     })
 
-    expect(screen.getByText('https://hermes.tail.ts.net')).toBeTruthy()
+    expect(screen.getByText('https://ocade.tail.ts.net')).toBeTruthy()
   })
 
   it('says that network access is not encrypted', async () => {
@@ -450,11 +438,11 @@ describe('WebAccessSettings while Start runs', () => {
 
     mocked.getWebAccessStatus.mockResolvedValue({
       ...IDLE,
-      start_progress: { started_at: Date.now() / 1000, step: 'registering' }
+      start_progress: { started_at: Date.now() / 1000, step: 'restarting' }
     })
     vi.advanceTimersByTime(1000)
 
-    expect(await screen.findByText('Setting up Nous sign-in for this address.')).toBeTruthy()
+    expect(await screen.findByText(en.settings.gateway.webAccess.startStages.restarting)).toBeTruthy()
   })
 
   it('shows a Start already running when the pane opens during it, and its result when it ends', async () => {

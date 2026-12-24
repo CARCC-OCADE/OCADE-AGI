@@ -11,8 +11,6 @@ export const zhFirstRun: FirstRunCopy = {
     model: '选择模型',
     ready: '模型已就绪。',
     providerNeeded: '发送消息前，请连接提供商或使用免费模型。',
-    freeModel: '使用免费模型',
-    freeUnavailable: '此处无法使用免费模型。请连接提供商，或稍后再选择。',
     providers: '连接提供商',
     finish: '完成设置',
     skip: '跳过设置',
