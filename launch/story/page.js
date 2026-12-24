@@ -118,6 +118,13 @@ const near = new IntersectionObserver(
   { rootMargin: '300% 0px' }
 )
 near.observe(room)
+// The way into the app is one tap from everywhere: the header offers it whenever no larger button does.
+const doors = new Set()
+const door = new IntersectionObserver(entries => {
+  for (const entry of entries) doors[entry.isIntersecting ? 'add' : 'delete'](entry.target)
+  header.classList.toggle('going', !doors.size)
+}, { rootMargin: '-64px 0px 0px' })
+for (const link of document.querySelectorAll('.hero-link a, .end > a')) door.observe(link)
 addEventListener('resize', progress)
 addEventListener('scroll', onScroll, { passive: true })
 progress()
@@ -172,8 +179,8 @@ if (!preference.matches && matchMedia('(pointer: fine)').matches) {
       const box = pill.getBoundingClientRect()
       const x = (event.clientX - box.left - box.width / 2) * 0.18
       const y = (event.clientY - box.top - box.height / 2) * 0.28
-      pill.style.transform = `translate(${x}px, ${y}px)`
+      pill.style.translate = `${x}px ${y}px`
     })
-    pill.addEventListener('pointerleave', () => (pill.style.transform = ''))
+    pill.addEventListener('pointerleave', () => (pill.style.translate = ''))
   }
 }

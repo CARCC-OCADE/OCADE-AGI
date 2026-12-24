@@ -25,6 +25,19 @@ The screenshot loop is an ordinary look, think, act loop with perfect eyes; it a
 ran in these tests: both sides follow the same script, so the numbers show the hands and the number of AI calls, not
 how well a model plans.
 
+## Since the full run (24 December 2026)
+
+- New landing page: animated from start to end, no fundraising text, Invest is one mail link, Install app is first on phones.
+  Chrome on Linux, phone and desktop size: 21 passed, 7 skipped. Not measured: a real phone, Safari, Firefox, Lighthouse.
+- Phones: Install app on ocade.in, pictures for iPhone, "Let OCADE control this phone" only inside the installed app.
+- Android by cable is gone from the website, the Companion and the tests.
+- Pay, send, delete, install and password buttons are asked about in 21 more languages; in a language without words OCADE
+  asks once in each task. The words need a native speaker's review.
+- Chats: two open tabs no longer erase each other's chats, and sent text no longer comes back.
+- OPEN: the Android tests on versions 8 to 16 are not green. Run `51532988367`: 6 of 12 passed; Android 8, 9, 10, 12, 13 and one
+  of the four Android 16 runs had failing tests, one Android 16 run had no such screen in the emulator. Whether the app, the
+  tests or the emulators are the cause is not settled.
+
 ## Built and tested
 
 | Item | State | Evidence |
@@ -49,7 +62,6 @@ how well a model plans.
 | When this, do that (B6) | Time and file real; Outlook and USB triggers NOT TESTED ON REAL DEVICE | `test_helpers.py` |
 | Race mode, Ask my PC, skill sharing (B8 to B10) | Tested | `test_undo.py`, `test_helpers.py`, `server.test.mjs` |
 | Android app, no codes | Real Android 11, 14 and 16 | `emulator.test.mjs`, 14 tests each |
-| Android by cable | Real Android over ADB; a real USB plug NOT TESTED ON REAL DEVICE | `usb.spec.js` |
 | Smoothness | No page jumps; frames and presses measured | `smooth.spec.js` |
 
 ## Suites
@@ -63,13 +75,13 @@ All on commit `6151cab7`, one run: `actions/runs/51506770491`.
 | The same, Firefox | Linux | 341 passed, 217 skipped |
 | The same, Safari's engine | Mac | 345 passed, 213 skipped, on a Mac and on Linux (runs `51514490375`, `51512475377`) |
 | Companion | Windows / Mac / Linux | 328 / 313 / 314 passed |
-| Android app, then the cable page against the same phone | Android 11, 14, 16 | 14 of 14 and 9 of 9 on each |
+| Android app | Android 11, 14, 16 | 14 of 14 on each |
 | Server on a real Postgres | Linux | 25 of 25 |
 | Browser, server and Companion together, and the real Chrome install | Linux | 12 of 12 |
 | Site and plugin checks | all | 38 of 38 |
 
 Skipped tests set their own screen sizes and so run once instead of twice, or need a tool only one browser has (real
-installing, USB, frame timing). Lighthouse on the landing page: performance 99, accessibility 100, best practices 100,
+installing, frame timing). Lighthouse on the landing page: performance 99, accessibility 100, best practices 100,
 search 100. Known holes in Companion and web packages: none (`pip-audit`, `npm audit`). `scripts/check` ruff and health:
 0 blocking.
 
@@ -121,17 +133,15 @@ Kept on purpose: licences and credits, `web/`, `ui-tui/`, the desktop app, trans
    hello.txt" to your computer. Lock the phone. Expected: full screen without address bar, a notification when it is done.
 2. **Your own Android phone.** Install the app from the Connect page, follow its steps, send "Open Settings and tell me the
    Android version". Expected: the bubble with Pause and Stop stays on screen; Stop ends it at once.
-3. **Android by cable.** Turn on USB debugging, open Devices, Use an Android phone by USB in Chrome, choose the phone, tap
-   Allow on it. Expected: live screen; clicking and typing work; Stop ends control.
-4. **Android with Advanced Protection on.** Open the app. Expected: it explains that Accessibility may be blocked and
+3. **Android with Advanced Protection on.** Open the app. Expected: it explains that Accessibility may be blocked and
    still opens chat.
-5. **Windows Companion.** Download, compare the SHA-256, open. Expected: Windows' own warning, then the tray icon. Send a task
+4. **Windows Companion.** Download, compare the SHA-256, open. Expected: Windows' own warning, then the tray icon. Send a task
    that uses Word while you type in another window. Expected: your typing is never interrupted.
-6. **Two monitors with different scaling.** Move Word to the second monitor and repeat step 5.
-7. **An administrator window.** Open Task Manager as administrator and ask OCADE to read it. Expected: it says it cannot.
-8. **Outlook trigger.** In Skills, When this, do that, choose An email arrives. Send yourself a matching email.
-9. **USB trigger.** Choose A device is plugged in, with part of the drive's name. Plug it in.
-10. **Mac.** Download, compare the SHA-256, open with Open Anyway. Allow Accessibility and Screen Recording when asked. Send
+5. **Two monitors with different scaling.** Move Word to the second monitor and repeat step 4.
+6. **An administrator window.** Open Task Manager as administrator and ask OCADE to read it. Expected: it says it cannot.
+7. **Outlook trigger.** In Skills, When this, do that, choose An email arrives. Send yourself a matching email.
+8. **USB trigger.** Choose A device is plugged in, with part of the drive's name. Plug it in.
+9. **Mac.** Download, compare the SHA-256, open with Open Anyway. Allow Accessibility and Screen Recording when asked. Send
     "Create a file hello.txt and open it".
 
 ## How the screens follow the usability rules

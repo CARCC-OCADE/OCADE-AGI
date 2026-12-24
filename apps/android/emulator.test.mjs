@@ -3,8 +3,8 @@
 //   DENO=/path/to/deno node --test apps/android/emulator.test.mjs
 // The phone reaches this computer through `adb reverse`, so 127.0.0.1 is the server on both sides. 10.0.2.2 would only
 // work on an emulator, and not for the instant channel: the server gives its own address, 127.0.0.1, for that.
-// ADB (default adb), ANDROID_SERIAL (which phone), APK, SLOW=4 (waits four times
-// as long, for an emulator without KVM; the limit for Stop never changes). The phone's language must be English.
+// ADB (default adb), ANDROID_SERIAL (which phone), APK, SLOW=4 (waits four times as long, for an emulator without KVM; the
+// limit for Stop never changes). The phone's language must be English.
 // It clears the debug app's data, and at the end puts the phone's Accessibility and screen settings back.
 //
 // `uiautomator dump` makes Android switch every accessibility service off for a moment. So it reads OCADE's own setup
@@ -48,7 +48,10 @@ const until = async (check, what, ms = 60000) => {
     try { const value = await check(); if (value) return value } catch (error) { last = error }
   }
   await shot('waited-' + what.replace(/\W+/g, '-')).catch(() => {})
-  throw new Error(`waited in vain: ${what}\nthe last screen the phone sent:\n${shown.slice(0, 1500)}`, { cause: last })
+  // Plain adb here, never until(): this must end. It says what a person would see, and which windows and tasks Android has.
+  const front = await sh('dumpsys activity activities | grep -E "^ *(\\* )?(Task|TaskRecord|Hist|topResumed|mResumed|ResumedActivity)" | head -40').catch(e => e.message)
+  const seen = await dump().then(words, e => e.message)
+  throw new Error(`waited in vain: ${what}\nthe last error: ${last?.message.slice(0, 500)}\nin front:\n${front}\non screen:\n${seen.slice(0, 1500)}\nthe last screen the phone sent:\n${shown.slice(0, 1500)}`, { cause: last })
 }
 
 // ---------- the phone ----------
@@ -78,10 +81,14 @@ async function dump() {
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => Object.fromEntries([...node.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], plain(m[2])])))
 }
 const words = nodes => nodes.flatMap(n => [n.text, n['content-desc']]).filter(Boolean).join('\n')
+/** The home screen, in front when this returns. The Home key only asks for it, and Android may answer after the next screen
+ * has been opened, and cover it. */
+const goHome = () => sh('am start -W -a android.intent.action.MAIN -c android.intent.category.HOME')
 /** Everything on OCADE's setup screen, from the top to the end. */
 async function setupScreen() {
   await until(async () => { // asked again: a phone that is still starting up can drop the first request
-    await sh("input keyevent KEYCODE_HOME; am start -a android.intent.action.VIEW -d 'ocade://setup'") // Home first: the screen looks again when it comes back
+    await goHome()
+    await sh("am start -a android.intent.action.VIEW -d 'ocade://setup'") // Home first: the screen looks again when it comes back
     return until(async () => (await resumed()).includes('.SetupActivity'), 'the setup screen', 8000).catch(() => false)
   }, 'the setup screen')
   const [w, h] = /(\d+)x(\d+)\s*$/.exec(await sh('wm size')).slice(1).map(Number)
@@ -154,8 +161,8 @@ const over = id => until(async () => { const t = await task(id); return ['done',
 const actions = (t, name) => t.log.filter(e => e.action === name)
 const answer = async (id, decision) => assert.equal((await p.rest('rpc/ocade_app_answer_form', { method: 'POST', body: { p_task: id, p_answers: { decision } } })).body, true)
 async function cleanSettings() {
-  await sh('input keyevent KEYCODE_HOME; am force-stop com.android.settings')
-  // Until the home screen is really there: it would cover whatever is opened next.
+  await goHome()
+  await sh('am force-stop com.android.settings')
   await until(async () => { const front = await resumed(); return front && !/settings|packageinstaller/i.test(front) }, 'the home screen')
 }
 /** Opens one of Android's own pages and waits until it is in front. */
@@ -199,10 +206,10 @@ test('the app installs, and its first screen is the web app on a link for this p
   assert.ok(existsSync(APK), `${APK} is missing. Build it: ${BUILD}`)
   const code = execFileSync('unzip', ['-p', APK, 'classes*.dex'], { maxBuffer: 1e9 })
   assert.ok(code.includes(`http://127.0.0.1:${PORT}/functions/v1/ocade-app/`), 'this APK talks to another server. Build it: ' + BUILD)
-  await run(ADB, ['install', '-r', '-t', APK], { timeout: 600000 * SLOW })
+  // Removed and installed again, not `pm clear`: Android 14 ends the app once more after that has answered, with the screen opened by then.
+  if (await sh(`pm list packages ${APP}`)) await adb('uninstall', APP)
+  await run(ADB, ['install', '-t', APK], { timeout: 600000 * SLOW })
   await accessibility(false)
-  assert.match(await sh(`pm clear ${APP}`), /Success/)
-  await new Promise(r => setTimeout(r, 2000)) // Android 14 ends the app once more just after it has answered, and the screen opened by then with it
   await sh(`am start -n ${APP}/.MainActivity`)
   await until(async () => s.psql("select count(*) from public.ocade_app_links where platform = 'android' and user_id is null") === '1', 'a link made by the phone')
   await until(async () => { const front = await resumed(); return front && !front.includes('.MainActivity') }, 'the browser')
@@ -269,11 +276,13 @@ test('a serious step is asked on the website: nothing happens before the answer,
     await cleanSettings()
     await openAndroid(`-a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`)
     let said
-    script(screen => find(screen, 'Uninstall') !== null && [fc('tap', { index: find(screen, 'Uninstall') })],
+    const BUTTON = 'Uninstall|UNINSTALL' // Android 8 writes its buttons in capitals
+    script(screen => find(screen, BUTTON) !== null && [fc('tap', { index: find(screen, BUTTON) })],
       (_, results) => { said = results[0].response; return finish('Finished.') })
     const id = await send('Remove the app', phone, { permission: 'full' }) // asked even with full access
     const { form } = await until(async () => { const t = await task(id); return t.form && t }, 'the question on the website', 120000)
-    assert.deepEqual([form.kind, form.title, form.text], ['approve', 'OCADE wants to give a permission or change a system setting', 'On this phone: “Uninstall”'])
+    assert.deepEqual([form.kind, form.title], ['approve', 'OCADE wants to give a permission or change a system setting'])
+    assert.match(form.text, /^On this phone: “(Uninstall|UNINSTALL)”$/)
     assert.doesNotMatch(await resumed(), /uninstall/i)
     await answer(id, decision)
     const t = await over(id)
@@ -387,7 +396,8 @@ test('speed: 20 times tap, then read the next screen', { skip }, async () => {
     await cleanSettings()
     since = 0
     script(openSettings, timed(openPage), timed(goBack), timed(openPage), timed(goBack), timed(openPage), timed(screen => up(screen) !== null && finish('Done.')))
-    assert.equal((await over(await send('Go in and out of a page'))).status, 'done')
+    const t = await over(await send('Go in and out of a page'))
+    assert.equal(t.status, 'done', `${t.result}\n${shown}`)
   }
   took.sort((a, b) => a - b)
   assert.equal(took.length, 20)

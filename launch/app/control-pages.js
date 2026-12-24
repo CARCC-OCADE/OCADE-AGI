@@ -51,9 +51,7 @@ const BROWSER = [
   { id: 'location', glyph: 'link', title: 'Location', why: 'Only when you ask about places near you. It is never stored.', has: () => 'geolocation' in navigator, state: () => query('geolocation'),
     ask: () => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject)) },
   { id: 'files', glyph: 'files', title: 'Files', why: 'OCADE sees only the files you attach. It cannot browse this device.', has: () => true, state: () => 'each time' },
-  { id: 'clipboard', glyph: 'copy', title: 'Clipboard', why: 'Copies an answer when you select Copy. It does not read your clipboard.', has: () => Boolean(navigator.clipboard), state: () => 'each time' },
-  { id: 'usb', glyph: 'plug', title: 'USB', why: 'Connects an Android phone by cable. You choose the phone each time.', has: () => 'usb' in navigator, state: async () => ((await navigator.usb.getDevices()).length ? 'granted' : 'prompt'),
-    ask: () => c.go('#/usb'), deny: async () => { for (const d of await navigator.usb.getDevices()) await d.forget() } }
+  { id: 'clipboard', glyph: 'copy', title: 'Clipboard', why: 'Copies an answer when you select Copy. It does not read your clipboard.', has: () => Boolean(navigator.clipboard), state: () => 'each time' }
 ]
 const STATE = { granted: ['Allowed', 'ok'], allowed: ['Allowed', 'ok'], denied: ['Denied', 'bad'], prompt: ['Not asked yet', ''], 'each time': ['You choose each time', ''], 'not needed': ['Not needed', ''], unsupported: ['Not available here', ''] }
 const pill = state => h('span', { className: 'pill ' + (STATE[state]?.[1] || ''), textContent: STATE[state]?.[0] || state })
@@ -85,7 +83,6 @@ const DEVICE = {
   accessibility: ['control', 'Accessibility', 'Presses buttons and fills fields by their name, without your mouse.'],
   files: ['files', 'Files', 'Works in your OCADE folder. Other folders are read only when you ask.'],
   notifications: ['bell', 'Notifications', 'Shows that OCADE is working on this device, with Stop.'],
-  usb: ['plug', 'USB', 'Used only while you control a phone by cable.'],
   startup: ['refresh', 'Start with this device', 'Keeps OCADE ready for tasks after a restart.'],
   restricted: ['shield', 'Restricted settings', 'Android asks for this when an app does not come from the Play Store.'],
   battery: ['offline', 'Run in the background', 'Lets the phone answer tasks while its screen is off.']
@@ -134,8 +131,7 @@ export async function permissionsPage(root, ctx) {
   await c.devicesKnown
   if (!root.isConnected) return
   root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))),
-    section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps),
-    section('Not used', h('p', { className: 'muted', textContent: 'Wireless debugging: OCADE does not use it. Phones connect by signing in, or by USB cable.' })))
+    section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
   appRules(apps)
 }
 
@@ -182,7 +178,13 @@ async function devicesHere(root) {
   wait.remove()
   return root.isConnected
 }
-const noComputer = () => empty('No computer connected', 'Connect a computer once. Then OCADE can work on it and repeat jobs for you.', button('Connect a device', () => c.pair(), 'btn small primary'))
+/** Not the same as having none: the person must not connect again what is only out of reach. */
+export const devicesFailed = ctx => {
+  c = ctx
+  return empty('Your devices could not be loaded', 'They are still connected to your account. Check your connection and try again.',
+    button('Try again', async () => { await c.loadDevices(); c.refresh() }, 'btn small primary'))
+}
+const noComputer = () => c.state.devicesFailed ? devicesFailed(c) : empty('No computer connected', 'Connect a computer once. Then OCADE can work on it and repeat jobs for you.', button('Connect a device', () => c.pair(), 'btn small primary'))
 /** List and detail side by side on wide screens, one after the other on a phone. */
 function split(items, describe, detail) {
   const pane = h('section', { className: 'split-detail', tabIndex: -1, ariaLive: 'polite' })

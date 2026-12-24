@@ -223,7 +223,9 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
   padding: 8px; display: grid; gap: 4px; box-shadow: var(--shadow); transition: border-color var(--t); }
 .composer:focus-within { border-color: var(--silver); }
 .composer textarea { border: 0; box-shadow: none; resize: none; background: transparent; padding: 6px 8px; max-height: 40vh; min-height: 24px; overflow-y: auto; }
-.composer-bar { display: flex; align-items: center; gap: 4px; }
+.composer-bar { display: flex; align-items: center; gap: 4px; container-type: inline-size; }
+/* The labels need about 700 px; in a narrower box the icons alone leave Send its place. */
+@container (max-width: 700px) { .composer-bar .temp-pick > span:not(#perm-name) { display: none; } }
 .status { margin-left: auto; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .send { appearance: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); display: grid; place-items: center; cursor: var(--hand, pointer); flex: none; transition: opacity var(--t), background var(--t); }
 .send.stop { background: var(--ink); }
@@ -242,6 +244,12 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .note { text-align: center; font-size: .74rem; color: var(--muted); padding-top: 6px; }
 .float { position: absolute; top: -44px; left: 50%; translate: -50%; background: var(--surface); border: 1px solid var(--line-2); border-radius: 50%; box-shadow: var(--shadow); }
 .drop { position: absolute; inset: 8px; border: 2px dashed var(--accent); border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg) 85%, transparent); display: grid; place-items: center; font-weight: 500; z-index: 5; pointer-events: none; }
+
+@media (max-width: 700px) {
+  .composer-bar { flex-wrap: wrap; row-gap: 4px; }
+  .composer-bar .send { margin-left: auto; }
+  .composer-bar .status { order: 9; flex-basis: 100%; }
+}
 
 /* Offline setup */
 .setup { max-width: 560px; margin: 10vh auto 24px; display: grid; gap: 12px; text-align: center; justify-items: center; }
@@ -717,8 +725,6 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 /* Phones: the composer's controls wrap instead of widening the page (Android Chrome zooms out otherwise). */
 .composer, .dock { min-width: 0; }
 @media (max-width: 560px) {
-  .composer-bar { flex-wrap: wrap; row-gap: 4px; }
-  .composer-bar .status { order: 9; flex-basis: 100%; }
 }
 
 /* Agent cursor: the same arrow the browser agents draw, so the site and the agent read as one. */
@@ -1531,13 +1537,6 @@ button.side-link { width: 100%; text-align: start; }
 .task-part { margin: 0 0 6px; font-size: .9rem; color: var(--ink-2); }
 .stop-all { width: 100%; }
 .ff-change { align-items: flex-start; overflow-wrap: anywhere; }
-.control-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); border-radius: var(--r-lg); background: var(--sunken); position: sticky; top: 0; z-index: 3; }
-.control-bar strong { flex: 1; min-width: 0; }
-.phone-stage { display: grid; grid-template-columns: minmax(200px, 340px) 1fr; gap: 20px; align-items: start; }
-.phone-screen { width: 100%; height: auto; aspect-ratio: 9 / 19; background: #000; border-radius: 18px; border: 1px solid var(--line-2); touch-action: none; display: block; }
-.phone-screen:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.phone-keys { justify-content: center; margin-top: 10px; }
-.phone-elements { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden auto; max-height: 60vh; }
 @media (max-width: 720px) {
   .split { grid-template-columns: 1fr; border: 0; border-radius: 0; min-height: 0; }
   .split-list { border: 1px solid var(--line); border-radius: var(--r-lg); max-height: none; }
@@ -1545,8 +1544,7 @@ button.side-link { width: 100%; text-align: start; }
   .split.open .split-list { display: none; }
   .split.open .split-detail { display: grid; }
   .split-back { display: inline-flex; }
-  .before-after, .phone-stage { grid-template-columns: 1fr; }
-  .phone-stage > :first-child { max-width: 300px; margin: 0 auto; width: 100%; }
+  .before-after { grid-template-columns: 1fr; }
   .permission { flex-wrap: wrap; }
   .permission .grow { flex-basis: calc(100% - 40px); }
   .page-head .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }

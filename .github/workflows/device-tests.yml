@@ -99,18 +99,13 @@ jobs:
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
-      COMPANION_PYTHON: python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
         with:
           node-version: '22'
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
       - run: |
           npm install -g deno@2
-          python -m pip install ./apps/companion
           docker pull -q postgrest/postgrest:v12.2.3
       - working-directory: launch
         run: npm ci && npx playwright install --with-deps chromium && npm run build
@@ -127,12 +122,12 @@ jobs:
       fail-fast: false
       matrix:
         # Android 8 (the oldest the app installs on) to the newest, and the smallest and largest screens.
+        # pixel_7_pro is the largest phone the emulator's own list knows (1440 x 3120).
         # [quick] in a commit message runs two of them, [five] runs five.
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"api":"30","profile":"pixel"},{"api":"36","profile":"pixel"}]' || contains(github.event.head_commit.message, '[five]') && '[{"api":"26","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.2","profile":"pixel"}]' || '[{"api":"26","profile":"pixel"},{"api":"28","profile":"pixel"},{"api":"29","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"31","profile":"pixel"},{"api":"33","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"35","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.0","profile":"pixel"},{"api":"37.2","profile":"pixel"},{"api":"38.0-beta2","profile":"pixel","target":"google_apis_ps16k"},{"api":"36","profile":"small_phone"},{"api":"36","profile":"pixel_9_pro_xl"},{"api":"36","profile":"pixel_tablet"},{"api":"36","profile":"pixel","target":"google_apis_playstore"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"api":"30","profile":"pixel"},{"api":"36","profile":"pixel"}]' || contains(github.event.head_commit.message, '[five]') && '[{"api":"26","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.2","profile":"pixel"}]' || '[{"api":"26","profile":"pixel"},{"api":"28","profile":"pixel"},{"api":"29","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"31","profile":"pixel"},{"api":"33","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"35","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.0","profile":"pixel"},{"api":"37.2","profile":"pixel"},{"api":"38.0-beta2","profile":"pixel","target":"google_apis_ps16k"},{"api":"36","profile":"small_phone"},{"api":"36","profile":"pixel_7_pro"},{"api":"36","profile":"pixel_tablet"},{"api":"36","profile":"pixel","target":"google_apis_playstore"}]') }}
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
-      COMPANION_PYTHON: python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Enable KVM
@@ -149,12 +144,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
         with:
           node-version: '22'
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
       - run: |
           npm install -g deno@2
-          python -m pip install ./apps/companion
           docker pull -q postgrest/postgrest:v12.2.3
           gradle -p apps/android assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
       - run: apps/android/variants.sh
