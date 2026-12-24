@@ -362,8 +362,12 @@ test('Connect a device needs no code: an installed Companion joins and the dialo
 test('a Companion\'s connect page is approved by the signed-in browser', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/connect/claim-abcdefghijklmnopqrstuvwxyz')
-  await expect(page.locator('#notice')).toContainText('Office Mac is connected')
+  const ask = page.locator('#ask-dialog')
+  await expect(ask).toContainText('Office Mac asked to join your account tester@example.com. This account can then control it.')
   expect(backend.calls.approve).toEqual({ claim: 'claim-abcdefghijklmnopqrstuvwxyz' })
+  await ask.getByRole('button', { name: 'Add my device' }).click()
+  await expect(page.locator('#notice')).toContainText('Office Mac is connected')
+  expect(backend.calls.approve).toEqual({ claim: 'claim-abcdefghijklmnopqrstuvwxyz', confirm: true })
   await expect(page).toHaveURL(/#\/control$/)
 })
 

@@ -4,7 +4,7 @@
 // accountant leaves it, and only as text.
 import { inspect, base64 } from './intake.js'
 import { docx, zip } from './docs.js'
-import { homeView, store, rescue, KINDS } from './office-home.js'
+import { homeView, onSavedElsewhere, store, rescue, KINDS } from './office-home.js'
 import { sheetEditor } from './office-sheet.js'
 import { docEditor } from './office-doc.js'
 import { slidesEditor } from './office-slides.js'
@@ -248,22 +248,21 @@ function openEditor(root, ctx, file) {
   const mount = () => { editor = EDITORS[file.kind](host, ctx, file, persist) }
   mount()
   // Another tab saved this file: show that version, unless something here is not saved yet. Then the next save keeps both.
-  const tabs = new BroadcastChannel('ocade.office')
-  tabs.onmessage = async e => {
-    if (!host.isConnected) return tabs.close()
+  onSavedElsewhere(async id => {
+    if (!host.isConnected) return
     const waiting = () => timer || editor.busy?.()
-    if (e.data !== file.id || waiting()) return
+    if (id !== file.id || waiting()) return
     const theirs = await store.get(file.id)
-    if (!theirs || theirs.by === by || theirs.id !== file.id || waiting()) return // `by`: the news of a save reaches the page that saved, too
+    if (!theirs || theirs.id !== file.id || waiting()) return
     editor.destroy()
     collect = undefined
     host.replaceChildren()
     file = theirs
     name.value = file.name
     mount()
-  }
+  })
   active = {
-    destroy() { editor.settle?.(); editor.destroy(); persist(); tabs.close() },
+    destroy() { editor.settle?.(); editor.destroy(); persist(); onSavedElsewhere(null) },
     /** The page is closing. A file too large to be kept aside makes the browser ask first, while the save goes on. */
     leave(e) {
       editor.settle?.()

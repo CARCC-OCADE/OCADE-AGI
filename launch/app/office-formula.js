@@ -172,9 +172,51 @@ export function parse(src) {
   return tree
 }
 
+// ---------- limits: a small file must not be able to freeze the page ----------
+/** `until`: when the formula being calculated has to be done; `all`: when the whole recalculation has (office-book.js). */
+export const clock = { until: Infinity, all: Infinity }
+export const LIMITS = { formula: 1000, all: 15_000, cells: 1_000_000, text: 32_767 }
+/** Not an error value, so no IFERROR and no loop of a formula goes on after it. */
+export class TooSlow extends Error {}
+let steps = 0
+/** Called by everything that can run in a long loop; looks at the time now and then. */
+const step = () => { if (!(++steps & 1023)) inTime() }
+export const inTime = () => { const now = performance.now(); if (now > clock.until || now > clock.all) throw new TooSlow() }
+/** Rows and columns a function was asked to make. */
+const sized = (rows, cols) => { const r = num(rows), c = num(cols); if (!(r * c <= LIMITS.cells) || r < 0 || c < 0) throw ERR['#NUM!']; return [r, c] }
+const make = (rows, cols, fn) => { const [r, c] = sized(rows, cols); return Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => fn(i, j))) }
+/** A regular expression from a formula. One that could try an endless number of ways through its text is refused: repeats
+ * inside a repeated group, or many repeats on a long text. */
+const regex = (pattern, flags, text) => {
+  const p = str(pattern).replace(/\\[\s\S]/g, '_').replace(/\[[^\]]*\]/g, '_')
+  const repeats = (p.match(/[*+]|\{\d*,\d*\}/g) || []).length
+  let ways = 1
+  for (let i = 1; i <= repeats + 1; i++) ways *= text.length / i
+  let nested = /\\[1-9]/.test(str(pattern)) && repeats > 1
+  for (let q = p, before; q !== before && !nested;) { // from the innermost group outwards
+    before = q
+    q = q.replace(/\(([^()]*)\)([*+]|\{\d*,?\d*\})?/g, (_, inside, again) => { if (again && /[*+|{]/.test(inside)) nested = true; return /[*+{]/.test(inside) ? '+' : '_' })
+  }
+  if (nested || (repeats && ways > 1e9)) throw ERR['#VALUE!']
+  try { return new RegExp(str(pattern), flags) } catch { throw ERR['#VALUE!'] }
+}
+/** Excel's wildcards: * any text, ? one character, ~* and ~? the signs themselves. Never slower than text times pattern. */
+const ANY = Symbol('*'), ONE = Symbol('?')
+const wildcards = raw => [...raw.toLowerCase().matchAll(/~([*?~])|[\s\S]/g)].map(m => m[1] ?? (m[0] === '*' ? ANY : m[0] === '?' ? ONE : m[0]))
+const fits = (want, text) => {
+  let i = 0, j = 0, star = -1, from = 0
+  while (i < text.length) {
+    step()
+    if (want[j] === ANY) { star = j++; from = i } else if (want[j] === ONE || want[j] === text[i]) { i++; j++ } else if (star >= 0) { j = star + 1; i = ++from } else return false
+  }
+  while (want[j] === ANY) j++
+  return j === want.length
+}
+
 // ---------- values ----------
 export const isBlank = v => v == null || v === ''
 const num = v => {
+  step()
   if (isErr(v)) throw v
   if (typeof v === 'number') return v
   if (typeof v === 'boolean') return +v
@@ -185,7 +227,7 @@ const num = v => {
   if (s === '' || Number.isNaN(n)) { const d = toSerial(s); if (d != null) return d; throw ERR['#VALUE!'] }
   return pct ? n / 100 : n
 }
-const str = v => { if (isErr(v)) throw v; return v == null ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : typeof v === 'number' ? fmtNum(v) : String(v) }
+const str = v => { step(); if (isErr(v)) throw v; return v == null ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : typeof v === 'number' ? fmtNum(v) : String(v) }
 const fmtNum = n => Number.isInteger(n) ? String(n) : String(+n.toPrecision(15))
 const bool = v => { if (isErr(v)) throw v; if (typeof v === 'string') { if (/^true$/i.test(v)) return true; if (/^false$/i.test(v)) return false; throw ERR['#VALUE!'] } return Boolean(v) }
 const flat = args => args.flatMap(a => (Array.isArray(a) ? a.flat() : [a]))
@@ -218,7 +260,7 @@ export function toSerial(s) {
   if (m && months.includes(m[2].toLowerCase())) return ymd(+m[3], months.indexOf(m[2].toLowerCase()) / 3 + 1, +m[1])
   return null
 }
-const parts = n => { const d = toDate(Math.floor(n)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() } }
+const parts = n => { step(); const d = toDate(Math.floor(n)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() } }
 
 // Criteria such as ">5", "<>done", "a*", 10 for SUMIF/COUNTIF and friends.
 export function criterion(c) {
@@ -236,8 +278,9 @@ export function criterion(c) {
       return { '=': x === target, '<>': x !== target, '<': x < target, '>': x > target, '<=': x <= target, '>=': x >= target }[op]
     }
   }
-  const re = new RegExp('^' + raw.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/~\*/g, '\u0001').replace(/~\?/g, '\u0002').replace(/\*/g, '[\\s\\S]*').replace(/\?/g, '.').replace(/\u0001/g, '\\*').replace(/\u0002/g, '\\?') + '$', 'i')
-  return op === '=' ? v => (raw === '' ? isBlank(v) : re.test(str(v))) : v => !(raw === '' ? isBlank(v) : re.test(str(v)))
+  const want = wildcards(raw)
+  const like = v => fits(want, str(v).toLowerCase())
+  return op === '=' ? v => (raw === '' ? isBlank(v) : like(v)) : v => !(raw === '' ? isBlank(v) : like(v))
 }
 
 // ---------- functions ----------
@@ -428,7 +471,7 @@ export const FN = {
   UNIQUE: ([a]) => { const seen = new Set(); return grid(a).filter(r => { const k = JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true }) },
   SORT: ([a, idx = 1, order = 1]) => [...grid(a)].sort((x, y) => { const p = x[num(idx) - 1]; const q = y[num(idx) - 1]; return (p > q ? 1 : p < q ? -1 : 0) * num(order) }),
   FILTER: ([a, include, empty]) => { const inc = grid(include).flat(); const out = grid(a).filter((_, i) => bool(inc[i])); if (!out.length) { if (empty !== undefined) return empty; throw ERR['#N/A'] } return out },
-  SEQUENCE: ([rows, cols = 1, start = 1, step = 1]) => Array.from({ length: num(rows) }, (_, r) => Array.from({ length: num(cols) }, (_, c) => num(start) + (r * num(cols) + c) * num(step))),
+  SEQUENCE: ([rows, cols = 1, start = 1, by = 1]) => make(rows, cols, (r, c) => num(start) + (r * num(cols) + c) * num(by)),
   // Text
   CONCAT: a => flat(a).map(str).join(''),
   CONCATENATE: a => a.map(str).join(''),
@@ -445,8 +488,8 @@ export const FN = {
   SUBSTITUTE: ([s, from, to, which]) => { const t = str(s); const f = str(from); if (!f) return t; if (which === undefined) return t.split(f).join(str(to)); let n = 0; return t.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), m => (++n === num(which) ? str(to) : m)) },
   REPLACE: ([s, start, n, t]) => { const x = str(s); return x.slice(0, num(start) - 1) + str(t) + x.slice(num(start) - 1 + num(n)) },
   FIND: ([f, s, start = 1]) => { const i = str(s).indexOf(str(f), num(start) - 1); if (i < 0) throw ERR['#VALUE!']; return i + 1 },
-  SEARCH: ([f, s, start = 1]) => { const i = str(s).toLowerCase().search(new RegExp(str(f).toLowerCase().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'))); if (i < num(start) - 1 || i < 0) throw ERR['#VALUE!']; return i + 1 },
-  REPT: ([s, n]) => str(s).repeat(Math.max(0, num(n))),
+  SEARCH: ([f, s, start = 1]) => { const t = str(s).toLowerCase(), want = [...wildcards(str(f)), ANY]; let i = 0; while (i <= t.length && !fits(want, t.slice(i))) i++; if (i > t.length) i = -1; if (i < num(start) - 1 || i < 0) throw ERR['#VALUE!']; return i + 1 },
+  REPT: ([s, n]) => { const t = str(s), times = Math.max(0, num(n)); if (t.length * times > LIMITS.text) throw ERR['#VALUE!']; return t.repeat(times) },
   EXACT: ([a, b]) => str(a) === str(b),
   CHAR: ([n]) => String.fromCharCode(num(n)),
   CODE: ([s]) => str(s).charCodeAt(0),
@@ -480,7 +523,7 @@ export const FN = {
     return { D: Math.floor(num(e)) - Math.floor(num(s)), M: months, Y: Math.floor(months / 12), YM: months % 12, MD: b.d >= a.d ? b.d - a.d : b.d + new Date(Date.UTC(b.y, b.m - 1, 0)).getUTCDate() - a.d }[u] ?? (() => { throw ERR['#NUM!'] })()
   },
   NETWORKDAYS: ([s, e, holidays]) => { const h = new Set(holidays ? grid(holidays).flat().map(v => Math.floor(num(v))) : []); let n = 0; const a = Math.floor(num(s)); const b = Math.floor(num(e)); for (let d = Math.min(a, b); d <= Math.max(a, b); d++) { const w = parts(d).dow; if (w && w !== 6 && !h.has(d)) n++ } return a <= b ? n : -n },
-  WORKDAY: ([s, days, holidays]) => { const h = new Set(holidays ? grid(holidays).flat().map(v => Math.floor(num(v))) : []); let d = Math.floor(num(s)); let left = num(days); const step = Math.sign(left) || 1; while (left) { d += step; const w = parts(d).dow; if (w && w !== 6 && !h.has(d)) left -= step } return d },
+  WORKDAY: ([s, days, holidays]) => { const h = new Set(holidays ? grid(holidays).flat().map(v => Math.floor(num(v))) : []); let d = Math.floor(num(s)); let left = Math.trunc(num(days)); const day = Math.sign(left) || 1; while (left) { d += day; const w = parts(d).dow; if (w && w !== 6 && !h.has(d)) left -= day } return d },
   YEARFRAC: ([s, e]) => Math.abs(num(e) - num(s)) / 365,
   // Financial
   PMT: ([r, n, pv, fv = 0, t = 0]) => pmt(num(r), num(n), num(pv), num(fv), num(t)),
@@ -522,7 +565,7 @@ const erf = x => {
 }
 const normCdf = z => 0.5 * (1 + erf(z / Math.SQRT2))
 const normInv = p => { if (p <= 0 || p >= 1) throw ERR['#NUM!']; let lo = -40, hi = 40; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (normCdf(m) < p) lo = m; else hi = m } return (lo + hi) / 2 }
-const lgamma = z => { const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z); z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i); const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x) }
+const lgamma = z => { step(); const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z); z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i); const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x) }
 const combin = (n, k) => Math.round(Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1)))
 const toBase = (n, base, places) => { const v = Math.trunc(num(n)); const s = (v < 0 ? (base ** 10 + v) : v).toString(base).toUpperCase(); return places != null ? s.padStart(num(places), '0') : s }
 const fromBase = (t, base) => { const s = str(t).trim(); const v = parseInt(s, base); if (Number.isNaN(v)) throw ERR['#NUM!']; return s.length === 10 && v >= base ** 10 / 2 ? v - base ** 10 : v }
@@ -536,7 +579,7 @@ const xnpv = (rate, v, d) => v.reduce((a, c, i) => a + c / (1 + rate) ** ((d[i] 
 const ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
 const workdayIntl = (start, days, weekend = 1, holidays = []) => {
   const off = typeof weekend === 'string' ? [...weekend].map(c => c === '1') : { 1: [0, 0, 0, 0, 0, 1, 1], 2: [1, 0, 0, 0, 0, 0, 1], 11: [0, 0, 0, 0, 0, 0, 1], 12: [1, 0, 0, 0, 0, 0, 0], 7: [0, 0, 0, 0, 1, 1, 0] }[weekend] || [0, 0, 0, 0, 0, 1, 1]
-  const free = d => off[(toDate(d).getUTCDay() + 6) % 7] || holidays.includes(d)
+  const free = d => (inTime(), off)[(toDate(d).getUTCDay() + 6) % 7] || holidays.includes(d)
   let d = Math.floor(start), n = Math.abs(days), step = Math.sign(days) || 1
   while (n > 0) { d += step; if (!free(d)) n-- }
   return { d, free }
@@ -588,10 +631,10 @@ Object.assign(FN, {
   SUMX2MY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + v * v - y[i] * y[i], 0) },
   SUMX2PY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + v * v + y[i] * y[i], 0) },
   SUMXMY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + (v - y[i]) ** 2, 0) },
-  MMULT: ([a, b]) => { const A = matrix(a), B = matrix(b); if (A[0].length !== B.length) throw ERR['#VALUE!']; return A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0))) },
+  MMULT: ([a, b]) => { const A = matrix(a), B = matrix(b); if (A[0].length !== B.length) throw ERR['#VALUE!']; return A.map(r => B[0].map((_, j) => (inTime(), r).reduce((s, v, k) => s + v * B[k][j], 0))) },
   MDETERM: ([a]) => det(matrix(a)),
   MINVERSE: ([a]) => inverse(matrix(a)),
-  MUNIT: ([n]) => Array.from({ length: num(n) }, (_, i) => Array.from({ length: num(n) }, (_, j) => +(i === j))),
+  MUNIT: ([n]) => make(n, n, (i, j) => +(i === j)),
   RANDARRAY: ([rows = 1, cols = 1, lo = 0, hi = 1, whole = false]) => Array.from({ length: num(rows) }, () => Array.from({ length: num(cols) }, () => { const v = num(lo) + Math.random() * (num(hi) - num(lo)); return bool(whole) ? Math.floor(num(lo) + Math.random() * (num(hi) - num(lo) + 1)) : v })),
   ROMAN: ([x]) => { let n = Math.floor(num(x)); if (n < 0 || n > 3999) throw ERR['#VALUE!']; let s = ''; for (const [v, t] of ROMAN) while (n >= v) { s += t; n -= v } return s },
   ARABIC: ([t]) => { const m = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; const s = str(t).toUpperCase(); let n = 0; for (let i = 0; i < s.length; i++) { const v = m[s[i]]; if (!v) throw ERR['#VALUE!']; n += v < (m[s[i + 1]] || 0) ? -v : v } return n },
@@ -631,9 +674,9 @@ Object.assign(FN, {
   RRI: ([n, pv, fv]) => (num(fv) / num(pv)) ** (1 / num(n)) - 1,
   // Text
   TEXTSPLIT: ([t, col, row, ignore = false]) => { const rows = row != null && str(row) ? str(t).split(str(row)) : [str(t)]; return pad2(rows.map(r => (col != null && str(col) ? r.split(str(col)) : [r]).filter(x => !bool(ignore) || x !== '')), ERR['#N/A']) },
-  REGEXTEST: ([t, p, cs = 0]) => new RegExp(str(p), num(cs) ? 'i' : '').test(str(t)),
-  REGEXEXTRACT: ([t, p, mode = 0, cs = 0]) => { const re = new RegExp(str(p), (num(cs) ? 'i' : '') + (num(mode) === 1 ? 'g' : '')); if (num(mode) === 1) { const all = str(t).match(re); if (!all) throw ERR['#N/A']; return all.map(x => [x]) } const m = re.exec(str(t)); if (!m) throw ERR['#N/A']; return num(mode) === 2 ? [m.slice(1)] : m[0] },
-  REGEXREPLACE: ([t, p, rep, occ = 0, cs = 0]) => { let i = 0; return str(t).replace(new RegExp(str(p), 'g' + (num(cs) ? 'i' : '')), m => (++i === num(occ) || !num(occ) ? str(rep) : m)) },
+  REGEXTEST: ([t, p, cs = 0]) => regex(p, num(cs) ? 'i' : '', str(t)).test(str(t)),
+  REGEXEXTRACT: ([t, p, mode = 0, cs = 0]) => { const re = regex(p, (num(cs) ? 'i' : '') + (num(mode) === 1 ? 'g' : ''), str(t)); if (num(mode) === 1) { const all = str(t).match(re); if (!all) throw ERR['#N/A']; return all.map(x => [x]) } const m = re.exec(str(t)); if (!m) throw ERR['#N/A']; return num(mode) === 2 ? [m.slice(1)] : m[0] },
+  REGEXREPLACE: ([t, p, rep, occ = 0, cs = 0]) => { let i = 0; return str(t).replace(regex(p, 'g' + (num(cs) ? 'i' : ''), str(t)), m => (++i === num(occ) || !num(occ) ? str(rep) : m)) },
   UNICODE: ([t]) => str(t).codePointAt(0) ?? (() => { throw ERR['#VALUE!'] })(),
   VALUETOTEXT: ([v]) => str(v),
   ARRAYTOTEXT: ([a, f = 0]) => (num(f) ? '{' + grid(a).map(r => r.map(v => (typeof v === 'string' ? `"${v}"` : str(v))).join(',')).join(';') + '}' : grid(a).flat().map(str).join(', ')),
@@ -649,9 +692,9 @@ Object.assign(FN, {
   CHOOSEROWS: ([a, ...rows]) => { const g = grid(a); return rows.map(c => { const i = num(c); const v = g[i > 0 ? i - 1 : g.length + i]; if (!v) throw ERR['#VALUE!']; return v }) },
   TOCOL: ([a, ignore = 0, byCol = false]) => { let g = grid(a); if (bool(byCol)) g = g[0].map((_, j) => g.map(r => r[j])); return g.flat().filter(v => !(num(ignore) & 1 && isBlank(v)) && !(num(ignore) & 2 && isErr(v))).map(v => [v]) },
   TOROW: ([a, ignore = 0, byCol = false]) => [FN.TOCOL([a, ignore, byCol]).map(r => r[0])],
-  WRAPROWS: ([a, n, padv]) => { const v = grid(a).flat(), w = num(n), out = []; for (let i = 0; i < v.length; i += w) out.push(v.slice(i, i + w)); return pad2(out, padv ?? ERR['#N/A']) },
+  WRAPROWS: ([a, n, padv]) => { const v = grid(a).flat(), w = Math.floor(num(n)), out = []; if (w < 1) throw ERR['#NUM!']; for (let i = 0; i < v.length; i += w) out.push(v.slice(i, i + w)); return pad2(out, padv ?? ERR['#N/A']) },
   WRAPCOLS: ([a, n, padv]) => { const rows = FN.WRAPROWS([a, n, padv]); return rows[0].map((_, j) => rows.map(r => r[j])) },
-  EXPAND: ([a, r, c, padv]) => { const g = grid(a); const R = r != null ? num(r) : g.length, C = c != null ? num(c) : g[0].length; return Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => g[i]?.[j] ?? padv ?? ERR['#N/A'])) },
+  EXPAND: ([a, r, c, padv]) => { const g = grid(a); const R = r != null ? num(r) : g.length, C = c != null ? num(c) : g[0].length; return make(R, C, (i, j) => g[i]?.[j] ?? padv ?? ERR['#N/A']) },
   // Information
   ISREF: (a, c, raw) => raw[0]?.t === 'ref',
   'ERROR.TYPE': ([e]) => { if (!isErr(e)) throw ERR['#N/A']; return ['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A'].indexOf(e.error) + 1 || 8 },
@@ -682,13 +725,14 @@ const LAZY = {
   SCAN: (args, run) => { let acc = run(args[0]); const f = run(args[2]); return grid(run(args[1])).map(row => row.map(v => (acc = cellOf(call(f, [acc, v]))))) },
   BYROW: (args, run) => { const f = run(args[1]); return grid(run(args[0])).map(row => [cellOf(call(f, [[row]]))]) },
   BYCOL: (args, run) => { const f = run(args[1]); const g = grid(run(args[0])); return [g[0].map((_, j) => cellOf(call(f, [g.map(r => [r[j]])])))] },
-  MAKEARRAY: (args, run) => { const f = run(args[2]); return Array.from({ length: num(run(args[0])) }, (_, i) => Array.from({ length: num(run(args[1])) }, (_, j) => cellOf(call(f, [i + 1, j + 1])))) },
+  MAKEARRAY: (args, run) => { const f = run(args[2]); return make(run(args[0]), run(args[1]), (i, j) => cellOf(call(f, [i + 1, j + 1]))) },
   ISOMITTED: (args, run) => { try { return run(args[0]) === undefined } catch { return true } },
   LET: (args, run, ctx) => { const scope = { ...(ctx.names || {}) }; for (let i = 0; i + 1 < args.length - 1; i += 2) scope[args[i].v.toUpperCase()] = evaluate(args[i + 1], { ...ctx, names: scope }); return evaluate(args.at(-1), { ...ctx, names: scope }) }
 }
 export const FUNCTIONS = [...Object.keys(FN), ...Object.keys(LAZY)].sort()
 
 const compare = (a, b) => {
+  step()
   if (typeof a === 'string' && typeof b === 'string') return a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0
   if (isBlank(a)) a = typeof b === 'string' ? '' : 0
   if (isBlank(b)) b = typeof a === 'string' ? '' : 0
@@ -709,7 +753,7 @@ const arith = (op, x, y) => {
     case '*': return num(x) * num(y)
     case '/': if (num(y) === 0) throw ERR['#DIV/0!']; return num(x) / num(y)
     case '^': return num(x) ** num(y)
-    case '&': return str(x) + str(y)
+    case '&': { const s = str(x) + str(y); if (s.length > LIMITS.text) throw ERR['#VALUE!']; return s }
     case '=': return compare(x, y) === 0
     case '<>': return compare(x, y) !== 0
     case '<': return compare(x, y) < 0
@@ -725,8 +769,13 @@ const arith = (op, x, y) => {
  * Returns a value, an Err, or a 2D array (spilled results).
  */
 export function evaluate(node, ctx) {
+  const v = work(node, ctx)
+  return Array.isArray(v) && v.length * (v[0]?.length || 0) > LIMITS.cells * 2 ? ERR['#NUM!'] : v
+}
+function work(node, ctx) {
   const run = n => evaluate(n, ctx)
   try {
+    step()
     switch (node.t) {
       case 'num': case 'str': case 'bool': return node.v
       case 'blank': return null

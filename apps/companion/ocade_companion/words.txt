@@ -2,6 +2,9 @@
 # kind and language. The Companion (guard.py) and the Android app (Guard.java) both read this file. A word matches at the
 # start of a word, so a stem covers its forms: हटा is हटाएं, हटाएँ and हटाना. A full stop after it means the whole word only. Chinese, Japanese and Korean match anywhere.
 # In a language that has no lines here, OCADE asks once in each task before it presses buttons.
+# The last three kinds are no buttons. Next to a one-time code (code) or in front of a password (secret) the value is hidden
+# before anything leaves the device, and a field with one of these names or a card's (card) is filled in only by the person
+# (secrets.py, Secrets.java). Written without a native speaker: each language needs a native speaker's review.
 pay hi भुगतान|पेमेंट|खरीद|ऑर्डर|रिचार्ज|पैसे|सदस्यता लें|दान
 pay mr पेमेंट|देय|पैसे|खरेदी|ऑर्डर|रिचार्ज|सदस्यत्व घ्या|दान
 pay bn পেমেন্ট|অর্থপ্রদান|অর্থ প্রদান|পরিশোধ|টাকা|কিনুন|কেনাকাটা|অর্ডার|রিচার্জ|দান
@@ -107,3 +110,66 @@ password ar تغيير كلمة المرور|إعادة تعيين كلمة ال
 password zh 修改密码|更改密码|重置密码|新密码|變更密碼|重設密碼|新密碼
 password ja パスワードを変更|パスワードの変更|パスワードをリセット|パスワードの再設定|新しいパスワード
 password ko 비밀번호 변경|비밀번호 재설정|새 비밀번호
+code hi ओटीपी|सत्यापन कोड|वेरिफिकेशन कोड|पुष्टि कोड|सुरक्षा कोड|लॉगिन कोड|लॉग इन कोड|वन टाइम पासवर्ड|वन-टाइम पासवर्ड|एक बार का पासवर्ड
+code mr ओटीपी|सत्यापन कोड|पडताळणी कोड|सुरक्षा कोड|लॉगिन कोड|वन टाइम पासवर्ड|वन-टाइम पासवर्ड|एक वेळचा पासवर्ड
+code bn ওটিপি|যাচাইকরণ কোড|যাচাই কোড|ভেরিফিকেশন কোড|নিরাপত্তা কোড|লগইন কোড|ওয়ান টাইম পাসওয়ার্ড|এককালীন পাসওয়ার্ড
+code ta ஓடிபி|சரிபார்ப்புக் குறியீடு|சரிபார்ப்பு குறியீடு|பாதுகாப்புக் குறியீடு|பாதுகாப்பு குறியீடு|உள்நுழைவுக் குறியீடு|ஒருமுறை கடவுச்சொல்|ஒரு முறை கடவுச்சொல்
+code te ఓటీపీ|ఓటిపి|ధృవీకరణ కోడ్|ధ్రువీకరణ కోడ్|వెరిఫికేషన్ కోడ్|భద్రతా కోడ్|లాగిన్ కోడ్|వన్ టైమ్ పాస్‌వర్డ్
+code gu ઓટીપી|ચકાસણી કોડ|વેરિફિકેશન કોડ|સુરક્ષા કોડ|લૉગિન કોડ|વન ટાઇમ પાસવર્ડ
+code kn ಒಟಿಪಿ|ಪರಿಶೀಲನಾ ಕೋಡ್|ಪರಿಶೀಲನೆ ಕೋಡ್|ದೃಢೀಕರಣ ಕೋಡ್|ಭದ್ರತಾ ಕೋಡ್|ಲಾಗಿನ್ ಕೋಡ್|ಒನ್ ಟೈಮ್ ಪಾಸ್‌ವರ್ಡ್
+code ml ഒടിപി|പരിശോധനാ കോഡ്|പരിശോധന കോഡ്|സ്ഥിരീകരണ കോഡ്|സുരക്ഷാ കോഡ്|ലോഗിൻ കോഡ്|ഒറ്റത്തവണ പാസ്‌വേഡ്
+code pa ਓਟੀਪੀ|ਤਸਦੀਕ ਕੋਡ|ਪੁਸ਼ਟੀਕਰਨ ਕੋਡ|ਵੈਰੀਫਿਕੇਸ਼ਨ ਕੋਡ|ਸੁਰੱਖਿਆ ਕੋਡ|ਲੌਗਇਨ ਕੋਡ|ਵਨ ਟਾਈਮ ਪਾਸਵਰਡ
+code ur او ٹی پی|تصدیقی کوڈ|توثیقی کوڈ|سیکیورٹی کوڈ|حفاظتی کوڈ|لاگ ان کوڈ|ون ٹائم پاس ورڈ
+code es código de verificación|código de seguridad|código de acceso|código de confirmación|código de un solo uso|código de inicio de sesión|contraseña de un solo uso|clave de un solo uso|clave dinámica
+code fr code de vérification|code de sécurité|code de confirmation|code de validation|code de connexion|code d'accès|code à usage unique|mot de passe à usage unique
+code de bestätigungscode|verifizierungscode|sicherheitscode|einmalcode|einmalpasswort|einmalkennwort|anmeldecode|zugangscode|prüfcode|mtan|sms-tan|tan-nummer
+code pt código de verificação|código de segurança|código de confirmação|código de acesso|código de uso único|código de login|senha de uso único|senha descartável
+code it codice di verifica|codice di sicurezza|codice di conferma|codice di accesso|codice monouso|codice temporaneo|password monouso
+code id kode verifikasi|kode keamanan|kode konfirmasi|kode masuk|kode akses|kode otp|sandi sekali pakai
+code ru код подтверждения|код проверки|проверочный код|код безопасности|код для входа|код входа|код доступа|код авторизации|одноразовый код|одноразовый пароль
+code ar رمز التحقق|رمز التأكيد|رمز الأمان|رمز الدخول|رمز تسجيل الدخول|كود التحقق|كلمة مرور لمرة واحدة|كلمة المرور لمرة واحدة
+code zh 验证码|驗證碼|校验码|校驗碼|动态码|動態碼|动态密码|動態密碼|一次性密码|一次性密碼|一次性代码|确认码|確認碼|安全码|安全碼|登录码
+code ja 認証コード|確認コード|検証コード|セキュリティコード|セキュリティ コード|ログインコード|ワンタイムパスワード|ワンタイムコード|認証番号
+code ko 인증번호|인증 번호|인증코드|인증 코드|확인코드|확인 코드|보안코드|보안 코드|로그인 코드|일회용 비밀번호|일회용 코드
+secret hi पासवर्ड|पासकोड|यूपीआई पिन|एटीएम पिन
+secret mr पासवर्ड|पासकोड|संकेतशब्द|यूपीआय पिन|एटीएम पिन
+secret bn পাসওয়ার্ড|পাসকোড|ইউপিআই পিন|এটিএম পিন
+secret ta கடவுச்சொல்|கடவுக்குறியீடு|யுபிஐ பின்|ஏடிஎம் பின்
+secret te పాస్‌వర్డ్|పాస్‌కోడ్|యూపీఐ పిన్|ఏటీఎం పిన్
+secret gu પાસવર્ડ|પાસકોડ|યુપીઆઈ પિન|એટીએમ પિન
+secret kn ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್‌ಕೋಡ್|ಗುಪ್ತಪದ|ಯುಪಿಐ ಪಿನ್|ಎಟಿಎಂ ಪಿನ್
+secret ml പാസ്‌വേഡ്|പാസ്‌കോഡ്|യുപിഐ പിൻ|എടിഎം പിൻ
+secret pa ਪਾਸਵਰਡ|ਪਾਸਕੋਡ|ਯੂਪੀਆਈ ਪਿੰਨ|ਏਟੀਐਮ ਪਿੰਨ
+secret ur پاس ورڈ|پاس کوڈ|خفیہ کوڈ
+secret es contraseña|contrasena|clave de acceso|clave secreta
+secret fr mot de passe|code secret|code confidentiel|code pin.
+secret de passwort|kennwort|geheimzahl|pin-code
+secret pt senha.|senhas.|palavra-passe|palavra passe
+secret it parola d'ordine|codice pin.
+secret id kata sandi|sandi.|kode pin.
+secret ru пароль|пароля|пин-код|пинкод|кодовое слово
+secret ar كلمة المرور|كلمة مرور|كلمة السر|كلمة سر|رمز المرور|الرقم السري|الرمز السري
+secret zh 密码|密碼|口令
+secret ja パスワード|暗証番号|パスコード
+secret ko 비밀번호|패스워드|암호.
+card hi कार्ड नंबर|कार्ड संख्या|क्रेडिट कार्ड|डेबिट कार्ड|सीवीवी
+card mr कार्ड क्रमांक|कार्ड नंबर|क्रेडिट कार्ड|डेबिट कार्ड|सीव्हीव्ही
+card bn কার্ড নম্বর|কার্ড নাম্বার|ক্রেডিট কার্ড|ডেবিট কার্ড|সিভিভি
+card ta அட்டை எண்|கார்டு எண்|கிரெடிட் கார்டு|டெபிட் கார்டு|சிவிவி
+card te కార్డ్ నంబర్|కార్డు నంబర్|క్రెడిట్ కార్డ్|డెబిట్ కార్డ్|సీవీవీ
+card gu કાર્ડ નંબર|ક્રેડિટ કાર્ડ|ડેબિટ કાર્ડ|સીવીવી
+card kn ಕಾರ್ಡ್ ಸಂಖ್ಯೆ|ಕಾರ್ಡ್ ನಂಬರ್|ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್|ಡೆಬಿಟ್ ಕಾರ್ಡ್|ಸಿವಿವಿ
+card ml കാർഡ് നമ്പർ|ക്രെഡിറ്റ് കാർഡ്|ഡെബിറ്റ് കാർഡ്|സിവിവി
+card pa ਕਾਰਡ ਨੰਬਰ|ਕ੍ਰੈਡਿਟ ਕਾਰਡ|ਡੈਬਿਟ ਕਾਰਡ|ਸੀਵੀਵੀ
+card ur کارڈ نمبر|کریڈٹ کارڈ|ڈیبٹ کارڈ|سی وی وی
+card es número de tarjeta|número de la tarjeta|tarjeta de crédito|tarjeta de débito
+card fr numéro de carte|numéro de la carte|carte de crédit|carte bancaire|cryptogramme
+card de kartennummer|kreditkarte|kartenprüfnummer|prüfziffer
+card pt número do cartão|cartão de crédito|cartão de débito
+card it numero di carta|numero della carta|carta di credito|carta di debito
+card id nomor kartu|kartu kredit|kartu debit
+card ru номер карты|кредитная карта|банковская карта
+card ar رقم البطاقة|بطاقة الائتمان|بطاقة ائتمان|بطاقة الخصم
+card zh 卡号|卡號|信用卡|借记卡
+card ja カード番号|クレジットカード
+card ko 카드번호|카드 번호|신용카드|체크카드

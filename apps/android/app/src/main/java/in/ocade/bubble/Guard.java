@@ -28,7 +28,9 @@ final class Guard {
         {"send", Pattern.compile("\\b(send|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|dial)\\b", I)},
     };
     /** The same words in the other languages: words.txt, shared with the Companion. Without it the app does not start. */
-    private static final Map<String, Pattern> WORDS = new HashMap<>();
+    static final Map<String, Pattern> WORDS = new HashMap<>();
+    /** The bare words: looking for them is far faster than the patterns, and most texts hold none. */
+    static final Map<String, java.util.List<String>> STEMS = new HashMap<>();
     private static final Set<String> LANGUAGES = new HashSet<>(java.util.Collections.singleton("en"));
     static {
         Map<String, StringBuilder> all = new HashMap<>();
@@ -41,7 +43,9 @@ final class Guard {
                 StringBuilder words = all.computeIfAbsent(part[0], k -> new StringBuilder());
                 for (String word : part[2].split("\\|")) {
                     boolean whole = word.endsWith(".");
-                    words.append(words.length() > 0 ? "|" : "").append(start).append(Pattern.quote(plain(whole ? word.substring(0, word.length() - 1) : word))).append(whole ? "(?!\\p{L})" : "");
+                    String stem = plain(whole ? word.substring(0, word.length() - 1) : word);
+                    STEMS.computeIfAbsent(part[0], k -> new java.util.ArrayList<>()).add(stem);
+                    words.append(words.length() > 0 ? "|" : "").append(start).append(Pattern.quote(stem)).append(whole ? "(?!\\p{L})" : "");
                 }
             }
         } catch (IOException e) {
@@ -99,9 +103,13 @@ final class Guard {
         full = "full".equals(permission);
     }
 
-    /** One spelling for words that are written in several: no joiners or dots under letters, one sign for nasal vowels. */
-    private static String plain(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[\u200c\u200d\u093c\u09bc\u0a3c\u0abc]", "").replace('\u0901', '\u0902').toLowerCase(Locale.ROOT);
+    /** One spelling for words that are written in several: no joiners or dots under letters, one sign for nasal vowels, one
+     * apostrophe, and digits of every script as 0 to 9. */
+    static String plain(String text) {
+        String spelled = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[\u200c\u200d\u093c\u09bc\u0a3c\u0abc]", "").replace('\u0901', '\u0902').replace('\u2019', '\'').toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(spelled.length());
+        for (int i = 0; i < spelled.length(); i++) out.append(Character.isDigit(spelled.charAt(i)) ? (char) ('0' + Character.digit(spelled.charAt(i), 10)) : spelled.charAt(i));
+        return out.toString();
     }
 
     static String kindOf(String label) {

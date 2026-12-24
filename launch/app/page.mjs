@@ -25,7 +25,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <button id="send-code" class="btn wide">Email me a code</button>
       <button id="use-password" class="link-btn" type="button">Use a password instead</button></form>
     <form id="code-form" hidden><label for="code">6-digit code</label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="\\s*([0-9]\\s*){6,8}" maxlength="20" required>
       <button class="btn primary wide">Verify and sign in</button></form>
     <button class="btn wide" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>

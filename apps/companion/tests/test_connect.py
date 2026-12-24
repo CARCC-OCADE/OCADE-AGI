@@ -47,10 +47,25 @@ def test_expired_link_leaves_device_unpaired(tmp_path, monkeypatch):
 
 
 def test_browser_first_redeem_saves_token(tmp_path, monkeypatch):
-    monkeypatch.setattr(client, "call", lambda route, body, token="": {"token": "ocd_new"} if route == "link-redeem" else {})
+    from ocade_companion import guard, tray
+
+    def server(route, body, token=""):
+        if not body.get("confirm"):
+            raise ApiError(409, "confirm")
+        return {"token": "ocd_new"}
+
+    asked = []
+    monkeypatch.setattr(client, "call", server)
+    monkeypatch.setattr(guard, "computer_language", lambda: "en")
+    monkeypatch.setattr(tray, "ask", lambda kind, title, text: asked.append(text) or "False")
     device = Device(tmp_path / "device.json")
+    with pytest.raises(ApiError):
+        device.redeem("claim")
+    assert device.token == ""  # a No connects nothing
+    monkeypatch.setattr(tray, "ask", lambda kind, title, text: asked.append(text) or "True")
     device.redeem("claim")
     assert device.token == "ocd_new"
+    assert device.describe(device.kind)["name"] in asked[0] and "yourself just now" in asked[0]
 
 
 @pytest.mark.skipif(platform.system() != "Linux", reason="Linux desktop entries")

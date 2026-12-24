@@ -44,9 +44,20 @@ how well a model plans.
   notes, code and form details too. Codes and passwords are never remembered in more languages. Pages in the canvas have no
   way to the network. Whole suite, Chrome on Linux, phone and desktop size: 443 passed, 169 skipped, 0 failed, then the
   canvas change with its own tests.
-- Android 8 to 16: 14 of 16 emulators green (run `51672318592`), on `device-test/android2`, not merged yet. Android 8 to 16 are
-  all green; both Android 17 emulators failed by themselves, one for lack of disk space. Most old failures were mistakes in the
-  tests; one was the app pressing before a page had settled.
+- Android: `emulator.test.mjs` is green on Android 8 to 16 (run `51672318592`, branch `device-test/android2`, 14 of 16 emulators).
+  Android 17 is red: one emulator had no space left, the other lost Android's own services. The app read pages that were still
+  coming and tapped them; it now waits until the screen rests, which makes tap and read again slower: median 0.7 to 1.4 s.
+  All causes: `reports/android-r1.md` on that branch.
+- Landing page measured, nothing changed. Lighthouse in Chrome here: phone 100, 100, 100, 100 (largest paint 1.0 s, blocked
+  60 ms), computer 100, 100, 100, 100. Phone size with the processor slowed 4 and 6 times on slow 4G: largest paint 0.7 s, no
+  jumps; scrolling a median of 25 and 35 ms a frame. One pause of 0.4 to 0.5 s remains when the 3D starts at the first scroll.
+  Starting it only while the page rests was tried and measured, and was no better, so it was left out. This computer draws 3D
+  without a graphics card. NOT TESTED: a real phone.
+- Continue anywhere joins the messages of two devices. Still open: when two devices upload the same chat within about a second,
+  the later upload wins. Closing that needs a check on the server: write only if the stored version is the one last read.
+- Connecting a device always asks first, on ocade.in and on the device. Setup on the phone and the Companion's other texts are
+  still English; the question itself has Hindi.
+- One-time codes and passwords are hidden in 21 more languages, on computer and phone. The words need a native speaker's review.
 
 ## Built and tested
 

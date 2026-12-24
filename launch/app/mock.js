@@ -110,6 +110,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     }
     if (p.endsWith('/functions/v1/ocade-app/link-approve')) {
       calls.approve = JSON.parse(route.request().postData())
+      if (calls.approve.confirm !== true) return json({ error: 'confirm', name: 'Office Mac', platform: 'Darwin' }, 409)
       devices.push({ id: 'pc-3', name: 'Office Mac', platform: 'Darwin', last_seen: new Date().toISOString(), created_at: now })
       return json({ device: { id: 'pc-3', name: 'Office Mac' } })
     }

@@ -43,6 +43,14 @@ const VISUAL = new Set(['html', 'svg', 'xml'])
 
 /** Renders markdown into a fragment. `onCopy(text)` backs each code block's copy button; `onOpen(code, lang)`,
  * when given, opens HTML and SVG blocks in the canvas beside the chat. */
+/** The words of a text without its Markdown signs, on one line. */
+export function plain(src) {
+  const box = document.createElement('div')
+  box.append(render(src))
+  for (const bar of box.querySelectorAll('figcaption')) bar.remove()
+  for (const block of box.querySelectorAll('p, li, h3, h4, h5, h6, td, th, pre, blockquote')) block.append(' ')
+  return box.textContent.replace(/\s+/g, ' ').trim()
+}
 export function render(src, onCopy, onOpen) {
   const out = document.createDocumentFragment()
   const lines = String(src).replace(/\r\n?/g, '\n').split('\n')

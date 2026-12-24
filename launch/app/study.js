@@ -101,7 +101,7 @@ export async function studyPage(root, ctx) {
       return null
     }
   }
-  const asked = () => { const q = question.value.trim(); if (q) { question.value = ''; ground('Question: ' + q) } }
+  const asked = () => { const q = question.value.trim(); if (!q) { question.focus(); return say('Type a question first.') } question.value = ''; ground('Question: ' + q) }
   question.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); asked() } }
   const makeCards = async () => {
     const out = await ground('Write 12 flashcards that cover the most important ideas. Format each exactly as:\nQ: question\nA: short answer')

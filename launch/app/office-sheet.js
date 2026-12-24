@@ -126,7 +126,8 @@ export function sheetEditor(root, ctx, file, persist) {
   // ---------- drawing ----------
   let frame = 0
   let lastName = ''
-  const draw = () => { if (!frame) frame = requestAnimationFrame(paint) }
+  let told = false
+  const draw = () => { if (!frame) frame = requestAnimationFrame(() => { paint(); if (calc.late && !told) { told = true; say('Some formulas take too long to calculate. They show #NUM!.') } }) }
   const used = () => calc.bounds(sheet.name)
   function paint() {
     frame = 0
@@ -1021,7 +1022,11 @@ export function sheetEditor(root, ctx, file, persist) {
 
   // ---------- import / export ----------
   const exportXlsx = () => download(writeXlsx(book, calc), (file.name || 'Book') + '.xlsx')
-  const exportCsv = () => { const u = used(); download(new Blob(['\ufeff' + tsv({ r1: 0, c1: 0, r2: Math.max(0, u.rows - 1), c2: Math.max(0, u.cols - 1) }).split('\n').map(line => line.split('\t').map(v => (/[",\n]/.test(v) ? '"' + v.replace(/^"|"$/g, '').replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n')], { type: 'text/csv' }), `${file.name || 'Book'} - ${sheet.name}.csv`) }
+  const exportCsv = () => {
+    const text = B.toCsv(calc, sheet, hiddenRows)
+    if (text == null) return say('This sheet is too large for a CSV file. Download it as .xlsx.')
+    download(new Blob(['\ufeff' + text], { type: 'text/csv' }), `${file.name || 'Book'} - ${sheet.name}.csv`)
+  }
   const importer = el('input', { type: 'file', hidden: true, accept: '.xlsx,.csv,.tsv,.txt', ariaLabel: 'Import into this workbook', onchange: async () => {
     const f = importer.files[0]
     importer.value = ''

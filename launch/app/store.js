@@ -12,9 +12,10 @@ const read = (key, fallback) => {
   }
 }
 /** Writes, and on a full quota says so instead of losing the write silently. */
-const write = (key, value) => {
+const write = (key, value) => writeText(key, JSON.stringify(value))
+const writeText = (key, text) => {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    localStorage.setItem(key, text)
     return true
   } catch {
     dispatchEvent(new CustomEvent('ocade:quota'))
@@ -33,6 +34,9 @@ export const prefs = () => {
   return { ...PREF_DEFAULTS, ...saved }
 }
 export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value, ...(key === 'accent' ? { accentChosen: true } : {}) })
+
+/** The version of a chat. A new name, a pin, the archive and the bin are changes too, but do not move it up the list. */
+export const version = c => Math.max(c.updated, c.changed || 0)
 
 /** One chat changed in two tabs: a field changed only there is taken; messages added on both sides are all kept. The
  * objects stay the same ones, because an answer being written holds on to them. */
@@ -137,12 +141,31 @@ export function accountStore(accountId) {
       if (!c) return
       Object.assign(c, patch)
       if (!('updated' in patch) && !['pinned', 'archived', 'folder', 'deletedAt', 'title'].some(p => p in patch)) c.updated = Date.now()
+      if (!('folder' in patch)) c.changed = Date.now() // projects are this browser's own
       save()
       return c
     },
     /** A chat that arrived from another device replaces the older copy here. */
     adopt(c) {
-      convos = [c, ...convos.filter(x => x.id !== c.id)]
+      const old = api.get(c.id)
+      if (!old) convos.unshift(c)
+      else { // the same object: the chat on screen holds on to it
+        for (const key of Object.keys(old)) delete old[key]
+        Object.assign(old, c)
+      }
+      save()
+    },
+    /** A chat that was written in here and on another device: the messages of both stay. `before` are the ids both sides
+     * had: what one side removed since then stays removed. The chat stays the same object, for an answer being written. */
+    join(theirs, before = []) {
+      const c = api.get(theirs.id)
+      const had = new Set(before), here = new Set(c.messages.map(m => m.id)), there = new Set(theirs.messages.map(m => m.id))
+      const { messages, updated, ...rest } = theirs
+      if (version(theirs) > version(c)) Object.assign(c, rest)
+      const added = messages.filter(m => !here.has(m.id) && !had.has(m.id))
+      c.messages = [...c.messages.filter(m => there.has(m.id) || !had.has(m.id)), ...added]
+      if (added.length) c.messages.sort((a, b) => a.at - b.at)
+      c.updated = Math.max(Date.now(), version(theirs) + 1, version(c) + 1) // a new version, for every device
       save()
     },
     /** Another tab saved its chats. */
@@ -188,7 +211,7 @@ export function accountStore(accountId) {
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
-    setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
+    setDraft: (key, text) => (text ? writeText(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
     /** Removes everything this account keeps in this browser. */
     wipe() {
       for (const key of Object.keys(localStorage)) if (key.startsWith(`ocade.v2.${accountId}.`)) localStorage.removeItem(key)
@@ -198,6 +221,9 @@ export function accountStore(accountId) {
   }
   return api
 }
+
+/** The letter in a person's round picture. It may be an emoji, which is more than one unit of a string. */
+export const initial = name => [...String(name || '').trim()][0]?.toUpperCase() || '?'
 
 /** First words of the first message, so lists stay scannable without a model call. */
 export function autoTitle(text) {
