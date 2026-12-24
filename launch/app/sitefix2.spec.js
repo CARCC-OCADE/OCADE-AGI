@@ -145,3 +145,17 @@ test('20 Connected devices: the keyboard focus stays while the list refreshes, a
   await expect(page.locator('#page')).toContainText('Renamed computer', { timeout: 15000 })
   await expect(page.getByRole('button', { name: 'Remove', exact: true }).first()).toBeFocused()
 })
+const FN = '**/functions/v1/ocade-app/'
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+const refuse = (status, body) => r => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ status, json: body, headers: cors }))
+const send = async (page, text) => { await page.fill('#prompt', text); await page.press('#prompt', 'Enter') }
+const answered = page => expect(page.locator('.msg.assistant .actions').last()).toBeAttached()
+for (const [error, says] of [['rate_limited', 'Wait a minute'], ['daily_limit', 'limit for today'], ['chat_limit', '100%']]) {
+  test(`21 a refused message says why: ${error}`, async ({ page }) => {
+    await open(page, '#/online')
+    await page.route(FN + 'chat', refuse(429, { error }))
+    await send(page, 'Hi')
+    await expect(page.locator('.msg.assistant.error')).toContainText(says)
+    if (error !== 'chat_limit') await expect(page.locator('.msg.assistant.error')).not.toContainText('100%')
+  })
+}

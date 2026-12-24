@@ -1012,7 +1012,7 @@ async function reply(conv, cont) {
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
+      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? 'Too many messages in a short time. Wait a minute and try again.'
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
             : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
@@ -1753,6 +1753,7 @@ ctx.usedPct = usedPct
 ctx.resetAt = resetAt
 const ERRORS = {
   chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`,
+  daily_limit: () => 'You have reached the limit for today. Try again tomorrow, or use offline chat.',
   feature_off: () => 'This feature is turned off right now.',
   file_type: () => 'One of the attachments is not a PDF or picture OCADE accepts.',
   file_active_content: () => 'A PDF was refused because it contains scripts or embedded files.',
