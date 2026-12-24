@@ -5,7 +5,10 @@ const places = new Map() // message id -> the line that goes with it
 
 export async function addPlace(message) {
   if (!NEAR.test(message.text) || !navigator.geolocation || JSON.parse(localStorage.getItem('ocade.denied') || '[]').includes('location')) return
-  const at = await new Promise(done => navigator.geolocation.getCurrentPosition(p => done(p.coords), () => done(null), { timeout: 8000, maximumAge: 600000 }))
+  const at = await new Promise(done => {
+    setTimeout(done, 10000) // the browser's own time limit does not run while its question is open: an ignored one would hold the message forever
+    navigator.geolocation.getCurrentPosition(p => done(p.coords), () => done(null), { timeout: 8000, maximumAge: 600000 })
+  })
   if (at) places.set(message.id, `\n\n[The person is near latitude ${at.latitude.toFixed(2)}, longitude ${at.longitude.toFixed(2)}, by their permission for this question.]`)
 }
 export const placeOf = message => places.get(message.id) || ''

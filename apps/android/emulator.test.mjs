@@ -72,8 +72,10 @@ async function dump() {
 const words = nodes => nodes.flatMap(n => [n.text, n['content-desc']]).filter(Boolean).join('\n')
 /** Everything on OCADE's setup screen, from the top to the end. */
 async function setupScreen() {
-  await sh("input keyevent KEYCODE_HOME; am start -a android.intent.action.VIEW -d 'ocade://setup'") // Home first: the screen looks again when it comes back
-  await until(async () => (await resumed()).includes('.SetupActivity'), 'the setup screen')
+  await until(async () => { // asked again: a phone that is still starting up can drop the first request
+    await sh("input keyevent KEYCODE_HOME; am start -a android.intent.action.VIEW -d 'ocade://setup'") // Home first: the screen looks again when it comes back
+    return until(async () => (await resumed()).includes('.SetupActivity'), 'the setup screen', 8000).catch(() => false)
+  }, 'the setup screen')
   const [w, h] = /(\d+)x(\d+)\s*$/.exec(await sh('wm size')).slice(1).map(Number)
   const swipe = (from, to) => sh(`input swipe ${w >> 1} ${Math.round(h * from)} ${w >> 1} ${Math.round(h * to)} 300`)
   await swipe(.3, .8); await swipe(.3, .8)
@@ -156,7 +158,8 @@ before(async () => {
   s = await (await import('../../supabase/tests/stack.mjs')).start({ port: PORT })
   s.state.model = [finish('nothing to do')]
   p = s.person('ci-runner@ocade.in') // the server's test account: a free one has 10 tasks, and these are more
-  original = { services: await setting('secure', 'enabled_accessibility_services'), on: await setting('secure', 'accessibility_enabled'), awake: await setting('global', 'stay_on_while_plugged_in') }
+  original = { services: await setting('secure', 'enabled_accessibility_services'), on: await setting('secure', 'accessibility_enabled'), awake: await setting('global', 'stay_on_while_plugged_in'), quiet: await setting('global', 'hide_error_dialogs') }
+  await put('global', 'hide_error_dialogs', '1') // "System UI is not responding" on a busy computer would cover the app; crashes still reach the log
   await adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`)
   await put('global', 'stay_on_while_plugged_in', '7')
   await sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
@@ -176,6 +179,7 @@ after(async () => {
     await put('secure', 'enabled_accessibility_services', original.services)
     await put('secure', 'accessibility_enabled', original.on || '0')
     await put('global', 'stay_on_while_plugged_in', original.awake)
+    await put('global', 'hide_error_dialogs', original.quiet)
     await adb('reverse', '--remove', `tcp:${PORT}`)
   }
   await s?.stop()

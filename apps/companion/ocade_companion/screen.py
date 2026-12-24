@@ -250,6 +250,7 @@ def _walk(window):
 PATTERNS = {"click": ("GetInvokePattern", "Invoke"), "toggle": ("GetTogglePattern", "Toggle"),
             "expand": ("GetExpandCollapsePattern", "Expand"), "select": ("GetSelectionItemPattern", "Select")}
 ACTIONS = ("set", *PATTERNS)
+UIA_TIMEOUT = -2146233083  # 0x80131505
 # Window messages for controls without a UI Automation pattern (older Win32 apps): still no mouse or focus.
 WM_SETTEXT, BM_CLICK, EM_SETSEL, EM_REPLACESEL = 0x000C, 0x00F5, 0x00B1, 0x00C2
 _target = threading.local()
@@ -315,7 +316,13 @@ def _press(control, action: str, value: str, label: str) -> str:
     getter, method = PATTERNS[action]
     pattern = _pattern(control, getter)
     if pattern is not None:
-        getattr(pattern, method)(waitTime=0)  # the package's default sleeps half a second after every action
+        try:
+            getattr(pattern, method)(waitTime=0)  # the package's default sleeps half a second after every action
+        except uia.GONE as slow:
+            # The press arrived, but the app is still busy with it: a long save, or a window it opened and waits for.
+            if getattr(slow, "hresult", 0) != UIA_TIMEOUT:
+                raise
+            return f"{action} {label}; the app has not answered yet, so read_screen before going on"
     elif not (action == "click" and _send(control, BM_CLICK)):
         raise LookupError(f"{label} cannot {action}; use click with its index instead")
     return f"{action} {label}"

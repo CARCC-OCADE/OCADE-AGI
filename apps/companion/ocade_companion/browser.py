@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 
 ACTIONS = ("open", "look", "click", "fill", "read", "back")
-START_LIMIT = 20.0  # seconds to wait for the browser to start
+START_LIMIT = 45.0  # seconds to wait for the browser to start
 LOAD_LIMIT = 20.0  # seconds to wait for a page to load
 MAX_TEXT = 6000
 FRESH = 600.0  # seconds a page left open still says something about the next task

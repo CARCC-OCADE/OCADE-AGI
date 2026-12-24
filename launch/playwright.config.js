@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test'
+// Playwright's WebKit loses the body of a request once a service worker is active, so the stand-in server would see empty
+// messages. Safari itself does not; the worker is tested in Chrome (app/pwa.spec.js).
+const quirks = { webkit: { serviceWorkers: 'block' } }
 export default defineConfig({
   testDir: '.',
   testMatch: ['story/*.spec.js', 'app/*.spec.js'],
@@ -17,11 +20,12 @@ export default defineConfig({
       ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
       // Playwright cannot grant Firefox the microphone, so it starts allowed, with a made-up sound. No gliding: the mouse
       // would land where the page was a moment ago.
-      firefoxUserPrefs: { 'permissions.default.microphone': 1, 'media.navigator.streams.fake': true, 'general.smoothScroll': false }
+      firefoxUserPrefs: { 'permissions.default.microphone': 1, 'media.navigator.streams.fake': true, 'general.smoothScroll': false, 'webgl.force-enabled': true,
+        'browser.download.viewableInternally.enabledTypes': '' } // else Firefox also opens a saved WebP in a tab
     }
   },
   projects: ['chromium', 'webkit', 'firefox'].flatMap(browserName => [
-    { name: browserName + '-desktop', use: { browserName, viewport: { width: 1440, height: 900 } } },
-    { name: browserName + '-mobile', use: { browserName, viewport: { width: 390, height: 844 }, hasTouch: true } }
+    { name: browserName + '-desktop', use: { browserName, ...quirks[browserName], viewport: { width: 1440, height: 900 } } },
+    { name: browserName + '-mobile', use: { browserName, ...quirks[browserName], viewport: { width: 390, height: 844 }, hasTouch: true } }
   ])
 })

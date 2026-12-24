@@ -329,10 +329,10 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(page.getByRole('checkbox', { name: 'Continue anywhere' })).not.toBeChecked()
       expect(backend.chats).toEqual([])
     })
-    test('offline: control pages say so in one sentence and offer a way on', async ({ page, context }) => {
+    test('offline: control pages say so in one sentence and offer a way on', async ({ page, context, browserName }) => {
       await mockBackend(page)
       await open(page)
-      await page.evaluate(() => navigator.serviceWorker.ready)
+      if (browserName !== 'webkit') await page.evaluate(() => navigator.serviceWorker.ready) // blocked there: playwright.config.js
       await context.setOffline(true)
       for (const view of ['skills', 'activity']) {
         await page.evaluate(v => { location.hash = '#/' + v }, view)
@@ -448,8 +448,8 @@ base.describe('phones', () => {
     await page.fill('#prompt', 'Secret plan')
     await page.keyboard.press('Enter')
     await expect.poll(() => backend.chats[0]?.data.messages.length, { timeout: 15000 }).toBe(2)
-    // It has been in Recently deleted for longer than it is kept.
-    await page.evaluate(() => {
+    // It has been in Recently deleted for longer than it is kept. Changed before the app starts, so its own last save cannot win.
+    await page.addInitScript(() => {
       const key = Object.keys(localStorage).find(k => k.startsWith('ocade.v2.') && k.endsWith('.convos'))
       localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).map(c => ({ ...c, deletedAt: 1 }))))
     })

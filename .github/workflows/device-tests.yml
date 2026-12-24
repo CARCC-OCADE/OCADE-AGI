@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15, ubuntu-24.04]
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[os:windows]') && '["windows-2025"]' || '["windows-2025","macos-15","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -58,17 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, browser: chromium, shard: 1/3 }
-          - { os: ubuntu-24.04, browser: chromium, shard: 2/3 }
-          - { os: ubuntu-24.04, browser: chromium, shard: 3/3 }
-          - { os: windows-2025, browser: chromium, shard: 1/3 }
-          - { os: windows-2025, browser: chromium, shard: 2/3 }
-          - { os: windows-2025, browser: chromium, shard: 3/3 }
-          - { os: macos-15, browser: webkit, shard: 1/2 }
-          - { os: macos-15, browser: webkit, shard: 2/2 }
-          - { os: ubuntu-24.04, browser: firefox, shard: 1/2 }
-          - { os: ubuntu-24.04, browser: firefox, shard: 2/2 }
+        # [browser:NAME] in a commit message runs that browser alone.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[browser:webkit]') && '[{"os":"macos-15","browser":"webkit","shard":"1/3"},{"os":"macos-15","browser":"webkit","shard":"2/3"},{"os":"macos-15","browser":"webkit","shard":"3/3"}]' || contains(github.event.head_commit.message, '[browser:firefox]') && '[{"os":"ubuntu-24.04","browser":"firefox","shard":"1/2"},{"os":"ubuntu-24.04","browser":"firefox","shard":"2/2"}]' || contains(github.event.head_commit.message, '[browser:chromium]') && '[{"os":"ubuntu-24.04","browser":"chromium","shard":"1/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"2/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"3/3"},{"os":"windows-2025","browser":"chromium","shard":"1/3"},{"os":"windows-2025","browser":"chromium","shard":"2/3"},{"os":"windows-2025","browser":"chromium","shard":"3/3"}]' || '[{"os":"ubuntu-24.04","browser":"chromium","shard":"1/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"2/3"},{"os":"ubuntu-24.04","browser":"chromium","shard":"3/3"},{"os":"windows-2025","browser":"chromium","shard":"1/3"},{"os":"windows-2025","browser":"chromium","shard":"2/3"},{"os":"windows-2025","browser":"chromium","shard":"3/3"},{"os":"macos-15","browser":"webkit","shard":"1/3"},{"os":"macos-15","browser":"webkit","shard":"2/3"},{"os":"macos-15","browser":"webkit","shard":"3/3"},{"os":"ubuntu-24.04","browser":"firefox","shard":"1/2"},{"os":"ubuntu-24.04","browser":"firefox","shard":"2/2"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     defaults:
@@ -86,6 +77,8 @@ jobs:
       - run: python3 -m pip install "openpyxl>=3.1,<4" "python-docx>=1.1,<2" "python-pptx>=1.0,<2" # the office tests open the exported files with these
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'firefox' # 3D drawn by the processor: these computers have no graphics card
+        run: sudo apt-get install -y -qq libegl1 libgl1-mesa-dri >/dev/null
       - run: npm run build
       - run: npm test
       - run: npx playwright test --project=${{ matrix.browser }}-desktop --project=${{ matrix.browser }}-mobile --shard=${{ matrix.shard }} --retries=1 --reporter=list,html

@@ -510,6 +510,8 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 ::-webkit-scrollbar-track { background: transparent; }
 .topbar { position: relative; z-index: 2; transition: box-shadow .3s cubic-bezier(.22, 1, .36, 1), background-color .3s; }
 .topbar.scrolled { background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: 0 1px 0 var(--line); }
+/* Firefox would answer the longer padding by scrolling on, and the page would jump as the bar frosts. */
+.scroller, .page { overflow-anchor: none; }
 .main:has(.topbar.scrolled) .scroller, .main:has(.topbar.scrolled) .page { margin-top: -52px; padding-top: 60px; }
 @media (prefers-reduced-motion: reduce) { .page { scroll-behavior: auto; } }
 /* Swarm lanes: one row per agent with its cursor colour. */

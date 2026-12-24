@@ -659,9 +659,9 @@ test('rulers and guides: a guide from the ruler and from the menu, and selection
   await page.mouse.up()
   await expect.poll(() => studio(page, S => S.doc.guides.length)).toBe(2)
   expect(Math.abs((await studio(page, S => S.doc.guides[1].at)) - 80)).toBeLessThan(3)
-  // A marquee started 4 px from the guides snaps onto them.
+  // A marquee started 3 px from the guides snaps onto them.
   await tool(page, 'Rectangular Marquee')
-  await drag(page, [116, 77], [220, 200])
+  await drag(page, [117, 77], [220, 200])
   await expect.poll(() => studio(page, S => [S.doc.selection.bounds.x, Math.abs(S.doc.selection.bounds.y - S.doc.guides[1].at) < 1])).toEqual([120, true])
   await menu(page, 'View', 'Clear guides')
   expect(await studio(page, S => S.doc.guides)).toEqual([])

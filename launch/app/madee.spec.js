@@ -259,6 +259,7 @@ test('MADEE GitHub: connect a token, import a repository, push a commit, open a 
 
 test('MADEE builds a multi-file 3D website: three.js runs offline in the sandbox, inspector shows DOM paths', async ({ page }) => {
   await setup(page)
+  test.skip(!(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))), 'this browser has no WebGL on this computer')
   await page.getByLabel('Ask the coding agent').fill('Build a 3D product website with orbit controls')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('.mpending')).toContainText('4 change(s) to review')
@@ -276,6 +277,7 @@ test('MADEE builds a multi-file 3D website: three.js runs offline in the sandbox
 
 test('MADEE templates and Simple mode for people who do not code', async ({ page }) => {
   await setup(page)
+  test.skip(!(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))), 'this browser has no WebGL on this computer')
   await page.getByRole('combobox', { name: 'Project' }).selectOption('+')
   await page.locator('#ask-dialog input').fill('Orb')
   await page.locator('#ask-dialog input').press('Enter')
