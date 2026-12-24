@@ -825,8 +825,9 @@ function chatManager(s) {
 function sharedLinks() {
   const box = h('section', { className: 'section' }, h('h2', { textContent: 'Shared links' }), h('p', { className: 'muted', textContent: 'Loading…' }))
   if (!c.state.session) return ''
-  c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data }) => {
-    const links = Array.isArray(data) ? data : []
+  c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data, error }) => {
+    if (error) return void box.replaceChildren(h('h2', { textContent: 'Shared links' }), h('p', { className: 'banner', textContent: 'Your shared links could not be loaded. They still open. Check your connection and try again.' }), h('div', {}, button('Try again', () => c.refresh())))
+    const links = data || []
     box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
       button('Delete link', async () => { 
@@ -836,7 +837,7 @@ function sharedLinks() {
         c.refresh()
       }, 'btn small danger'))))
       : h('p', { className: 'muted', textContent: 'You have not shared any chats.' }))
-  }, () => {})
+  })
   return box
 }
 function security(root) {

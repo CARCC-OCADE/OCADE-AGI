@@ -1045,6 +1045,7 @@ export default {
   "The chosen device does not have every app you picked. Check the apps before you send.": "चुने गए डिवाइस में आपके चुने सभी ऐप नहीं हैं। भेजने से पहले ऐप जाँचें।",
   "New instructions can have up to 2,000 characters. Shorten them and send again.": "नए निर्देश 2,000 अक्षरों तक के हो सकते हैं। इन्हें छोटा करें और फिर भेजें।",
   "New accounts are closed right now. If you already have an account, use its email address.": "अभी नए खाते बंद हैं। यदि आपका खाता पहले से है, तो उसी का ईमेल पता इस्तेमाल करें।",
+  "Your shared links could not be loaded. They still open. Check your connection and try again.": "आपके साझा लिंक लोड नहीं हो सके। वे अब भी खुलते हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
   "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
   "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",

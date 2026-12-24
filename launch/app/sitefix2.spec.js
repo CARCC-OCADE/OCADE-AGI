@@ -451,6 +451,12 @@ test.describe('round 3', () => {
     await page.goto('/app'); await page.fill('#email', 'person@example.com'); await page.click('#send-code')
     await expect(page.locator('#notice')).toContainText('New accounts are closed')
   })
+  test('r3-17 shared links that could not be loaded are not reported as none', async ({ page }) => {
+    await mockBackend(page); await page.route('**/rest/v1/ocade_app_shares*', refuse(500, { message: 'down' }))
+    await page.goto('/app#/settings/data')
+    await expect(page.locator('#page')).toContainText('shared links could not be loaded', { timeout: 15000 })
+    await expect(page.locator('#page')).not.toContainText('You have not shared any chats')
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
