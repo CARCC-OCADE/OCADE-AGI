@@ -70,9 +70,11 @@ export const rescue = {
     return copied
   }
 }
-// Open editors in other tabs hear which file was saved.
+// Open editors in other tabs hear which file was saved. One channel for the page: a second one would hear this page's own saves.
 const tabs = new BroadcastChannel('ocade.office')
 const tell = id => tabs.postMessage(id)
+/** Calls `heard` with the id of each file another tab saves, in place of the listener before it. */
+export const onSavedElsewhere = heard => { tabs.onmessage = heard && (e => heard(e.data)) }
 export const KINDS = { sheet: 'Workbook', doc: 'Document', deck: 'Presentation' }
 const ICON = { sheet: '▦', doc: '¶', deck: '▭' }
 

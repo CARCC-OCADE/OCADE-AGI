@@ -46,6 +46,16 @@ test('02 a document changed in two tabs at the same moment: both versions are ke
   await typeInDoc(page, ' MORE'); await typeInDoc(other, ' MORE'); await saved(page); await saved(other)
   expect(await names(page)).toHaveLength(2)
 })
+test('02 a save does not draw the editor of its own tab again', async ({ page }) => {
+  await open(page, '#/business')
+  await page.getByText('Blank document').click()
+  await page.getByRole('tab', { name: 'Insert' }).click()
+  const body = await page.locator('.doc-body').elementHandle()
+  await typeInDoc(page, 'One'); await saved(page)
+  await typeInDoc(page, ' two'); await saved(page)
+  expect(await body.evaluate(n => n.isConnected)).toBe(true)
+  await expect(page.getByRole('tab', { name: 'Insert' })).toHaveAttribute('aria-selected', 'true')
+})
 test('02 renaming a file from the list keeps what another tab wrote in it', async ({ page, context }) => {
   const other = await twoDocs(page, context)
   await page.getByRole('button', { name: '← Office' }).click()
