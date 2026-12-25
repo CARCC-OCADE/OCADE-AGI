@@ -30,7 +30,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('.art')).not.toContainText('HAANS')
   await expect(page.locator('.meter')).toHaveCount(0)
   // Money is named only where the market is described, and each figure links to who published it.
-  for (const section of await page.locator('main section:not(#market, #answers)').all()) await expect(section).not.toContainText(/₹|crore|lakh|\$\s?\d/i)
+  for (const section of await page.locator('main section:not(#market, #now, #problem, #response)').all()) await expect(section).not.toContainText(/₹|crore|lakh|\$\s?\d/i)
   await expect(page.locator('#market .figures li')).toHaveCount(4)
   await expect(page.locator('#market .figures a[href^="https://"]')).toHaveCount(4)
   await expect(page.locator('#market .figures .chart')).toHaveCount(4)
@@ -38,7 +38,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   // The previews show the idea in pictures, not in code.
   await expect(page.locator('.live .source')).toHaveCount(0)
   await expect(page.locator('.live .bar')).toHaveText([/Pre-AGI preview/, /Pre-ASI preview/, /Pre-AGSI preview/])
-  await expect(page.locator('a[href$=".pdf"], .signature')).toHaveCount(0)
+  await expect(page.locator('a[href^="/"][href*=".pdf"], a[download], .signature')).toHaveCount(0)
   // Research stage: nothing here shows or sells an agent, and there is no way into the app.
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/\bagents?\b|OCADE Preview|Try OCADE|Install app/i)
@@ -62,11 +62,15 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     await expect(page.locator('.cue')).toBeInViewport()
   }
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(18)
+  await expect(chapters).toHaveCount(22)
   // One quiet invitation: the header leads to it, and it opens a short draft in the visitor's own mail app.
-  expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'now', 'problem', 'response', 'roadmap', 'agi', 'asi', 'agsi', 'universe', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
-  await expect(page.locator('#team h3')).toHaveText(['Haans Antoni', 'Chief Technology Officer (CTO)', 'CFO-designate', 'Research Scientist', 'Machine Learning Engineer', 'Full-Stack Engineer', 'Product Manager', 'UI/UX Designer'])
+  expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'now', 'problem', 'response', 'mind', 'roadmap', 'agi', 'asi', 'agsi', 'universe', 'work', 'city', 'income', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
+  await expect(page.locator('#team h3')).toHaveText(['Founder & CEO', 'Chief Technology Officer (CTO)', 'CFO-designate', 'Research Scientist', 'Machine Learning Engineer', 'Full-Stack Engineers', 'Product Manager', 'UI/UX Designer'])
   await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities|guarantee/i)
+  // The team is shown by role only (the list above is exact). The round and the targets in money are for private meetings.
+  await expect(page.locator('#team .people')).not.toContainText(/\d|@|experience|formerly|previously/i)
+  expect((await page.locator('body').innerText()).replaceAll('haans@ocade.in', '')).not.toMatch(/haans/i)
+  await expect(page.locator('body')).not.toContainText(/₹\s?(10|15|20|5,900) (to|crore|lakh)|640 million|paying customers/i)
   await expect(page.locator('header').getByRole('link', { name: 'Invest' })).toHaveAttribute('href', '#invest')
   await expect(page.locator('#invest a[href^="mailto:"]')).toHaveCount(1)
   // Both buttons open Gmail in a new tab, addressed to the founder, with a subject and a short draft.
@@ -79,7 +83,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     expect(mail.searchParams.get('view')).toBe('cm')
     expect(mail.searchParams.get('to')).toBe('haans@ocade.in')
     expect(mail.searchParams.get('su')).toBe('Investing in OCADE')
-    expect(mail.searchParams.get('body')).toMatch(/^Hello Haans,\r\n\r\nI read about OCADE/)
+    expect(mail.searchParams.get('body')).toMatch(/^Hello,\r\n\r\nI read about OCADE/)
   }
   await expect(page.locator('#address')).toHaveText('haans@ocade.in')
   await expect(page.locator('#safety h3')).toHaveText(['Protect', 'Test', 'Release'])
@@ -142,19 +146,19 @@ test('the programs for AGI, ASI and AGSI really run, and the challenges turn int
   }
   const turned = () => page.locator('#response li').evaluateAll(all => all.map(li => new DOMMatrix(getComputedStyle(li).transform).m11 > 0.99))
   await to('#problem', 0)
-  await expect.poll(turned).toEqual(Array(8).fill(false))
+  await expect.poll(turned).toEqual(Array(10).fill(false))
   await to('#response', 1)
-  await expect.poll(turned).toEqual(Array(8).fill(true))
+  await expect.poll(turned).toEqual(Array(10).fill(true))
   await expect(page.locator('#response .frame')).toHaveCSS('opacity', '1')
 })
 
 test('the questions of an investor open one at a time, also by keyboard', async ({ page }) => {
   await page.goto('/')
   const open = page.locator('.faq details[open]')
-  await expect(page.locator('.faq summary')).toHaveCount(6)
-  await expect(open.locator('summary')).toHaveText('Why now?')
-  await page.locator('.faq summary', { hasText: 'What could go wrong?' }).press('Enter')
-  await expect(open.locator('summary')).toHaveText('What could go wrong?')
+  await expect(page.locator('.faq summary')).toHaveCount(7)
+  await expect(open.locator('summary')).toHaveText('What can I do with it on launch day?')
+  await page.locator('.faq summary', { hasText: 'Where are you weak today?' }).press('Enter')
+  await expect(open.locator('summary')).toHaveText('Where are you weak today?')
 })
 
 test('nothing covers the last cards of the team', async ({ page }) => {
@@ -279,7 +283,7 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await expect(page.locator('.room')).toHaveCSS('background-image', 'none')
   await page.locator('#studio').scrollIntoViewIfNeeded()
   await expect(page.locator('.room')).toHaveCSS('background-image', /studio(-960)?\.(avif|webp)/)
-  await expect(page.locator('#response li')).toHaveCount(8)
+  await expect(page.locator('#response li')).toHaveCount(10)
   if (browserName === 'chromium') {
     await context.grantPermissions(['clipboard-write', 'clipboard-read'])
     await page.locator('#copy').click()

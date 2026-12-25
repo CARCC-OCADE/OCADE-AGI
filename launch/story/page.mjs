@@ -2,14 +2,16 @@ import { COLOUR, INVEST_EMAIL, INVEST_GMAIL } from '../config.mjs'
 import { HUES } from './colour.mjs'
 import { mark, siteFooter } from './footer.mjs'
 const challenges = [
-  ['Job displacement and insufficient new employment.', 'Create employment through new industries.'],
-  ['Underused human intelligence and independent thinking.', 'Strengthen independent thinking and skills.'],
-  ['Barriers to independent discoveries and inventions.', 'Pursue original, verifiable discoveries.'],
-  ['Foreign technology and foreign-currency dependence.', 'Develop indigenous intellectual property.'],
-  ['Import reliance and merchandise trade imbalance.', 'Build exportable technologies in India.'],
-  ['Gaps in advanced manufacturing capacity.', 'Translate inventions into industrial products.'],
-  ['Unequal access to capital, tools and expertise.', 'Make advanced tools more accessible.'],
-  ['Unreliable machine output, incomplete work and high costs.', 'Deliver reliable, affordable execution.']
+  ['AI is taking jobs: over 60% of India’s formal jobs could be automated by 2030.', 'Create new industries that need people.'],
+  ['Low salaries, low buying power.', 'Good salaries, spent wherever people choose.'],
+  ['Good ideas die on paper.', 'Take ideas all the way to a finished product.'],
+  ['Many diseases still have no cure.', 'Search millions of possible medicines.'],
+  ['Energy is costly and pollutes.', 'Find new ways to make and store power.'],
+  ['Cyber attacks keep rising.', 'Find the weak points before attackers do.'],
+  ['Government services are slow.', 'Quicker answers and quicker services.'],
+  ['India buys its key technology from abroad.', 'Invent it, own it and make it in India.'],
+  ['Research takes years and crores.', 'Test thousands of ideas on a computer first.'],
+  ['Expert help is only for a few.', 'An expert for every person, in simple words.']
 ]
 const loop = [
   ['Understand', 'Define the goal, context and constraints.'],
@@ -23,14 +25,14 @@ const loop = [
 const bars = (rows, top) => `<div class="chart bars" aria-hidden="true">${rows.map(([label, value, note]) => `<div><b>${note}</b><i style="--part:${(value / top).toFixed(4)}"></i><span>${label}</span></div>`).join('')}</div>`
 const grid = (cols, rows, note) => `<div class="chart grid" aria-hidden="true"><i style="--cols:${cols};--rows:${rows};aspect-ratio:${cols}/${rows}"></i><span>${note}</span></div>`
 const market = [
-  ['2.7', '$', ' trillion', 'Worldwide spending on AI in 2026, up 49.5% in one year.', 'Gartner forecast, September 2026', 'https://www.gartner.com/en/newsroom/press-releases/2026-09-16-gartner-forecasts-worldwide-ai-spending-to-grow-49-point-5-percent-in-2026',
+  ['2.7', '$', ' trillion', 'The whole market: worldwide spending on AI in 2026, up 49.5% in one year. ₹251 lakh crore.', 'Gartner forecast, September 2026', 'https://www.gartner.com/en/newsroom/press-releases/2026-09-16-gartner-forecasts-worldwide-ai-spending-to-grow-49-point-5-percent-in-2026',
     bars([['2025', 1.79, '1.8'], ['2026', 2.67, '2.7'], ['2027', 3.64, '3.6']], 3.64)],
-  ['3.4', '$', ' trillion', 'Expected world spending on research and development in 2026: the work an inventor would speed up.', 'WIPO, September 2026', 'https://www.wipo.int/pressroom/en/articles/2026/article_0014.html',
-    grid(17, 2, 'One square: $100 billion')],
-  ['1', '₹', ' lakh crore', 'India’s fund for research, development and innovation: a trillion rupees of long-term finance for deep technology.', 'Government of India, 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2186327',
-    grid(20, 5, 'One square: ₹1,000 crore')],
-  ['38,000', '', ' GPUs', 'Computing power opened to researchers and start-ups by the IndiaAI Mission, whose first goal was 10,000.', 'Government of India, December 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2209737',
-    bars([['First goal', 10, '10,000'], ['Opened', 38, '38,000']], 38)]
+  ['64', '$', ' billion', 'What we can sell into: AI models and platforms in 2026, up 63% in one year. ₹5.9 lakh crore.', 'Gartner forecast, July 2026', 'https://www.gartner.com/en/newsroom/press-releases/2026-07-20-gartner-forecasts-worldwide-ai-platforms-and-models-market-to-grow-63-percent-in-2026',
+    bars([['2025', 39, '39'], ['2026', 64, '64']], 64)],
+  ['17', '$', ' billion', 'India, our first market: AI by 2027, about three times its size in 2025. ₹1.6 lakh crore.', 'BCG, 2025', 'https://web-assets.bcg.com/e4/14/440d165648a29f02376854919b4d/indias-triple-ai-imperative.pdf',
+    grid(17, 1, 'One square: $1 billion')],
+  ['3.4', '$', ' trillion', 'The market after AGSI: world spending on research and development in 2026. ₹316 lakh crore.', 'WIPO, September 2026', 'https://www.wipo.int/pressroom/en/articles/2026/article_0014.html',
+    grid(17, 2, 'One square: $100 billion')]
 ]
 // Each stands on the line at its true year; the words are spread out below so that they can be read.
 const events = [
@@ -45,10 +47,30 @@ const events = [
 ]
 const spot = (year, i) => [year ? ((year - 1950) / 84) * 1000 + 8 : 985, (i + 0.5) * 125]
 const worlds = [
-  ['AGI', 'Artificial General Intelligence', 'Learns any task a skilled person can learn.'],
-  ['ASI', 'Artificial Superintelligence', 'Goes beyond the best experts in almost every field.'],
-  ['AGSI', 'Artificial General Superintelligence', 'Our term. It asks its own questions and invents.']
+  ['AGI', 'Artificial General Intelligence', 'Open to the public. Learns new skills and solves problems it has never seen.'],
+  ['ASI', 'Artificial Superintelligence', 'Open to the public. Goes beyond the best experts in almost every field.'],
+  ['AGSI', 'Artificial General Superintelligence', 'Stays inside CARCC. Asks its own questions, discovers and invents.']
 ]
+const minds = [
+  ['A person', ['Knows one or two fields deeply', 'Tests a few ideas a year', 'Passes knowledge on slowly']],
+  ['Tools today', ['Know many fields', 'Repeat and mix what is known', 'Wait for a question']],
+  ['Superintelligence', ['Joins every field at once', 'Tests thousands of new ideas', 'Asks its own questions']]
+]
+const chain = [
+  ['Discover', 'AGSI finds a new principle and a design'],
+  ['Prove', 'Scientists, engineers'],
+  ['Make', 'Operators, technicians, quality staff'],
+  ['Sell', 'Sales teams, delivery, shops'],
+  ['Repair', 'Service teams, trainers, parts makers']
+]
+// Tata Steel heritage and the census of 2001. The drawings only stand for a village, a factory and a city.
+const town = [
+  ['1907', 'A village', 'Tata chooses Sakchi for its steel plant.', 'M0 90V78l9-9 9 9v12M34 90V80l8-8 8 8v10M96 90V78l9-9 9 9v12M150 90V81l8-8 8 8v9'],
+  ['1912', 'A factory', 'Tata makes its first steel here. Salaries begin.', 'M0 90V80l8-8 8 8v10M30 90V52l16 11V52l16 11V52l16 11V90M88 90V22h9v68M106 90V34h9v56M126 90V80l8-8 8 8v10M150 90V74h18v16'],
+  ['2001', 'A city', 'About one million people live here. It is named Jamshedpur, after Jamsetji Tata.', 'M0 90V58h14v32M18 90V40h15v50M37 90V20h13v70M54 90V48h17v42M75 90V8h14v82M93 90V34h15v56M112 90V52h13v38M129 90V26h14v64M147 90V44h11v46M162 90V60h10v30']
+]
+const income = ['Subscriptions', 'Pay as you go', 'Pay per use', 'API access', 'Enterprise plans', 'Government services', 'Cyber security services', 'Campus and lab plans', 'Licensing', 'Leasing', 'Contracts', 'Collaborations', 'Custom models for industries', 'Training and certification', 'Marketplace commission', 'Royalties on inventions']
+const users = ['Individuals', 'Software developers', 'Researchers', 'Companies', 'Industries', 'Creators', 'Students', 'Campuses and institutes', 'Government', 'Cyber security teams']
 // One chapter for each horizon: what it could do, how anyone could tell, and a small program that shows the idea.
 const horizons = [
   {
@@ -59,7 +81,7 @@ const horizons = [
       ['Cross every subject', 'Take one question through medicine, statistics and software without changing minds.'],
       ['Know its limits', 'Say “I am not sure”, then find out.']
     ],
-    test: 'It matches skilled people on tasks it has never seen.',
+    test: '20 tasks it has never seen, judged by outside experts. The pass mark is 16, and you see the result.',
     show: 'A robot lands on a world nobody told it about', caption: 'It throws, misses and works out how things fall there. Click anywhere to move the basket.'
   },
   {
@@ -75,44 +97,49 @@ const horizons = [
   },
   {
     id: 'agsi', name: 'AGSI', title: 'It discovers. It invents.',
-    lead: 'The horizon we named. A mind that forms its own question, runs the experiment and gives the world something new.',
+    lead: 'It learns like a person, then goes where no person has been. What an inventor could give the world:',
     can: [
-      ['Ask first', 'Notice what nobody has explained, and make it a question that can be tested.'],
-      ['Prove itself wrong', 'Design the experiment, run it, and throw away its own bad ideas.'],
-      ['Hand it over', 'Give people a law, a medicine or a machine that any laboratory can check.']
+      ['New laws and principles', 'Patterns in nature that nobody has explained yet, found and then tested.'],
+      ['New materials and medicines', 'Millions of combinations searched, and the few worth making named.'],
+      ['New kinds of computers', 'For example, one that runs on light, to be faster and stay cooler.'],
+      ['Machines never imagined', 'Fields connected that no single person can hold in mind at once.']
     ],
     test: 'It matches years of work by large expert teams, and the results reproduce.',
     show: 'It finds a law of nature from twelve measurements', caption: 'Nobody tells it the law. It tries one idea after another, keeps the one that fits, and checks it on new measurements.'
   }
 ]
 const milestones = [
-  ['Foundation', 'Core team, research environment and evaluation suite.'],
-  ['Build and test', 'Developer pilots on real debugging and maintenance work.'],
-  ['First public release', 'OCADE opens to everyone after safety and capability review.'],
-  ['ASI and AGSI research', 'Longer-term research toward systems that can invent.']
+  ['Today', 'A base model', 'It is offline today. The next step is fine-tuning.'],
+  ['Month 1 to 3', 'Build pre-AGI', 'Fine-tuned to plan, test, remember and learn. Outside experts test it.'],
+  ['Month 4 to 6', 'Public launch', 'Free to try. People use it, review it and pay for it.'],
+  ['Month 6 to 11', 'Complete AGI', 'Built with those reviews, stronger every week.'],
+  ['From month 12', 'ASI, then AGSI', 'ASI for the public. AGSI only with us, once AGI is live and earning.'],
+  ['After AGSI', 'Our factories', 'Inventions become products, and products become jobs.']
 ]
 const principles = [
-  ['Protect', 'Secure research environments, restrict access and maintain audit trails.'],
-  ['Test', 'Give independent reviewers the authority to stop work if safety tests fail.'],
-  ['Release', 'Require human approval for consequential actions and independent review before release.']
+  ['Protect', 'AGSI never leaves the company. Access is restricted and recorded.'],
+  ['Test', 'Outside experts test each release, and may stop it if safety tests fail.'],
+  ['Release', 'People approve every sensitive step.']
 ]
 const roles = [
   ['Chief Technology Officer (CTO)', 'Turns research into systems that run, scale and can be trusted.'],
   ['CFO-designate', 'Plans capital, reporting and governance for long research.'],
   ['Research Scientist', 'Designs the experiments and tries to prove our own ideas wrong.'],
   ['Machine Learning Engineer', 'Builds, trains and measures the models.'],
-  ['Full-Stack Engineer', 'Builds the tools the research and its users work with.'],
-  ['Product Manager', 'Keeps each step useful to real people.'],
+  ['Full-Stack Engineers', 'Build the tools the research and its users work with.'],
+  ['Product Manager', 'Keeps each step useful to real people. Joining next.'],
   ['UI/UX Designer', 'Makes powerful systems clear and calm to use.']
 ]
-// What an investor asks first, answered before the mail. Facts only: no promise of results, dates or returns.
+// What an investor asks first, answered before the mail. Nothing here about the round, returns or targets in money: those belong in
+// a private meeting, because a public offer of shares is not allowed.
 const answers = [
-  ['Why now?', 'Spending on AI and on research is growing together, and India has opened public money and computing power to deep technology. That is the opening we want to work in.'],
-  ['What is different here?', 'Most systems are trained once and then used. We ask a harder question: can a system keep what it has verified, and use it on a problem it has never met?'],
-  ['How will you know it works?', 'Every horizon has a test that someone else can run. Independent researchers would compare results under matched conditions and record cost, failures and repeatability.'],
-  ['What exists today?', 'An early research preview, a proposed architecture called OCIA and a plan in four steps. We have not reached AGI, and neither has anyone else.'],
-  ['How can this become a business?', 'Each step is meant to be useful by itself. The first users are developers, on real debugging and maintenance work. Discovery and industry come after.'],
-  ['What could go wrong?', 'This is long research. It can take more time than planned, cost more, or fail. So the steps are small, tested, and stop if safety tests fail.']
+  ['What can I do with it on launch day?', 'Give it a problem. For example, a business with high delivery costs gets tested fixes and a plan.'],
+  ['How will we know it works?', '20 tasks it has never seen, judged by outside experts. The pass mark is 16. You see the result.'],
+  ['What exists today?', 'A base model. It is offline, and the next step is fine-tuning. We have not reached AGI, and neither has anyone else.'],
+  ['Why can the giants not do this?', 'They are ahead on models and money, and they lead on answers. We put everything into one goal: a superintelligence that invents.'],
+  ['Who pays first?', 'Individuals, developers, companies, industries, creators, campuses and government. It is free to try.'],
+  ['How do you keep it safe?', 'People approve every sensitive step. AGSI never leaves the company. Outside experts test each release.'],
+  ['Where are you weak today?', 'No product in people’s hands yet, no revenue yet, a small team, and rivals far bigger than us. AGSI is the hardest step, so we begin it only after AGI is live and earning.']
 ]
 const write = `href="${INVEST_GMAIL.replaceAll('&', '&amp;')}" target="_blank" rel="noopener"`
 const num = i => String(i + 1).padStart(2, '0')
@@ -144,7 +171,7 @@ const scenes = [
     <div class="intro">
       <p class="label">AGI research <span>·</span> Bengaluru, India</p>
       <h1>We are not creating an invention. <em data-text="We are creating an inventor.">We are creating an inventor.</em></h1>
-      <p class="sub">Welcome. We are researching machines that can learn, test their own ideas and help people discover what nobody knows yet.</p>
+      <p class="sub">Welcome. We are building towards AGSI: a superintelligence that invents, and gives people work.</p>
       <p class="hero-link"><a class="pill bright" ${write}>Write to the founder</a></p>
     </div>
 `
@@ -164,13 +191,21 @@ const scenes = [
     `<h2>The leaps are coming closer together.</h2>
     <div class="story"><svg viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true"><path class="axis" d="M0 20H1000"/>${events.map(([year], i) => { const [x, to] = spot(year, i); return `<path class="thread" d="M${x.toFixed(0)} 20C${x.toFixed(0)} 95 ${to} 60 ${to} 150"/>` }).join('')}</svg>
     ${events.map(([year], i) => `<i class="year${year ? '' : ' next'}" style="left:${(spot(year, i)[0] / 10).toFixed(1)}%" aria-hidden="true"></i>`).join('')}
-    <ol class="events">${events.map(([year, line]) => `<li${year ? '' : ' class="next"'}><strong>${year || 'Next'}</strong><p>${line}</p></li>`).join('')}</ol></div>`
+    <ol class="events">${events.map(([year, line]) => `<li${year ? '' : ' class="next"'}><strong>${year || 'Next'}</strong><p>${line}</p></li>`).join('')}</ol></div>
+    <p class="note">India has opened the door too: <a href="https://pib.gov.in/PressReleasePage.aspx?PRID=2186327" target="_blank" rel="noopener">₹1 lakh crore for research and innovation</a>, and <a href="https://pib.gov.in/PressReleasePage.aspx?PRID=2209737" target="_blank" rel="noopener">more than 38,000 GPUs</a> for researchers and start-ups.</p>`
   ],
-  ['problem', 'The problem', `<h2>Eight challenges.</h2>${cards(0)}<p class="note">These are the problems that led us to this research, in India and beyond.</p>`],
+  ['problem', 'The problem', `<h2>Ten problems the world still has.</h2>${cards(0)}<p class="note">Jobs open to automation: <a href="https://niti.gov.in/sites/default/files/2025-10/Roadmap_for_Job_Creation_in_the_AI_Economy.pdf" target="_blank" rel="noopener">NITI Aayog, 2025</a>.</p>`],
   [
     'response',
     'Our response',
-    `<h2>Create opportunity.</h2>${cards(1)}<p class="note">These are the outcomes we aim to test as research moves into products and industry.</p>`
+    `<h2>What we aim to do about them.</h2>${cards(1)}<p class="note">These are our aims. We will show what works as we go.</p>`
+  ],
+  [
+    'mind',
+    'What it means',
+    `<h2>Not a faster assistant. A mind that finds what people have not found.</h2>
+    <div class="trio">${minds.map(([who, points]) => `<article class="glass"><h3>${who}</h3><ul>${points.map(x => `<li>${x}</li>`).join('')}</ul></article>`).join('')}</div>
+    <p class="note">Superintelligence is our goal, not something that exists. AGSI is the one we are building towards.</p>`
   ],
   [
     'roadmap',
@@ -200,6 +235,31 @@ const scenes = [
     <p class="fine">Really computed, nothing is acted. A small preview of the idea, not AGSI.</p></div></div>`
   ],
   [
+    'work',
+    'Work for people',
+    `<h2>One invention, work for thousands of hands.</h2>
+    <p class="lead">Example: a computer that runs on light. The machine finds the idea. People do everything after that.</p>
+    <ol class="flow">${chain.map(([step, who], i) => `<li class="glass"><span>${num(i)}</span><h3>${step}</h3><p>${who}</p></li>`).join('')}</ol>
+    <p class="note"><strong>Jobs counter:</strong> we will report how many jobs we create, every month, next to our revenue.</p>`
+  ],
+  [
+    'city',
+    'It has happened before',
+    `<h2>How steel gave a whole city purchasing power.</h2>
+    <ol class="town">${town.map(([year, what, line, d]) => `<li><svg viewBox="-4 0 180 96" aria-hidden="true"><path pathLength="1" d="${d}"/><path class="ground" pathLength="1" d="M-4 91H176"/></svg><strong>${year}</strong><h3>${what}</h3><p>${line}</p></li>`).join('')}</ol>
+    <p class="lead">Salaries came first. Then shops, schools, homes and other businesses, because people had money to spend. We want to do that with inventions.</p>
+    <p class="note">History told by <a href="https://www.tatasteel.com/heritage/heritage.html" target="_blank" rel="noopener">Tata Steel</a>. CARCC is not connected with Tata.</p>`
+  ],
+  [
+    'income',
+    'How it earns',
+    `<h2>We never sell the inventor. We sell what it invents.</h2>
+    <div class="sources"><article class="glass"><p class="label">Source 1, from AGI and ASI</p><h3>Intelligence people pay to use</h3><ul class="chips">${income.map(x => `<li>${x}</li>`).join('')}</ul></article>
+    <article class="glass"><p class="label">Source 2, from AGSI</p><h3>Our own products</h3><ul><li>Our inventions, sold as products</li><li>Made in our own factories</li><li>Sold in India and the world</li><li>New jobs in every factory</li></ul></article></div>
+    <p class="label who">Who will use it</p><ul class="chips">${users.map(x => `<li>${x}</li>`).join('')}</ul>
+    <p class="note">This is our plan. A rival can copy a product. The steps that created it never leave the company.</p>`
+  ],
+  [
     'research',
     'How we get there',
     `<div class="split"><div><h2>How would an inventor learn?</h2>
@@ -209,10 +269,10 @@ const scenes = [
   ],
   [
     'milestones',
-    'Near-term milestones',
-    `<h2>What comes next.</h2>
-    <div class="timeline"><i class="path" aria-hidden="true"></i><ol>${milestones.map(([step, line], i) => `<li><strong>${num(i)} · ${step}</strong>${line}</li>`).join('')}</ol></div>
-    <p class="note">The first public release depends on safety and capability review. Later milestones are research goals.</p>`
+    'Our roadmap',
+    `<h2>We are not starting from zero.</h2>
+    <div class="timeline"><i class="path" aria-hidden="true"></i><ol>${milestones.map(([when, step, line]) => `<li><strong>${when}</strong><h3>${step}</h3><p>${line}</p></li>`).join('')}</ol></div>
+    <p class="note">Months count from the day our funding round closes. These dates are our targets, and each release depends on its safety tests.</p>`
   ],
   [
     'safety',
@@ -227,16 +287,16 @@ const scenes = [
     'Team',
     `<h2>Our team.</h2>
     <div class="people">
-      <article class="glass person lead-person"><div class="photo" role="img" aria-label="Photo of Haans Antoni coming soon">HA</div>
-        <h3>Haans Antoni</h3><p class="label">Founder &amp; CEO</p><p>Founded CARCC to build OCADE. Leads the research direction and the company.</p></article>
+      <article class="glass person lead-person"><div class="photo" aria-hidden="true">${mark(30)}</div>
+        <h3>Founder &amp; CEO</h3><p>Founded CARCC to build OCADE. Leads the research direction and the company.</p></article>
       ${roles.map(([role, line]) => `<article class="glass person"><h3>${role}</h3><p>${line}</p></article>`).join('')}
-    </div>`
+    </div><p class="note">More people are joining: product, finance and more engineers.</p>`
   ],
   [
     'studio',
     'Bengaluru',
     `<div class="room" role="img" aria-label="A programmer wearing an OCADE shirt works at night beneath the stars."><div class="monitor" aria-hidden="true"><pre></pre></div><div class="steam" aria-hidden="true"></div></div>
-    <blockquote>“Intelligence should not make humanity irrelevant. It should make humanity more capable than ever before.”</blockquote>`
+    <blockquote>“Intelligence should give people work, not take it.”</blockquote>`
   ],
   [
     'answers',
@@ -248,7 +308,7 @@ const scenes = [
     'invest',
     'Write to us',
     `<div class="end"><div class="orb home" aria-hidden="true"></div><h2>Build what comes next, with us.</h2>
-    <p>If you want this research to exist, write to Haans. A few lines are enough.</p>
+    <p>We are looking for partners, not only money. Our plan and our numbers are shared in person. A few lines are enough to begin.</p>
     <div class="actions"><a class="pill bright" id="email" ${write}>Write to the founder</a></div>
     <p class="alt"><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
     <output role="status" aria-live="polite"></output>
@@ -256,7 +316,7 @@ const scenes = [
   ]
 ]
 const title = 'OCADE by CARCC – Research towards AGI'
-const description = 'OCADE by CARCC: research toward AGI, ASI and AGSI. Built in India.'
+const description = 'Building towards AGSI: a superintelligence that invents, and gives people work. Built in India by CARCC.'
 export const sectionIds = scenes.map(s => s[0])
 export const html = `<!doctype html><html lang="en" data-hue="${HUES[COLOUR]}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

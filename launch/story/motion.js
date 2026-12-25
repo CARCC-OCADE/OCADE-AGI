@@ -283,8 +283,8 @@ export function start(sections) {
             ease: 'power2.inOut',
             scrollTrigger: {
               trigger: li,
-              start: () => (joined ? top() + innerHeight * (0.04 + i * 0.034) : 'top 84%'),
-              end: () => (joined ? top() + innerHeight * (0.22 + i * 0.034) : 'top 52%'),
+              start: () => (joined ? top() + innerHeight * (0.04 + i * 0.027) : 'top 97%'),
+              end: () => (joined ? top() + innerHeight * (0.22 + i * 0.027) : 'top 80%'),
               scrub: 0.15
             }
           })
@@ -346,6 +346,20 @@ export function start(sections) {
         break
       case 'now':
         ScrollTrigger.create({ trigger: q('.story')[0], start: 'top 82%', once: true, onEnter: () => q('.story')[0].classList.add('grown') })
+        break
+      case 'mind':
+        line('.trio article', { y: 46, rotationX: -24, transformPerspective: 900, stagger: 0.12 })
+        break
+      case 'work':
+        line('.flow li', { x: -46, stagger: 0.13 })
+        break
+      case 'city':
+        ScrollTrigger.create({ trigger: q('.town')[0], start: 'top 80%', once: true, onEnter: () => q('.town')[0].classList.add('grown') })
+        break
+      case 'income':
+        line('.sources article', { y: 40, stagger: 0.12 })
+        line('.sources .chips li', { scale: 0.7, stagger: 0.03 })
+        line('.who + .chips li', { scale: 0.7, stagger: 0.03 })
         break
       case 'universe':
         line('.desk > *:not(h2, .fine, .score)', { y: 22 })

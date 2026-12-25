@@ -7,7 +7,7 @@ test('the landing page offers no way into the app, and the mail goes to the foun
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
   const links = await page.locator('a').evaluateAll(list => list.map(a => a.getAttribute('href')))
-  expect(links.filter(h => !/^(#|\/#|\/$|mailto:|https:\/\/(mail\.google\.com|www\.gartner\.com|www\.wipo\.int|pib\.gov\.in)\/|\/(terms|privacy|cookies|acceptable-use|disclaimer|what-leaves)$)/.test(h))).toEqual([])
+  expect(links.filter(h => !/^(#|\/#|\/$|mailto:|https:\/\/(mail\.google\.com|www\.gartner\.com|www\.wipo\.int|pib\.gov\.in|web-assets\.bcg\.com|niti\.gov\.in|www\.tatasteel\.com)\/|\/(terms|privacy|cookies|acceptable-use|disclaimer|what-leaves)$)/.test(h))).toEqual([])
   await expect(page.locator('#install')).toHaveCount(0)
   await expect(page.getByText(/Try OCADE|Install app/)).toHaveCount(0)
   await expect(page.locator('link[rel=manifest]')).toHaveCount(0)

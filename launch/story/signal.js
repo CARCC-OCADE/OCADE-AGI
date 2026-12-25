@@ -45,14 +45,14 @@ const LINES = SOURCE.split('\n').map(text => {
   for (const m of text.matchAll(/\b(?:type|struct|fn|let|mut|for|in|if|return|as)\b|\d+(?:\.\d+)?/g)) pink.fill(1, m.index, m.index + m[0].length)
   return [text, pink]
 })
-const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'VISION', market: 'MARKET', now: 'NOW', universe: 'CREATE', agi: 'AGI', asi: 'ASI', agsi: 'AGSI', answers: 'ASK', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA' }
+const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'VISION', market: 'MARKET', now: 'NOW', universe: 'CREATE', mind: 'MIND', work: 'MAKE', city: 'CITY', income: 'VALUE', agi: 'AGI', asi: 'ASI', agsi: 'AGSI', answers: 'ASK', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA' }
 // 5 × 7 letters, one number per row.
 const FONT = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
   E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 14], I: [31, 4, 4, 4, 4, 4, 31],
   K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 21, 19, 17, 17, 17],
   O: [14, 17, 17, 17, 17, 17, 14], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
-  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 27, 17], X: [17, 17, 10, 4, 10, 17, 17]
+  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 27, 17], X: [17, 17, 10, 4, 10, 17, 17], Y: [17, 17, 10, 4, 4, 4, 4]
 }
 const BLOCK = 96
 const RAMP = [...' .:;=+A'].map(c => c.charCodeAt(0) - 32).concat([BLOCK, BLOCK + 1, BLOCK + 2, BLOCK + 3])

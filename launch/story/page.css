@@ -2469,3 +2469,273 @@ body:not(.alive) :is(.live .screen, .live .said, .space, .rule, .choices, .score
 section.awake:not(#origin, #studio, #answers, #problem, #invest) .inner {
   will-change: transform, opacity;
 }
+
+/* Chapters of the deck: what it means, work for people, the city, how it earns. */
+:is(#mind, #work, #city, #income) .frame {
+  padding: 96px 0 34px;
+}
+:is(#mind, #work, #city, #income, #milestones) h2 {
+  font-size: clamp(36px, min(4.3vw, 7.6svh), 78px);
+}
+:is(#mind, #work, #city, #income) .chapter {
+  margin-bottom: clamp(12px, 2svh, 30px);
+}
+#mind h2 {
+  max-width: 24ch;
+}
+.glass > h3,
+.town h3,
+.timeline h3 {
+  margin: 0;
+  font: 400 clamp(23px, 1.9vw, 36px) / 1.12 Display, Inter, sans-serif;
+  color: #f6fffb;
+}
+.trio,
+.flow,
+.town,
+.sources {
+  display: grid;
+  gap: clamp(12px, 1.3vw, 24px);
+  margin-top: clamp(20px, 4svh, 48px);
+}
+.trio {
+  grid-template-columns: 1fr 1fr 1.15fr;
+}
+.trio article,
+.sources article {
+  padding: clamp(18px, 2vw, 36px);
+}
+.trio ul,
+.sources article:last-child ul {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.trio li,
+.sources article:last-child li {
+  padding-left: 20px;
+  background: linear-gradient(#92fcd5, #92fcd5) 0 0.62em / 9px 2px no-repeat;
+}
+.trio article:last-child {
+  border-color: #92fcd58c;
+  background: linear-gradient(150deg, #1b4035, #0f1917);
+}
+.trio article:last-child li {
+  font-weight: 550;
+  color: #f6fffb;
+}
+.flow {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 26px;
+}
+.flow li {
+  position: relative;
+  padding: clamp(16px, 1.5vw, 28px);
+  min-height: 24svh;
+}
+.flow li:first-child {
+  border-color: #c2b1f6a6;
+}
+.flow li:not(:last-child):after {
+  content: '';
+  position: absolute;
+  right: -19px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  rotate: 45deg;
+  border: solid #92fcd5;
+  border-width: 2px 2px 0 0;
+}
+.flow span {
+  display: block;
+  margin-bottom: 14px;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: 0.14em;
+  color: #7cfccd;
+}
+.flow p,
+.town p,
+.timeline p {
+  margin-top: 8px;
+  font-size: 0.92em;
+}
+.town {
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(20px, 3vw, 56px);
+}
+.town svg {
+  display: block;
+  width: 100%;
+  height: clamp(90px, 20svh, 200px);
+  margin-bottom: 14px;
+  fill: #92fcd514;
+  stroke: #92fcd5;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.town li:last-child svg {
+  stroke: #ffd894;
+  fill: #ffd89426;
+}
+.town .ground {
+  opacity: 0.45;
+}
+.town strong {
+  font: 500 14px var(--mono);
+  letter-spacing: 0.1em;
+  color: #92fcd5;
+}
+.alive .town path {
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 1.6s ease-in-out, fill-opacity 0.8s 1.2s;
+}
+.alive .town li:nth-child(2) path {
+  transition-delay: 0.6s, 1.8s;
+}
+.alive .town li:nth-child(3) path {
+  transition-delay: 1.2s, 2.4s;
+}
+.alive .town:not(.grown) path {
+  stroke-dashoffset: 1;
+  fill-opacity: 0;
+}
+.sources {
+  grid-template-columns: 1.9fr 1fr;
+  margin-top: clamp(16px, 3svh, 36px);
+}
+.sources .label,
+#income .who {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #92fcd5;
+}
+#income .who {
+  margin-top: clamp(14px, 2.4svh, 28px);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+.who + .chips {
+  margin-top: 0;
+}
+.chips li {
+  padding: 6px 13px;
+  border: 1px solid #ffffff2e;
+  border-radius: 40px;
+  background: #0f1917d9;
+  font-size: clamp(13px, 0.95vw, 17px);
+}
+.timeline ol {
+  grid-template-columns: repeat(6, 1fr);
+}
+.timeline strong {
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
+#problem h2,
+#response h2 {
+  max-width: none;
+}
+@media (min-width: 961px) {
+  .cards {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  :is(#problem, #response) :is(.cards li, .front) {
+    font-size: clamp(15px, min(1.2vw, 2.2svh), 21px);
+  }
+  #team .note {
+    margin-top: 1.6svh;
+  }
+}
+@media (max-width: 960px) {
+  .trio,
+  .flow,
+  .town,
+  .sources,
+  .timeline ol {
+    grid-template-columns: 1fr;
+  }
+  .flow {
+    gap: 22px;
+  }
+  .flow li {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    align-items: baseline;
+  }
+  .flow p {
+    grid-column: 2;
+    margin-top: 4px;
+  }
+  .flow span {
+    margin: 0;
+  }
+  .flow li:not(:last-child):after {
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: -16px;
+    rotate: 135deg;
+  }
+  .town svg {
+    height: 92px;
+  }
+  .chips li {
+    font-size: 13px;
+    padding: 5px 11px;
+  }
+}
+@media (max-width: 700px) {
+  .world :is(#city .inner, #income .inner, #work .inner, #mind .inner) {
+    background: #080e0cc7;
+    box-shadow: 0 0 22px 18px #080e0cc7;
+  }
+}
+@media (min-width: 961px) {
+  :is(#agi, #asi, #agsi, #answers) .frame {
+    padding: 92px 0 28px;
+  }
+  :is(#agi, #asi, #agsi) .can {
+    margin-top: 2.2svh;
+    gap: 1.3svh;
+  }
+  :is(#agi, #asi, #agsi) .proof {
+    margin-top: 2.2svh;
+  }
+}
+/* Ten cards on one phone screen. */
+@media (max-width: 700px) {
+  #problem .frame,
+  #response .frame {
+    padding: 74px 0 14px;
+  }
+  :is(#problem, #response) .chapter {
+    margin-bottom: 8px;
+  }
+  :is(#problem, #response) h2 {
+    font-size: clamp(27px, 7.6vw, 40px);
+  }
+  :is(#problem, #response) .cards {
+    gap: 5px;
+    margin-top: 12px;
+  }
+  :is(#problem, #response) :is(.cards li, .front) {
+    min-height: 46px;
+    padding: 4px 13px;
+    font-size: 14px;
+    line-height: 1.28;
+  }
+  :is(#problem, #response) .cards + .note {
+    margin-top: 9px;
+  }
+}

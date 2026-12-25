@@ -68,20 +68,21 @@ function markSampler() {
 
 // One function per chapter: particle i of n → a position in world units.
 const shapes = {
+  mind: (i, n) => shapes.agi(i, n),
   // A spiral galaxy around the planet in the hero artwork.
   origin(i, n) {
     const t = Math.sqrt(i / n),
       arm = ((i % 3) * TAU) / 3 + t * 5.4 + spread(0.7)
     return [Math.cos(arm) * t * 7.5, spread(0.5) * (1.3 - t) + Math.sin(arm) * t * 2.1, Math.sin(arm) * t * 5 - 1.5]
   },
-  // Eight separate boxes: the challenges.
+  // Ten separate boxes: the problems.
   problem(i) {
-    const box = i % 8,
+    const box = i % 10,
       axis = Math.floor(rand() * 3),
       p = [spread(1.5), spread(1.5), spread(1.5)]
     // Points on box edges only.
     for (let k = 0; k < 3; k++) if (k !== axis) p[k] = rand() > 0.5 ? 0.75 : -0.75
-    return [p[0] + ((box % 4) - 1.5) * 3.1, p[1] + (box < 4 ? 1.7 : -1.7), p[2] - 1.5 - (box % 3)]
+    return [p[0] + ((box % 5) - 2) * 2.7, p[1] + (box < 5 ? 1.7 : -1.7), p[2] - 1.5 - (box % 3)]
   },
   // The boxes become the OCADE mark.
   response: markSampler(),
@@ -186,6 +187,29 @@ const shapes = {
     return [Math.cos(a) * t * 4.6 * petal, Math.sin(a) * t * 4.6 * petal, (1 - t) * 2.6 - 1.6 + 0.5 * Math.sin(t * 14)]
   },
   studio: () => [spread(22), spread(12), spread(16) - 5],
+  // One idea that sets five groups of people to work.
+  work(i) {
+    const group = i % 5,
+      up = spread(2),
+      a = rand() * TAU,
+      flat = Math.sqrt(1 - up * up),
+      r = (0.35 + group * 0.17) * Math.cbrt(rand())
+    if (i % 7 === 0) return [spread(12), Math.sin(rand() * 9) * 0.08, -1.5]
+    return [(group - 2) * 3 + Math.cos(a) * flat * r, up * r, Math.sin(a) * flat * r - 1.5]
+  },
+  // A skyline that is taller toward its middle.
+  city(i) {
+    const block = i % 34,
+      tall = 0.5 + Math.abs(Math.sin(block * 12.9898)) * 3.4 * Math.exp(-(((block - 20) / 13) ** 2))
+    return [(block - 16.5) * 0.52 + spread(0.36), -3.2 + rand() * tall, -2 - (block % 3) + spread(0.4)]
+  },
+  // Two streams that become one.
+  income(i, n) {
+    const t = i / n,
+      side = i % 2 ? 1 : -1,
+      apart = Math.max(0, 1 - t * 1.6)
+    return [(t - 0.5) * 16, side * apart * 2.6 + Math.sin(t * 9 + side) * 0.25 + spread(0.22), spread(0.5) - 2]
+  },
   // A tunnel that opens toward what comes next.
   invest(i, n) {
     const a = i * 2.39996,
@@ -207,6 +231,10 @@ const poses = {
   asi: [-0.4, 0, 1, 0.5, 1.2],
   agsi: [-0.4, 0, 1.05, 0.6, 0.3],
   universe: [0, 0, 1, 0.3, 0.1],
+  mind: [0, 0, 1.5, 0.4, 1.2],
+  work: [0, -0.2, 1, 0.5, 0.05],
+  city: [0, 0, 1, 0.55, 0.05],
+  income: [0, 0, 1, 0.45, 0],
   research: [0, 0, 1, 1, 0],
   milestones: [0, -3.05, 0.85, 0.75, 0],
   safety: [2.9, 0, 1.05, 0.95, 1.2],
@@ -220,6 +248,7 @@ const motions = {
   origin: [1, 0, 0, 0],
   market: [0, 0, 0.12, 0],
   now: [0, 0, 0.12, 0],
+  income: [0, 0, 0.3, 0],
   problem: [0, 0, 0.35, 0],
   roadmap: [1, 0, 0, 0],
   answers: [0, 0, 1, 0],
@@ -550,7 +579,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
     at = 0,
     arrived = 0
   const pose = [0, 0, 1, 1, 0]
-  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], agi: [0.35, 0.85, 1], asi: [0.72, 0.6, 1], agsi: [0.42, 1, 0.74], now: [0.6, 1, 0.8], universe: [0.62, 0.75, 1], team: [0.35, 0.8, 1], invest: [0.4, 1, 0.72] }
+  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], agi: [0.35, 0.85, 1], asi: [0.72, 0.6, 1], agsi: [0.42, 1, 0.74], now: [0.6, 1, 0.8], universe: [0.62, 0.75, 1], mind: [0.35, 0.85, 1], work: [1, 0.82, 0.5], city: [1, 0.78, 0.45], income: [0.5, 1, 0.7], team: [0.35, 0.8, 1], invest: [0.4, 1, 0.72] }
   const tintOf = id => tints[id] ?? tints.origin
 
   function update(time) {

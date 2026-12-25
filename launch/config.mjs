@@ -10,7 +10,7 @@ export const LEGAL_UPDATED = '25 December 2026'
 
 // "Write to the founder" opens Gmail with the address, the subject and a short draft filled in.
 export const INVEST_GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(INVEST_EMAIL)}&su=${encodeURIComponent('Investing in OCADE')}&body=${encodeURIComponent(
-  ['Hello Haans,', '', 'I read about OCADE and would like to talk.', '', 'Name:', 'Firm or city:', 'What I would like to know:', ''].join('\r\n'))}`
+  ['Hello,', '', 'I read about OCADE and would like to talk.', '', 'Name:', 'Firm or city:', 'What I would like to know:', ''].join('\r\n'))}`
 
 /** Built with LANDING_ONLY=1, the site shows only the landing page: no way into the app, and every other address leads to it. */
 export const LANDING_ONLY = process.env.LANDING_ONLY === '1'
