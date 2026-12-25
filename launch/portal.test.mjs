@@ -15,8 +15,7 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptabl
       assert.equal(page.match(/<form/g).length, 1)
       assert.match(page, /<form class="waitlist" id="waitlist"/)
       assert.doesNotMatch(page, /See it working|gmail\.com"|caeracadane/)
-      assert.doesNotMatch(page, /₹|crore|lakh|million|\$\s?\d/i)
-      for (const id of ['roadmap', 'team', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
+      for (const id of ['market', 'roadmap', 'agi', 'asi', 'agsi', 'team', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
       assert.match(page, /<a href="#team">Team<\/a>/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)

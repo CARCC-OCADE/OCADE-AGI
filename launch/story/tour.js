@@ -2,9 +2,9 @@
 // It starts by itself once the visitor has left the first screen untouched for a while, and any input (wheel,
 // touch, key, click, focus in a field, dragging the scrollbar) stops it at once. The button always shows the state.
 // Phones wait longer: reading the first screen and its form takes more time there.
-const IDLE_START = matchMedia('(pointer: coarse)').matches ? 14000 : 7000
-const READING = 0.055 // screens per second while a chapter is centred
-const TRAVEL = 0.32 // and between chapters
+const IDLE_START = matchMedia('(pointer: coarse)').matches ? 10000 : 4500
+const READING = 0.105 // screens per second while a chapter is centred
+const TRAVEL = 1.15 // and between chapters
 
 export function createTour(sections, ticker) {
   const button = document.createElement('button')
@@ -50,7 +50,7 @@ export function createTour(sections, ticker) {
     const now = performance.now()
     const step = Math.min(now - before, 250) / 1000
     before = now
-    pace += (READING + (TRAVEL - READING) * between() - pace) * Math.min(1, step * 2.4)
+    pace += (READING + (TRAVEL - READING) * between() - pace) * Math.min(1, step * 4)
     y = Math.min(range, y + pace * innerHeight * step)
     scrollTo({ top: y, behavior: 'instant' })
     if (y >= range - 1) stop()

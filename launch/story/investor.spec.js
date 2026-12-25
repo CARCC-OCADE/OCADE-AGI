@@ -28,10 +28,14 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
   await expect(page.locator('.art')).not.toContainText('HAANS')
   await expect(page.locator('.meter')).toHaveCount(0)
-  await expect(page.locator('body')).not.toContainText(/₹|crore|lakh|million|\$\s?\d/i)
-  // Research stage: no product screenshots, the app is a Preview, and "AI" is not used as a label.
+  // Money is named only where the market is described, and each figure links to who published it.
+  for (const section of await page.locator('main section:not(#market, #answers)').all()) await expect(section).not.toContainText(/₹|crore|lakh|\$\s?\d/i)
+  await expect(page.locator('#market .figures li')).toHaveCount(4)
+  await expect(page.locator('#market .figures a[href^="https://"]')).toHaveCount(4)
+  // Research stage: nothing here shows or sells an agent, and there is no way into the app.
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
-  await expect(page.locator('main')).not.toContainText(/\bAI\b/)
+  await expect(page.locator('body')).not.toContainText(/\bagents?\b|OCADE Preview|Try OCADE|Install app/i)
+  await expect(page.locator('a[href^="/app"], a[href^="/docs"], #today, link[rel=manifest]')).toHaveCount(0)
   expect(await page.content()).not.toContain('gmail.com</')
   await expect(page.locator('#careers, a[href*="careers@"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="mailto:haans@ocade.in"]')).toHaveCount(1)
@@ -50,24 +54,26 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
     await expect(page.locator('.cue')).toBeInViewport()
   }
-  await expect(page.getByRole('link', { name: 'Try OCADE Preview' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(13)
+  await expect(chapters).toHaveCount(16)
   // One quiet invitation: the header leads to it, and it opens a short draft in the visitor's own mail app.
-  await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities/i)
+  expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'problem', 'response', 'roadmap', 'agi', 'asi', 'agsi', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
+  await expect(page.locator('#team h3')).toHaveText(['Haans Antoni', 'Chief Technology Officer (CTO)', 'CFO-designate', 'Research Scientist', 'Machine Learning Engineer', 'Full-Stack Engineer', 'Product Manager', 'UI/UX Designer'])
+  await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities|guarantee/i)
   await expect(page.locator('a[href*="mail.google.com"]')).toHaveCount(0)
   await expect(page.locator('header').getByRole('link', { name: 'Invest' })).toHaveAttribute('href', '#invest')
-  await expect(page.locator('#invest a')).toHaveCount(1)
-  const mail = new URL(await page.locator('#invest').getByRole('link', { name: 'Email us' }).getAttribute('href'))
+  await expect(page.locator('#invest a[href^="mailto:"]')).toHaveCount(2)
+  const mail = new URL(await page.locator('#invest').getByRole('link', { name: 'Write to the founder' }).getAttribute('href'))
   expect(mail.protocol + mail.pathname).toBe('mailto:haans@ocade.in')
   expect(mail.searchParams.get('subject')).toBe('Investing in OCADE')
-  expect(mail.searchParams.get('body')).toBe('Hello OCADE team,\r\n\r\n')
+  expect(mail.searchParams.get('body')).toMatch(/^Hello Haans,\r\n\r\nI read about OCADE/)
   await expect(page.locator('#address')).toHaveText('haans@ocade.in')
   await expect(page.locator('#safety h3')).toHaveText(['Protect', 'Test', 'Release'])
   const og = await page.request.get('/investor-assets/preview.jpg')
   expect(og.headers()['content-type']).toBe('image/jpeg')
   const dir = (process.env.PRODUCTION ? 'production/' : 'evidence/') + info.project.name
   mkdirSync(dir, { recursive: true })
+  await page.keyboard.press('Shift') // any key: the page must not start to play while it is measured
   for (const chapter of await chapters.all()) {
     const id = await chapter.getAttribute('id')
     await chapter.evaluate(el => {
@@ -101,51 +107,51 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     }
   }
   // Header links land on their sections below the sticky header.
-  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team'], ['Invest', 'invest']]) {
+  for (const [name, id] of [['Market', 'market'], ['Vision', 'roadmap'], ['Research', 'research'], ['Team', 'team'], ['Invest', 'invest']]) {
     if (!(await page.locator('header nav').isVisible())) break
     await page.locator('header').getByRole('link', { name }).click()
     await expect(page).toHaveURL(new RegExp('#' + id + '$'))
     await expect(page.locator('#' + id)).toBeInViewport()
   }
-  const button = page.locator('.end > a[href="/app"]')
-  await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
-  await button.press('Enter') // focus and key together: the jump to #team may still take the focus
-  await expect(page).toHaveURL(/\/app$/)
 })
 
-test('the header leads into the app wherever no larger button does, and to Invest', async ({ page }) => {
+test('the programs for AGI, ASI and AGSI really run, and the challenges turn into responses', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
-  const way = page.locator('header').getByRole('link', { name: 'Try OCADE' })
-  // The first screen says what OCADE does and holds both ways to start, each big enough for a thumb.
-  await expect(page.locator('.sub')).toContainText('Ask a question, hand over a file or set a task')
-  for (const button of [page.getByRole('link', { name: 'Try OCADE Preview' }).first(), page.getByRole('button', { name: 'Install app' })]) {
-    await expect(button).toBeInViewport({ ratio: 1 })
-    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44)
-  }
-  await expect(way).toBeHidden()
-  await page.locator('#research').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
-  await expect(way).toBeInViewport({ ratio: 1 })
-  await expect(way).toHaveAttribute('href', '/app')
-  await page.locator('header').getByRole('link', { name: 'Invest' }).click()
-  await expect(page).toHaveURL(/#invest$/)
-  await expect(page.locator('#email')).toBeInViewport({ ratio: 1 })
-})
-
-test('the example task plays from request to file, and the challenges turn into responses', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
-  const seen = locator => expect.poll(() => locator.evaluate(el => Number(getComputedStyle(el).opacity)))
   const to = (id, part) => page.locator(id).evaluate((el, part) => scrollTo({ top: el.offsetTop + part * (el.offsetHeight - innerHeight), behavior: 'instant' }), part)
-  await seen(page.locator('.done')).toBe(0)
-  await to('#today', 1)
-  await seen(page.locator('.done')).toBe(1)
-  await expect(page.locator('.ask p')).toHaveText('Turn my lab notes into a one-page report.')
+  const said = { agi: /Rule found after \d+ ideas: \w+/, asi: /[\d,]+ changes tried, route [1-9]\d?\.\d% shorter/, agsi: /This is (the pendulum|Kepler’s third law|free fall)\. New measurements: 9\d\.\d% match/ }
+  for (const [id, text] of Object.entries(said)) {
+    await page.locator(`#${id} .screen`).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect(page.locator(`#${id} .said`)).toHaveText(text, { timeout: 20000 })
+    await expect(page.locator(`#${id} figcaption`)).toContainText('not OCADE itself')
+  }
   const turned = () => page.locator('#response li').evaluateAll(all => all.map(li => new DOMMatrix(getComputedStyle(li).transform).m11 > 0.99))
-  expect(await turned()).toEqual(Array(8).fill(false))
+  await to('#problem', 0)
+  await expect.poll(turned).toEqual(Array(8).fill(false))
   await to('#response', 1)
   await expect.poll(turned).toEqual(Array(8).fill(true))
   await expect(page.locator('#response .frame')).toHaveCSS('opacity', '1')
+})
+
+test('the questions of an investor open one at a time, also by keyboard', async ({ page }) => {
+  await page.goto('/')
+  const open = page.locator('.faq details[open]')
+  await expect(page.locator('.faq summary')).toHaveCount(6)
+  await expect(open.locator('summary')).toHaveText('Why now?')
+  await page.locator('.faq summary', { hasText: 'What could go wrong?' }).press('Enter')
+  await expect(open.locator('summary')).toHaveText('What could go wrong?')
+})
+
+test('the page comes in other colours', async ({ page }) => {
+  const accent = () => page.locator('#market .value').first().evaluate(el => getComputedStyle(el).color)
+  await page.goto('/')
+  expect(await accent()).toBe('rgb(146, 252, 213)')
+  for (const colour of ['ocean', 'violet', 'gold']) {
+    await page.goto('/?color=' + colour)
+    await expect.poll(accent).not.toBe('rgb(146, 252, 213)')
+  }
+  await page.goto('/?color=constructor')
+  expect(await accent()).toBe('rgb(146, 252, 213)')
 })
 
 test('launch notice still opens for the desktop updating link', async ({ page }) => {

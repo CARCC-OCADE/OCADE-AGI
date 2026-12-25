@@ -1,5 +1,8 @@
 import {
   BufferGeometry,
+  CustomBlending,
+  SrcAlphaFactor,
+  ZeroFactor,
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
@@ -15,12 +18,41 @@ import {
   DoubleSide,
   Group
 } from 'three'
+import { hueMatrix } from './colour.mjs'
 import { createWorld } from './world.js'
+
+// The page's colour (colour.mjs): every material turns its own output, so the picture is right without another pass.
+function colour(scenes, degrees) {
+  if (!degrees) return
+  const m = hueMatrix(degrees), f = v => v.toFixed(5)
+  const turn = `gl_FragColor.rgb=max(vec3(0.),mat3(${[0, 1, 2].flatMap(c => m.map(row => f(row[c]))).join(',')})*gl_FragColor.rgb);}`
+  const add = shader => shader.slice(0, shader.lastIndexOf('}')) + turn
+  for (const scene of scenes)
+    scene.traverse(({ material }) => {
+      if (!material || material.userData.turned) return
+      material.userData.turned = true
+      if (material.isShaderMaterial) material.fragmentShader = add(material.fragmentShader)
+      else material.onBeforeCompile = shader => (shader.fragmentShader = add(shader.fragmentShader))
+    })
+}
 
 // Coordinates in the artwork's 836 × 470.5 design space. The front surface
 // of each volume receives the same camera projection as the backdrop.
 const W = 836,
   H = 470.5
+const fade = edges => {
+  const scene = new Scene()
+  const mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending,
+    blendSrc: ZeroFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: SrcAlphaFactor,
+    uniforms: { edges: { value: edges } },
+    vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader: `uniform vec4 edges;varying vec2 v;void main(){vec2 a=clamp(v/max(edges.xz,.0001),0.,1.)*clamp((1.-v)/max(edges.yw,.0001),0.,1.);gl_FragColor=vec4(0.,0.,0.,a.x*a.y);}`
+  }))
+  mesh.frustumCulled = false
+  scene.add(mesh)
+  return scene
+}
 const noise = `
 float hash(vec2 p) {
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -35,10 +67,11 @@ float noise(vec2 p) {
 }`
 const uvVertex = `varying vec2 v;
 void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
-// Every scene paints an opaque full-frame plate, so an opaque drawing buffer
-// looks identical and lets the compositor skip blending the canvas.
-function renderer() {
-  const r = new WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' })
+// The world fills the page behind everything, so its canvas is opaque and the browser need not blend it. The pictures fade at
+// their edges inside their own canvas (`fade`): a CSS mask over a moving picture costs an extra full-size pass each frame.
+function renderer(alpha) {
+  const r = new WebGLRenderer({ alpha, antialias: false, powerPreference: 'high-performance', depth: true, stencil: false })
+  r.setClearColor(0x000000, 1)
   r.domElement.setAttribute('aria-hidden', 'true')
   return r
 }
@@ -242,15 +275,21 @@ function studio(texture) {
   scene.add(head)
   return scene
 }
-// Frames slower than this on average mean the GPU cannot keep up; the canvases then render fewer pixels
-// instead of dropping frames. The hero is capped at 30 fps, so its limit is lower.
-const SLOW_FRAME = 0.024
-const SLOW_HERO = 0.04
-const MIN_QUALITY = 0.5
+// How much is drawn. The first level that this computer draws in time is chosen before anything is shown, by timing a few real
+// frames; later the page only ever goes down one level, and only while it rests, so nothing changes under a moving eye.
+// [pixels of the page's width at most, share of its real pixels, share of the particles, shortest time between two frames]
+const LEVELS = [
+  [1920, 1, 1, 0],
+  [1440, 0.85, 0.8, 0],
+  [1100, 0.7, 0.6, 0],
+  [860, 0.55, 0.45, 1 / 32],
+  [640, 0.42, 0.3, 1 / 32]
+]
+const IN_TIME = 0.0075 // seconds for one frame of the world, which leaves room for the page itself
 export async function render(art, room, pointer) {
   const mobile = matchMedia('(max-width: 800px)').matches
-  const sky = renderer(),
-    stage = renderer()
+  const sky = renderer(false),
+    stage = renderer(true)
   const camera = new OrthographicCamera(0, W, 0, -H, 1, 1200)
   camera.position.z = 500
   const uniforms = { time: { value: 0 }, phase: { value: 0 }, pointer: { value: [0, 0] } }
@@ -269,9 +308,13 @@ export async function render(art, room, pointer) {
     return t
   }
   const hero = buildHero(await texture('world'), uniforms, mobile)
+  colour([...world.scenes, hero.scene], Number(document.documentElement.dataset.hue) || 0)
   // Compile every program in parallel where the driver allows it, so the first
   // frames do not stall the main thread on shader linking.
   await Promise.all([world.compile(sky), stage.compileAsync(hero.scene, camera)])
+  const heroEdge = fade([0.26, 0.03, 0.1, 0.09]),
+    roomEdge = fade(mobile ? [0, 0, 0.16, 0.16] : [0, 0, 0.14, 0.14])
+  stage.autoClear = false
   let night,
     current,
     last = 0
@@ -281,6 +324,7 @@ export async function render(art, room, pointer) {
         observer.disconnect()
         texture('studio').then(async t => {
           const scene = studio(t)
+          colour([scene], Number(document.documentElement.dataset.hue) || 0)
           await stage.compileAsync(scene, camera)
           night = scene
         })
@@ -289,35 +333,55 @@ export async function render(art, room, pointer) {
     { rootMargin: '100%' }
   )
   observer.observe(room)
-  // Without a graphics card the processor draws every pixel: start light instead of finding out the slow way.
-  const gl = sky.getContext()
-  const software = /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
-  let quality = software ? MIN_QUALITY : 1
+  let level = mobile ? 1 : 0
   function resize() {
-    const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25, 1800 / innerWidth) * quality
+    const [most, part, share] = LEVELS[level]
+    const ratio = Math.min(Math.min(devicePixelRatio, mobile ? 1.25 : 1) * part, most / innerWidth)
     sky.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio), false)
+    world.share(share)
     world.measure()
     current = null
     last = 0
   }
-  addEventListener('resize', resize)
+  // Drawing is only asked for; reading one pixel back waits until it is done, so this measures the graphics chip itself.
+  const gl = sky.getContext(), pixel = new Uint8Array(4)
+  function cost() {
+    const frame = at => {
+      world.render(sky, at)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    }
+    // The best of a few: a chip that was asleep needs a frame or two to wake up.
+    let best = Infinity
+    for (let i = 0; i < 4 && (i < 2 || best > IN_TIME); i++) {
+      const start = performance.now()
+      frame(0.01 + i * 0.02)
+      best = Math.min(best, (performance.now() - start) / 1000)
+    }
+    return best
+  }
   resize()
-  // Rolling mean of the frame interval while a canvas is drawing.
+  while (level < LEVELS.length - 1 && cost() > IN_TIME) {
+    level++
+    resize()
+    await new Promise(done => setTimeout(done))
+  }
+  document.body.dataset.level = level
+  addEventListener('resize', resize)
+  world.prepare()
+  // Rolling mean of the frame interval while the page is on the screen.
   let previous = 0,
     mean = 1 / 60,
-    watched = 0,
-    calm = mobile || software
-  function adapt(time, limit) {
+    watched = 0
+  function adapt(time) {
     const step = time - previous
     previous = time
-    // Ignore pauses (hidden tab, idle sky) so only sustained slowness counts.
-    if (step <= 0 || step > 0.6) return
+    // Pauses (hidden tab) do not count, only slowness that lasts.
+    if (step <= 0 || step > 0.4) return
     mean += (step - mean) * Math.min(0.5, step * 3)
     watched += step
-    if (watched < 1.5 || mean < limit || (calm && quality <= MIN_QUALITY)) return
-    // First give up the extra frames of a drifting scene, then resolution.
-    if (calm) quality = Math.max(MIN_QUALITY, quality * 0.7)
-    calm = true
+    if (level === LEVELS.length - 1 || watched < 1.2 || mean < 0.021 || (world.moving() && watched < 5)) return
+    level++
+    document.body.dataset.level = level
     watched = 0
     mean = 1 / 60
     resize()
@@ -343,9 +407,9 @@ export async function render(art, room, pointer) {
       covered = box.top <= 0 && box.bottom >= innerHeight && !(room.style.opacity < 1)
     }
     uniforms.time.value = time
-    // Behind the page: every frame, except that a phone or a slow computer draws half of them while the scene only drifts.
-    if (!covered && time - last > (calm && !world.moving() ? 1 / 31 : 1 / 62)) {
-      if (!target) adapt(time, calm ? SLOW_HERO : SLOW_FRAME)
+    adapt(time)
+    const pause = LEVELS[level][3]
+    if (!covered && time - last >= pause) {
       world.render(sky, time)
       // An opaque canvas is black until drawn, so it joins the page only once it holds a frame.
       if (!sky.domElement.isConnected) {
@@ -354,15 +418,15 @@ export async function render(art, room, pointer) {
       }
       last = time
     }
-    if (!target) return
-    // Both canvases are capped at 30 fps: the motion is slow, so the eye cannot tell, and the GPU idles half the time.
+    // The slowest computers show the picture itself, which the browser moves without drawing it again.
+    if (!target || level === LEVELS.length - 1) return void (current && ((current = null), fallback()))
+    // The pictures move slowly: thirty frames a second look the same and leave half the time to everything else.
     if (time - drawn < 1 / 31) return
     drawn = time
-    adapt(time, SLOW_HERO)
     if (current !== target) {
       fallback()
-      const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25) * quality
-      const w = Math.min(1672, Math.round(target.clientWidth * ratio))
+      const ratio = Math.min(devicePixelRatio, 1) * Math.sqrt(LEVELS[level][1])
+      const w = Math.min(LEVELS[level][0], Math.round(target.clientWidth * ratio))
       stage.setSize(w, Math.round((w * H) / W), false)
       target.prepend(stage.domElement)
       target.classList.add('live')
@@ -381,11 +445,15 @@ export async function render(art, room, pointer) {
       hero.arm.rotation.y = yaw
       hero.globe.rotation.x = pitch
       hero.arm.rotation.x = pitch * 0.5 + 0.01 * Math.sin(time * 0.78)
+      stage.clear()
       stage.render(hero.scene, camera)
+      stage.render(heroEdge, camera)
     } else {
       night.rotation.y = yaw + 0.015 * Math.sin(time * 0.38)
       night.rotation.x = pitch * 0.5 + 0.012 * Math.cos(time * 0.5)
+      stage.clear()
       stage.render(night, camera)
+      stage.render(roomEdge, camera)
     }
   }
   return { draw, world }

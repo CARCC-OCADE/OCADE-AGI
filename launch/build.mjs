@@ -3,7 +3,8 @@ import sharp from 'sharp'
 import { html, sectionIds } from './story/page.mjs'
 import { legalPages } from './story/legal-pages.mjs'
 import { appHtml } from './app/page.mjs'
-import { LANDING_ONLY } from './config.mjs'
+import { COLOUR, LANDING_ONLY } from './config.mjs'
+import { HUES, turnCss } from './story/colour.mjs'
 import { build, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -136,8 +137,11 @@ const heroCss = `.art,.orb{background-image:image-set(url(${v('world-960.avif')}
 const heroPreload =
   `<link rel="preload" as="image" type="image/avif" media="(max-width: 960px)" href="${v('world-960.avif')}" fetchpriority="high">` +
   `<link rel="preload" as="image" type="image/avif" media="(min-width: 961px)" href="${v('world.avif')}" fetchpriority="high">`
-const landing = html.replace('HERO_PRELOAD', heroPreload).replace('CRITICAL_CSS', `<style>${pageCss}${heroCss}</style>`)
-for (const id of ['origin', 'roadmap', 'team', 'invest']) if (!sectionIds.includes(id)) throw new Error('missing section #' + id)
+// The page in its own colour is inlined; the others wait as files for ?color=NAME (page.js).
+if (!(COLOUR in HUES)) throw new Error('COLOUR in config.mjs is not one of ' + Object.keys(HUES))
+for (const [name, hue] of Object.entries(HUES)) add('colour-' + name + '.css', 'text/css', turnCss(pageCss, hue) + heroCss + (hue ? '' : ':is(.art,.room){filter:none}'))
+const landing = html.replace('HERO_PRELOAD', heroPreload).replace('CRITICAL_CSS', () => `<style>${turnCss(pageCss, HUES[COLOUR])}${heroCss}</style>`)
+for (const id of ['origin', 'market', 'roadmap', 'team', 'invest']) if (!sectionIds.includes(id)) throw new Error('missing section #' + id)
 mkdirSync('dist', { recursive: true })
 writeFileSync(
   'dist/worker.mjs',

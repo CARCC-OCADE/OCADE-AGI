@@ -1,6 +1,12 @@
-import { mountInstallButton } from '../app/install.js'
+import { HUES } from './colour.mjs'
 
 const $ = selector => document.querySelector(selector)
+// ?color=ocean shows the page in another colour; the published one is COLOUR in config.mjs.
+const colour = new URLSearchParams(location.search).get('color')
+if (Object.hasOwn(HUES, colour ?? '')) {
+  document.documentElement.dataset.hue = HUES[colour]
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/investor-assets/colour-${colour}.css` }))
+}
 const modal = $('dialog')
 let scroller
 modal.querySelector('button').onclick = () => modal.close()
@@ -35,7 +41,6 @@ const say = (text, error = false) => {
   status.textContent = text
   status.classList.toggle('error', error)
 }
-if ($('#install')) mountInstallButton($('#install'), say)
 form.onsubmit = async event => {
   event.preventDefault()
   const button = form.querySelector('button')
@@ -84,7 +89,7 @@ const code = `async function discover(goal) {
 }
 
 `
-$('pre').innerHTML = code.repeat(4).replace(/async|await|for|return|const|function|if/g, '<b>$&</b>')
+$('.monitor pre').innerHTML = code.repeat(4).replace(/async|await|for|return|const|function|if/g, '<b>$&</b>')
 const sections = [...document.querySelectorAll('section')]
 const cue = $('.cue')
 // Runs on every scroll frame: write only when a value changes so the
@@ -118,16 +123,14 @@ const near = new IntersectionObserver(
   { rootMargin: '300% 0px' }
 )
 near.observe(room)
-// The way into the app is one tap from everywhere: the header offers it whenever no larger button does.
-const doors = new Set()
-const door = new IntersectionObserver(entries => {
-  for (const entry of entries) doors[entry.isIntersecting ? 'add' : 'delete'](entry.target)
-  header.classList.toggle('going', !doors.size)
-}, { rootMargin: '-64px 0px 0px' })
-for (const link of document.querySelectorAll('.hero-link a, .end > a')) door.observe(link)
 addEventListener('resize', progress)
 addEventListener('scroll', onScroll, { passive: true })
 progress()
+// Endless small movements run only while their chapter is on the screen.
+const awake = new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.classList.toggle('awake', entry.isIntersecting)
+})
+for (const section of sections) awake.observe(section)
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
 preference.onchange = () => location.reload()
 if (!preference.matches) {

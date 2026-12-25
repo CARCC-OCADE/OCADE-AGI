@@ -9,7 +9,11 @@ export const COMPANY_ADDRESS = 'Bengaluru, Karnataka, India'
 export const LEGAL_UPDATED = '23 December 2026'
 
 // "Email us" opens the visitor's own mail app with a short draft.
-export const INVEST_MAILTO = `mailto:${INVEST_EMAIL}?subject=${encodeURIComponent('Investing in OCADE')}&body=${encodeURIComponent('Hello OCADE team,\r\n\r\n')}`
+export const INVEST_MAILTO = `mailto:${INVEST_EMAIL}?subject=${encodeURIComponent('Investing in OCADE')}&body=${encodeURIComponent(
+  ['Hello Haans,', '', 'I read about OCADE and would like to talk.', '', 'Name:', 'Firm or city:', 'What I would like to know:', ''].join('\r\n'))}`
 
 /** Built with LANDING_ONLY=1, the site shows only the landing page: no way into the app, and every other address leads to it. */
 export const LANDING_ONLY = process.env.LANDING_ONLY === '1'
+
+/** The colour of the landing page: emerald, ocean, violet or gold (story/colour.mjs). Any of them can be looked at with ?color=NAME. */
+export const COLOUR = 'emerald'

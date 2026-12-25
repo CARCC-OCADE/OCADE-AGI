@@ -14,7 +14,9 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  NoBlending,
   Points,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
   TorusGeometry,
@@ -81,12 +83,8 @@ const shapes = {
     for (let k = 0; k < 3; k++) if (k !== axis) p[k] = rand() > 0.5 ? 0.75 : -0.75
     return [p[0] + ((box % 4) - 1.5) * 3.1, p[1] + (box < 4 ? 1.7 : -1.7), p[2] - 1.5 - (box % 3)]
   },
-  // The boxes join into one lattice.
-  response(i, n) {
-    const side = Math.round(Math.cbrt(n)),
-      at = v => ((v % side) / (side - 1) - 0.5) * 5.6
-    return [at(i) * 1.7, at(Math.floor(i / side)), at(Math.floor(i / side / side)) - 2.5]
-  },
+  // The boxes become the OCADE mark.
+  response: markSampler(),
   // The learning loop: a torus with five nodes.
   research(i) {
     const node = i % 4 === 0,
@@ -108,7 +106,7 @@ const shapes = {
     return [Math.cos(a) * r, Math.sin(a) * r * 0.24 + spread(0.05), Math.sin(a) * r * 0.9 - 3]
   },
   // A landscape that rolls away under the page.
-  today(i, n) {
+  answers(i, n) {
     const cols = Math.round(Math.sqrt(n * 2.2)),
       x = ((i % cols) / cols - 0.5) * 19,
       z = -(Math.floor(i / cols) / (n / cols)) * 15 + 5
@@ -150,10 +148,39 @@ const shapes = {
     return [Math.cos(a) * r * ripple, y * ripple, Math.sin(a) * r * ripple]
   },
   signal: () => [spread(22), spread(12), spread(16) - 5],
+  // A market that grows: bars of light, each taller than the last.
+  market(i) {
+    const bar = i % 14,
+      tall = 0.5 + (bar / 13) ** 2.2 * 5.2
+    return [(bar - 6.5) * 1.15 + spread(0.5), -3.1 + rand() * tall, -2.5 + spread(0.5)]
+  },
+  // A folded surface in two halves: a mind.
+  agi(i, n) {
+    const y = 1 - (2 * (i + 0.5)) / n,
+      r = Math.sqrt(1 - y * y),
+      a = i * 2.39996,
+      side = Math.cos(a) > 0 ? 1 : -1,
+      fold = 1 + 0.09 * Math.sin(a * 0 + y * 15 + Math.sin(Math.atan2(Math.sin(a), Math.cos(a)) * 5) * 2.2)
+    return [(Math.abs(Math.cos(a)) * r * 1.75 + 0.12) * side * fold, y * 1.9 * fold, Math.sin(a) * r * 2.4 * fold]
+  },
+  // Shell around shell: far more than one mind could hold.
+  asi(i) {
+    const shell = 1 + (i % 4),
+      up = spread(2),
+      flat = Math.sqrt(1 - up * up),
+      a = rand() * TAU
+    return [Math.cos(a) * flat * shell * 0.95, up * shell * 0.95, Math.sin(a) * flat * shell * 0.95 - 1]
+  },
+  // A flower that opens out of one point: something new.
+  agsi(i, n) {
+    const t = Math.sqrt(i / n),
+      a = i * 2.39996,
+      petal = 0.55 + 0.45 * Math.abs(Math.sin(a * 0.5 * 5))
+    return [Math.cos(a) * t * 4.6 * petal, Math.sin(a) * t * 4.6 * petal, (1 - t) * 2.6 - 1.6 + 0.5 * Math.sin(t * 14)]
+  },
   studio: () => [spread(22), spread(12), spread(16) - 5],
-  invest: markSampler(),
   // A tunnel that opens toward what comes next.
-  continue(i, n) {
+  invest(i, n) {
     const a = i * 2.39996,
       z = 6 - (i / n) * 26,
       r = 3.4 + 0.5 * Math.sin(z * 0.8)
@@ -164,29 +191,32 @@ const shapes = {
 const poses = {
   origin: [1.4, 0.2, 1, 0.75, 0.05],
   signal: [0, 0, 1, 0.35, 0.05],
+  market: [0, 0, 1, 0.55, 0],
   problem: [0, 0, 1, 0.62, 0.12],
-  response: [0, 0, 1, 0.5, 0.35],
-  research: [0, 0, 1, 1, 0],
+  response: [0, 0, 1.15, 0.55, 0.3],
   roadmap: [0, 0.1, 1, 0.5, 0.1],
-  today: [0, 0, 1, 0.8, 0],
+  agi: [-0.4, 0, 1.25, 0.5, 1.2],
+  asi: [-0.4, 0, 1, 0.5, 1.2],
+  agsi: [-0.4, 0, 1.05, 0.6, 0.3],
+  research: [0, 0, 1, 1, 0],
   milestones: [0, -3.05, 0.85, 0.75, 0],
   safety: [2.9, 0, 1.05, 0.95, 1.2],
-  team: [3, 0, 1, 0.75, 1.2],
+  team: [0, 0, 1.45, 0.45, 1.2],
   studio: [0, 0, 1, 0.6, 0.1],
-  invest: [3.3, 0.1, 1, 0.9, 0.55],
-  continue: [0, 0, 1, 0.8, 0]
+  answers: [0, 0, 1, 0.7, 0],
+  invest: [0, 0, 1, 0.8, 0]
 }
 // How each shape moves while its chapter is read: [orbit, roll, wave, fly].
 const motions = {
   origin: [1, 0, 0, 0],
+  market: [0, 0, 0.12, 0],
   problem: [0, 0, 0.35, 0],
-  response: [0, 0, 0.5, 0],
   roadmap: [1, 0, 0, 0],
-  today: [0, 0, 1, 0],
+  answers: [0, 0, 1, 0],
   milestones: [0, 1, 0, 0],
   signal: [0, 0, 0, 1],
   studio: [0, 0, 0, 1],
-  continue: [0, 0, 0, 1]
+  invest: [0, 0, 0, 1]
 }
 // Width, height, depth and centre of the ellipse the orbiting shapes run along.
 const ellipses = { origin: [7.5, 2.1, 5, -1.5], roadmap: [1, 0.24, 0.9, -3] }
@@ -195,11 +225,17 @@ const STILL = [0, 0, 0, 0]
 function cloud(count, uniforms) {
   const geometry = new BufferGeometry()
   const formed = {}
+  // Neighbours in a shape are not neighbours in memory, so any part of the points still shows the whole shape.
+  const place = Uint32Array.from({ length: count }, (_, i) => i)
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[place[i], place[j]] = [place[j], place[i]]
+  }
   // Shapes are generated on first use, a chapter ahead, so start-up stays short.
   const form = id => {
     if (formed[id]) return formed[id]
     const data = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) data.set(shapes[id](i, count), i * 3)
+    for (let i = 0; i < count; i++) data.set(shapes[id](i, count), place[i] * 3)
     return (formed[id] = new BufferAttribute(data, 3))
   }
   geometry.setAttribute('seed', new BufferAttribute(Float32Array.from({ length: count }, rand), 1))
@@ -248,6 +284,7 @@ void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,.08,r);
   let from, to
   return {
     points,
+    share: part => geometry.setDrawRange(0, Math.round(count * part)),
     prepare: form,
     show(a, b) {
       if (a === from && b === to) return
@@ -344,31 +381,34 @@ function planets(detail) {
   const looks = [
     `float land=smoothstep(.47,.53,fbm(q*2.2));float cloud=smoothstep(.5,.75,fbm(q*3.1+vec3(time*.05,0.,time*.03)));
      base=mix(vec3(.01,.1,.24),mix(vec3(.05,.3,.17),vec3(.32,.36,.2),noise3(q*7.)),land);base=mix(base,vec3(.8,.93,.95),cloud*.75);
-     lights=vec3(1.,.72,.34)*land*step(.72,noise3(q*22.))*(1.-cloud);air=vec3(.3,.72,1.);`,
+     night=land*step(.72,noise3(q*22.))*(1.-cloud);`,
     `float band=fbm(vec3(q.x*.7,q.y*7.+fbm(q*2.+time*.03)*1.8,q.z*.7));
      base=mix(vec3(.14,.08,.34),vec3(.7,.55,.98),smoothstep(.2,.75,band));base=mix(base,vec3(.98,.82,.92),smoothstep(.62,.8,band)*.6);
-     lights=vec3(.25,.12,.5)*band;air=vec3(.72,.56,1.);`,
+     night=band;`,
     `float heat=fbm(q*2.6+vec3(0.,time*.12,time*.08));float vein=1.-smoothstep(0.,.1,abs(heat-.47));
      base=mix(vec3(.02,.2,.15),vec3(.24,.85,.6),smoothstep(.25,.75,heat))+vein*vec3(.7,1.,.8);
-     lights=base*.75;air=vec3(.42,1.,.74);`,
+     night=0.;`,
     // The planet of the hero, whole again at the end of the page.
     `float land=smoothstep(.4,.68,fbm(q*2.3));
      base=mix(vec3(.008,.07,.055),vec3(.2,.82,.6),land*(.55+.45*noise3(q*19.)));
-     lights=vec3(.01,.06,.045);air=vec3(.36,1.,.74);`
+     night=1.;`
   ]
+  // The colour of each planet's night side, and how much its day shines through it.
+  const nights = [[1, 0.72, 0.34, 0], [0.25, 0.12, 0.5, 0], [0, 0, 0, 0.75], [0.01, 0.06, 0.045, 0]]
   const sphere = new IcosahedronGeometry(1, detail),
     halo = new PlaneGeometry(3.4, 3.4),
     ring = new TorusGeometry(1.55, 0.012, 6, 96)
   return looks.map((look, i) => {
-    const uniforms = { time: { value: 0 }, air: { value: new Color(...[[0.3, 0.72, 1], [0.72, 0.56, 1], [0.42, 1, 0.74], [0.36, 1, 0.74]][i]) } }
+    const uniforms = { time: { value: 0 }, skin: { value: null }, night: { value: nights[i] }, air: { value: new Color(...[[0.3, 0.72, 1], [0.72, 0.56, 1], [0.42, 1, 0.74], [0.36, 1, 0.74]][i]) } }
     const body = new Mesh(
       sphere,
       new ShaderMaterial({
         uniforms,
         vertexShader: `varying vec3 q,n,e;void main(){q=position;n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);e=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-        fragmentShader: `uniform float time;varying vec3 q,n,e;${noise}
-void main(){vec3 base,lights,air;${look}
- vec3 m=normalize(n);float sun=dot(m,normalize(vec3(-.55,.5,.67)));float day=smoothstep(-.15,.55,sun);
+        fragmentShader: `uniform sampler2D skin;uniform vec4 night;uniform vec3 air;varying vec3 q,n,e;
+void main(){vec3 p=normalize(q);vec4 s=texture2D(skin,vec2(atan(p.z,p.x)*.1591549+.5,asin(clamp(p.y,-1.,1.))*.3183099+.5));
+ vec3 base=s.rgb*s.rgb,lights=night.rgb*s.a+base*night.a;
+ vec3 m=normalize(n);float sun=dot(m,vec3(-.5521,.502,.6727));float day=smoothstep(-.15,.55,sun);
  float rim=pow(1.-max(0.,dot(m,normalize(e))),3.);
  gl_FragColor=vec4(base*(day*1.05+.03)+lights*(1.-day)*.8+air*rim*(.35+day*.9),1.);
  #include <colorspace_fragment>
@@ -401,8 +441,32 @@ void main(){vec3 base,lights,air;${look}
     const group = new Group()
     group.add(glow, body, orbit)
     group.visible = false
-    return { group, body, orbit, uniforms }
+    return { group, body, orbit, uniforms, look }
   })
+}
+
+// The surface of a planet is many layers of noise. It is worked out once, onto a map, instead of for every pixel of every frame.
+function paint(renderer, orbs, size) {
+  const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  for (const { look, uniforms } of orbs) {
+    const map = new WebGLRenderTarget(size, size / 2, { depthBuffer: false, wrapS: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearFilter })
+    const sheet = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+      depthTest: false, depthWrite: false, blending: NoBlending,
+      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader: `varying vec2 v;${noise}
+void main(){float time=0.,night=0.;vec2 a=vec2((v.x-.5)*6.2831853,(v.y-.5)*3.1415927);vec3 q=vec3(cos(a.x)*cos(a.y),sin(a.y),sin(a.x)*cos(a.y)),base;${look}
+ gl_FragColor=vec4(sqrt(clamp(base,0.,1.)),night);}`
+    }))
+    sheet.frustumCulled = false
+    const scene = new Scene()
+    scene.add(sheet)
+    renderer.setRenderTarget(map)
+    renderer.render(scene, flat)
+    renderer.setRenderTarget(null)
+    sheet.geometry.dispose()
+    sheet.material.dispose()
+    uniforms.skin.value = map.texture
+  }
 }
 
 export function createWorld(sections, { mobile, pointer }) {
@@ -424,9 +488,9 @@ export function createWorld(sections, { mobile, pointer }) {
     live: { value: [0, 0, 0, 0] },
     ell: { value: ellipses.origin }
   }
-  const swarm = cloud(mobile ? 2600 : 9000, uniforms)
+  const swarm = cloud(mobile ? 2400 : 7600, uniforms)
   const orbs = planets(mobile ? 14 : 28)
-  scene.add(crystals(mobile ? 20 : 60, uniforms), streaks(mobile ? 70 : 260, uniforms), swarm.points, ...orbs.map(o => o.group))
+  scene.add(crystals(mobile ? 18 : 48, uniforms), streaks(mobile ? 60 : 200, uniforms), swarm.points, ...orbs.map(o => o.group))
 
   // Drifting mist, drawn small a few times a second and stretched: it has no detail to lose.
   const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -446,7 +510,7 @@ void main(){vec3 p=vec3(v*vec2(3.,2.2)+vec2(time*.02,travel*.35),time*.03);float
  // Stored as square roots: eight bits are too few for tones this dark.
  gl_FragColor=vec4(sqrt(c),1.);}`)
   const sheet = quad(`uniform sampler2D map;varying vec2 v;${noise}
-void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragColor=vec4(c*c,1.);
+void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(v-.5)*1.42;c*=1.-.2*smoothstep(.54,1.,length(d));gl_FragColor=vec4(c*c,1.);
  #include <colorspace_fragment>
 }`, { map: { value: small.texture } })
 
@@ -475,7 +539,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     at = 0,
     arrived = 0
   const pose = [0, 0, 1, 1, 0]
-  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], team: [0.35, 0.8, 1], continue: [0.4, 1, 0.72] }
+  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], agi: [0.35, 0.85, 1], asi: [0.72, 0.6, 1], agsi: [0.42, 1, 0.74], team: [0.35, 0.8, 1], invest: [0.4, 1, 0.72] }
   const tintOf = id => tints[id] ?? tints.origin
 
   function update(time) {
@@ -493,7 +557,6 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     const a = ids[i],
       b = ids[i + 1]
     swarm.show(a, b)
-    if (raw > 0.1 && ids[i + 2]) swarm.prepare(ids[i + 2])
     const eased = mixer * mixer * (3 - 2 * mixer)
     for (let k = 0; k < 5; k++) pose[k] = poses[a][k] + (poses[b][k] - poses[a][k]) * eased
     const m1 = motions[a] ?? STILL,
@@ -579,10 +642,29 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     camera,
     scene,
     measure,
-    compile: renderer => {
+    scenes: [scene, signal.scene, sheet], // the mist is turned as part of the sheet that shows it
+    share: swarm.share,
+    // Everything a later chapter needs is made here, so no scroll ever waits for it: programs, planet maps, shapes, and one
+    // small frame of each scene, because drivers finish their work only at the first drawing.
+    async compile(renderer) {
+      paint(renderer, orbs, mobile ? 256 : 512)
       swarm.show(ids[0], ids[1])
       for (const orb of orbs) orb.group.visible = true
-      return Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(signal.scene, camera)]).then(() => orbs.forEach(o => (o.group.visible = false)))
+      await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(signal.scene, camera)])
+      const tiny = new WebGLRenderTarget(8, 8)
+      renderer.setRenderTarget(tiny)
+      for (const s of [scene, signal.scene]) renderer.render(s, camera)
+      renderer.setRenderTarget(null)
+      tiny.dispose()
+      for (const orb of orbs) orb.group.visible = false
+    },
+    prepare() {
+      const left = [...ids]
+      const next = () => {
+        swarm.prepare(left.shift())
+        if (left.length) (window.requestIdleCallback ?? setTimeout)(next)
+      }
+      next()
     },
     // A drag on empty space turns the shape and lets it coast.
     drag(dx, dy) {
@@ -604,7 +686,6 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
         renderer.render(mist, flat)
         renderer.setRenderTarget(null)
       }
-      renderer.clear()
       renderer.render(sheet, flat)
       renderer.render(scene, camera)
       if (signal.on()) renderer.render(signal.scene, camera)

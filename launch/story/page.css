@@ -360,6 +360,11 @@ body:has(dialog[open]) .cue {
 .art.live,
 .room.live {
   background-image: none;
+  mask-image: none !important; /* the canvas fades its own edges (space.js) */
+}
+/* Drawn by the world itself (world.js). */
+.world:after {
+  display: none;
 }
 .glyphs {
   position: absolute;
@@ -663,9 +668,11 @@ dialog button {
 @media (prefers-reduced-motion: no-preference) {
   .steam {
     animation: rise 4s ease-in-out infinite;
+    animation-play-state: var(--play, paused);
   }
   pre {
     animation: type 17s linear infinite;
+    animation-play-state: var(--play, paused);
   }
   .orb:before {
     animation: orbit 18s ease-in-out infinite alternate;
@@ -892,18 +899,16 @@ h2 {
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(120 253 200 / 0.1), transparent 70%);
   opacity: var(--lit, 0);
   transition: opacity 0.4s ease;
-  mix-blend-mode: screen;
 }
 @media (prefers-reduced-motion: reduce) {
 }
 /* Glass header: frosts once content passes under it, like a macOS toolbar. */
 header {
-  transition: background 0.4s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 0.4s;
+  transition: background 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 header.scrolled {
-  background: #0b0f0e80;
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  backdrop-filter: blur(22px) saturate(170%);
+  /* No blur: behind this bar the whole world moves, and blurring it again for every frame made the page stutter. */
+  background: linear-gradient(#080c0bf5, #080c0bd9);
   border-bottom: 1px solid #ffffff14;
 }
 /* Playable text: hero letters drift from the pointer and spring back. */
@@ -973,6 +978,7 @@ html {
   background-clip: text;
   opacity: 0;
   animation: sheen 7s ease-in-out infinite;
+  animation-play-state: var(--play, paused);
 }
 @keyframes sheen { 50% { opacity: 1; } }
 
@@ -1141,10 +1147,6 @@ html {
 .end h2 {
   text-align: center;
 }
-.end > .pill {
-  font-size: clamp(16px, 1.3vw, 20px);
-  padding: 0.85em 1.5em;
-}
 .site-footer {
   width: 100%;
   display: grid;
@@ -1241,11 +1243,6 @@ html {
   .waitlist .row {
     flex-direction: column;
   }
-  /* Blur is costly on phones: a solid translucent surface reads the same. */
-  header.scrolled {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   .glass {
     background: #121a17f2;
   }
@@ -1339,7 +1336,7 @@ header nav a {
 }
 /* Text over the moving scene keeps a dark halo so it reads at any moment. */
 .world :is(h1, h2, h3, p, .timeline li, dd, dt, blockquote) {
-  text-shadow: 0 0 14px #050807, 0 1px 3px #050807;
+  text-shadow: 0 1px 10px #050807;
 }
 .world em {
   text-shadow: none;
@@ -1433,14 +1430,15 @@ body:has(dialog[open]) .tour {
 }
 /* Cards hover in space, each on its own beat. `translate` keeps clear of the scroll and tilt transforms. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 801px) {
-  .world :is(.cards li, .person, .product, .letter) {
+  .world :is(#problem .cards li, .live) {
     animation: hover-in-space 7s ease-in-out infinite alternate;
+    animation-play-state: var(--play, paused);
   }
-  .world .cards li:nth-child(3n + 2) {
+  .world #problem .cards li:nth-child(3n + 2) {
     animation-duration: 8.5s;
     animation-delay: -3s;
   }
-  .world .cards li:nth-child(3n) {
+  .world #problem .cards li:nth-child(3n) {
     animation-duration: 6s;
     animation-delay: -5s;
   }
@@ -1519,7 +1517,7 @@ body:has(dialog[open]) .tour {
   border-top: 2px solid #ffffff1f;
 }
 /* The end: the planet of the first screen, whole again. */
-#continue .frame {
+#invest .frame {
   padding-bottom: 40px;
 }
 .end {
@@ -1602,82 +1600,341 @@ body:has(dialog[open]) .tour {
   }
 }
 
-/* The header's own way into the app, shown whenever no larger button is on the screen (page.js). */
 .name .by {
   color: inherit;
 }
 .name .by span {
   margin-right: 3px;
 }
-.go {
-  opacity: 0;
-  visibility: hidden;
+/* Cards that turn are kept as finished pictures while their chapter is on the screen. */
+.awake :is(.cards li, .front, .worlds li, .live, .art, .room) {
+  will-change: transform;
 }
-.going .go {
-  opacity: 1;
-  visibility: visible;
+/* Endless movements run only in the chapter on the screen (page.js). */
+section.awake {
+  --play: running;
 }
-@media (max-width: 480px) {
-  .going .name .by,
-  header:not(.going) .go {
-    display: none;
-  }
+/* The market: four large figures, each with its source. */
+#market h2 {
+  font-size: clamp(38px, 4.3vw, 76px);
+  max-width: 21ch;
 }
-/* One task from request to result (motion.js plays it with the scroll). */
-.ask {
+.figures {
   display: grid;
-  justify-items: end;
-  gap: 8px;
-  margin-top: 1.2em;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(20px, 2.6vw, 44px);
+  margin-top: clamp(30px, 6vh, 76px);
 }
-.ask p {
-  margin: 0;
-  padding: 12px 18px;
-  border-radius: 20px 20px 5px 20px;
-  background: #24483d;
-  color: #f2fffa;
-  text-shadow: none !important;
+.figures li {
+  border-top: 1px solid #92fcd566;
+  padding-top: 18px;
 }
-.file {
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font: 13px/1.5 var(--mono);
-  color: #cdeee4;
+.figures p {
+  font-size: 0.92em;
 }
-.steps {
+.figures .big {
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  margin: 0 0 12px;
+  color: #f6fffb;
+  font: 400 clamp(18px, 1.5vw, 26px) / 1 Display, Inter, sans-serif;
+}
+.figures .value {
+  font-size: clamp(54px, 5.4vw, 100px);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #92fcd5;
+}
+.figures .big span:first-child:not(:empty) {
+  font-size: clamp(30px, 2.8vw, 52px);
+  color: #92fcd5;
+}
+.figures .big span:last-child {
+  margin-left: 0.25em;
+}
+.figures .big span:last-child:first-letter {
+  margin-left: 0;
+}
+.figures a {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 0;
+  font: 12px/1.5 var(--mono);
+  color: #b2f6ed;
+  text-decoration: underline;
+  text-decoration-color: #b2f6ed66;
+  text-underline-offset: 4px;
+}
+/* AGI, ASI and AGSI: what each could do on the left, a program at work on the right. */
+:is(#agi, #asi, #agsi) h2 {
+  font-size: clamp(40px, 4.4vw, 78px);
+}
+:is(#agi, #asi, #agsi) .split {
+  grid-template-columns: 1.02fr 1fr;
+  gap: 6vw;
+}
+.lead {
+  margin-top: 1em;
+  color: #eefaf6;
+}
+.can {
+  list-style: none;
+  padding: 0;
+  margin: clamp(18px, 3vh, 34px) 0 0;
   display: grid;
-  gap: 0.7em;
-  margin: 1.4em 0;
+  gap: clamp(10px, 1.7vh, 18px);
 }
-.steps li {
+.can li {
   position: relative;
-  padding-left: 30px;
+  padding-left: 26px;
+  font-size: 0.95em;
+  color: #d6e8e5;
 }
-.steps li:before {
+.can li:before {
   content: '';
   position: absolute;
-  left: 4px;
-  top: 0.3em;
-  width: 7px;
-  height: 13px;
-  border: solid #7cfccd;
-  border-width: 0 2px 2px 0;
-  transform: rotate(42deg);
+  left: 2px;
+  top: 0.55em;
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: #92fcd5;
 }
-.done {
-  padding: 16px 20px;
-  border: 1px solid #92fcd566;
-  border-radius: 14px;
-  background: #16352b;
+.can strong {
+  display: block;
+  font-weight: 550;
+  color: #f6fffb;
 }
-.done strong {
-  font: 500 15px/1.5 var(--mono);
-  color: #d4feef;
+.proof {
+  margin-top: clamp(18px, 3vh, 34px);
+  padding-top: 14px;
+  border-top: 1px solid #ffffff24;
+  font-size: 0.95em;
 }
-.done p {
-  margin: 2px 0 0;
+.proof span {
+  display: block;
+  margin-bottom: 4px;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7cfccd;
+}
+.live[data-live] {
+  --live-main: #7cfccd;
+  --live-second: #c2b1f6;
+  --live-dim: #2b3d37;
+  --live-text: #e8fef6;
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(160deg, #10201bfa, #0b1110fa);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #ffffff14;
+}
+.bar i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3b4f49;
+}
+.bar i:first-child {
+  background: #7cfccd;
+}
+.bar span {
+  margin-left: 8px;
+  font: 12px/1.5 var(--mono);
+  color: #b9d3cc;
+}
+.source {
+  padding: 12px 0;
+  font: clamp(11.5px, 0.86vw, 15px) / 1.7 var(--mono);
+  color: #cfe7df;
+  animation: none;
+  white-space: pre;
+}
+.source span {
+  display: block;
+  padding: 0 18px;
+  border-left: 2px solid transparent;
+}
+.source b {
+  font-weight: 500;
+  color: #c2b1f6;
+}
+.source .on {
+  border-left-color: #7cfccd;
+  background: #7cfccd1f;
+  color: #fff;
+}
+.screen {
+  height: clamp(190px, 31svh, 330px);
+  border-block: 1px solid #ffffff14;
+  background: #0a100ecc;
+}
+.live figcaption {
+  padding: 13px 18px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d6e8e5;
+}
+.said {
+  display: block;
+  min-height: 1.5em;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12.5px/1.5 var(--mono);
+  color: #92fcd5;
+}
+.live figcaption span {
+  color: #a9c2bb;
+}
+/* Eight equal cards, the founder first. */
+#team .people {
+  max-width: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(12px, 1.1vw, 20px);
+}
+#team .person {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: clamp(180px, 27svh, 290px);
+  padding: clamp(18px, 1.6vw, 28px);
+}
+#team .person h3 {
+  font-size: clamp(23px, 1.85vw, 34px);
+  text-wrap: balance;
+}
+#team .person > p:last-child {
+  margin-top: auto;
+  padding-top: 14px;
   font-size: 0.9em;
+}
+#team .lead-person {
+  border-color: #92fcd58c;
+  background: linear-gradient(150deg, #1b4035, #0f1917);
+}
+#team .photo {
+  width: 58px;
+  margin-bottom: 14px;
+  font-size: 19px;
+}
+#team .lead-person .label {
+  margin: 6px 0 0;
+}
+/* The questions investors ask. */
+.faq {
+  display: grid;
+}
+.faq details {
+  border-top: 1px solid #ffffff24;
+}
+.faq details:last-child {
+  border-bottom: 1px solid #ffffff24;
+}
+.faq summary {
+  position: relative;
+  padding: 17px 40px 17px 0;
+  font-size: clamp(18px, 1.5vw, 25px);
+  letter-spacing: -0.015em;
+  list-style: none;
+  cursor: var(--hand, pointer);
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary:after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -7px;
+  border: solid #92fcd5;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  transition: rotate 0.25s;
+}
+.faq [open] summary:after {
+  rotate: 225deg;
+  margin-top: -2px;
+}
+.faq summary:hover {
+  color: #aefde0;
+}
+.faq details p {
+  padding: 0 40px 20px 0;
+  font-size: 0.95em;
+}
+#answers h2 {
+  font-size: clamp(38px, 4.3vw, 76px);
+}
+/* The last word is an invitation. */
+.end .actions {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 0;
+}
+.end .actions .pill {
+  font-size: clamp(17px, 1.35vw, 21px);
+  padding: 0.95em 1.9em;
+}
+.end .alt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+}
+.end .fine {
+  font-size: 13px;
+  color: #a9c2bb;
+}
+#invest output {
+  position: static;
+  transform: none;
+}
+@media (max-width: 960px) {
+  .figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  :is(#agi, #asi, #agsi) .split {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  #team .people {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .figures {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .figures .value {
+    font-size: 52px;
+  }
+  #team .people {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #team .person {
+    min-height: 0;
+  }
+  .source {
+    font-size: 11px;
+  }
+  .source span {
+    padding: 0 12px;
+  }
 }
 /* Stars and the guarded core in plain CSS, where the 3D world does not run. */
 .sky:before {
@@ -1746,32 +2003,30 @@ body:has(dialog[open]) .tour {
     opacity: 0.3;
   }
 }
-/* On a phone, installing comes first and carries the bright colour; without it, opening the preview does. */
 @media (max-width: 700px) {
-  .hero-link .pill {
-    flex: 1 1 auto;
-    padding-inline: clamp(14px, 5vw, 26px);
-  }
-  #install:not([hidden]) {
-    order: -1;
-    color: #141c19;
-    background: #f9f7fe;
-    border-color: #f9f7fe;
-    font-weight: 550;
-  }
-  .hero-link a:has(+ #install:not([hidden])) {
-    color: var(--ink);
-    background: #121a17e0;
-    border-color: #ffffff55;
-    font-weight: 400;
-    box-shadow: inset 0 1px #ffffff1f;
-  }
   /* A quiet, dark area behind text, so particles pass around the words and not through them. */
-  .world :is(.intro, .guard, .notice, .timeline, .timeline + .note, #today .split > div:first-child, #research .split > div:first-child) {
+  .world :is(.intro, .guard, .notice, .timeline, .timeline + .note, #research .split > div:first-child, .split:has(.live) > div:first-child, #answers .split) {
     background: #080e0cc7;
     box-shadow: 0 0 22px 18px #080e0cc7;
   }
   .world .worlds li {
     background: radial-gradient(38% 66% at 64% 50%, #080e0cd9 55%, transparent);
   }
+}
+/* Computers without a graphics chip (space.js picks the level): the studio ends in painted shade instead of a mask,
+   which would be worked out again for every frame. */
+[data-level='4'] :is(.room, .monitor) {
+  mask-image: none;
+}
+[data-level='4'] .room:after {
+  background:
+    linear-gradient(#070b0a, #070b0a00 14% 86%, #070b0a), linear-gradient(90deg, #080b0acf, transparent 48%);
+}
+[data-level='4'] pre,
+[data-level='4'] .steam,
+[data-level='4'] h1 em:after {
+  animation: none;
+}
+[data-level='4'] .steam {
+  display: none;
 }

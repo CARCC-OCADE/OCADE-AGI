@@ -45,7 +45,7 @@ const LINES = SOURCE.split('\n').map(text => {
   for (const m of text.matchAll(/\b(?:type|struct|fn|let|mut|for|in|if|return|as)\b|\d+(?:\.\d+)?/g)) pink.fill(1, m.index, m.index + m[0].length)
   return [text, pink]
 })
-const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'AGI', today: 'BUILD', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA', invest: 'INVEST', continue: 'OCADE' }
+const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'VISION', market: 'MARKET', agi: 'AGI', asi: 'ASI', agsi: 'AGSI', answers: 'ASK', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA' }
 // 5 × 7 letters, one number per row.
 const FONT = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
@@ -111,20 +111,21 @@ export function createSignal({ mobile, uniforms }) {
     power: { value: 0 },
     view: { value: [1, 1] },
     warm: { value: 1 },
-    lean: { value: [0, 0] }
+    lean: { value: [0, 0] },
+    box: { value: [0, 0, 0, 0] }
   }
   const scene = new Scene()
   const mesh = new Mesh(
     new PlaneGeometry(1, 1),
     new ShaderMaterial({
-      defines: { DEPTH: mobile ? 5 : 9 },
+      defines: { DEPTH: mobile ? 4 : 7 },
       transparent: true,
       depthTest: false,
       depthWrite: false,
       blending: AdditiveBlending,
       uniforms: { ...own, time: uniforms.time, tint: uniforms.tint, ptr: uniforms.ptr, burst: uniforms.burst, burstAge: uniforms.burstAge },
       vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform sampler2D map,glyphs;uniform vec2 grid,view,ptr,burst,lean;uniform float power,time,burstAge,warm;uniform vec3 tint;varying vec2 v;
+      fragmentShader: `uniform sampler2D map,glyphs;uniform vec2 grid,view,ptr,burst,lean;uniform float power,time,burstAge,warm;uniform vec3 tint;uniform vec4 box;varying vec2 v;
 vec4 at(vec2 cell){return texture2D(map,(cell+.5)/grid);}
 void main(){
  vec2 g=vec2(v.x,1.-v.y)*grid;vec2 cell=floor(g);vec4 d=at(cell);
@@ -136,7 +137,8 @@ void main(){
  float sweep=exp(-pow((v.x+(v.y-.5)*.35-fract(time*.09)*1.8+.4)*7.,2.));
  vec3 c=face*ink*(1.+sweep*.55*step(.5,d.a));
  // Solid blocks have sides: the way back through the word, seen at the angle the plane is turned to.
- if(d.a<.5){
+ // Only cells near a letter can see one behind them; the rest of the screen skips the search.
+ if(d.a<.5&&cell.x>=box.x&&cell.y>=box.y&&cell.x<=box.z&&cell.y<=box.w){
   for(int k=1;k<=DEPTH;k++){
    float f=float(k)/float(DEPTH);
    vec4 b=at(floor(g-lean*f));
@@ -180,6 +182,8 @@ void main(){
     const x0 = Math.round((cols - units * uw) / 2),
       y0 = Math.round((rows - 7 * uh + 60 / cellH) / 2) // centred below the header
     const beat = Math.floor(time * 9)
+    const reach = Math.ceil(Math.max(...own.lean.value.map(Math.abs))) + 1
+    own.box.value = [x0 - reach, y0 - reach, x0 + units * uw + reach, y0 + 7 * uh + reach]
     for (let k = 0; k < word.length; k++) {
       const arrive = reveal * (1 + word.length * 0.22) - k * 0.22
       if (arrive <= 0) continue
@@ -277,7 +281,7 @@ void main(){
     const own1 = from === 'signal' ? 1 - eased : to === 'signal' ? eased : 0
     // The next chapter's word stands in the gap between two chapters, brightest as the gap crosses the screen.
     // The challenges turn into responses in place, so there is no gap there.
-    const pass = own1 || to === 'response' ? 0 : clamp(1.15 - Math.abs(gap / view.h) * 2.1) * 0.5
+    const pass = own1 || !WORDS[to] || to === 'response' ? 0 : clamp(1.15 - Math.abs(gap / view.h) * 2.1) * 0.5
     const goal = Math.max(own1, pass)
     if (goal < 0.01) {
       shown = 0
@@ -299,9 +303,9 @@ void main(){
     const leaving = from === 'signal'
     mesh.position.set(0, own1 ? 0 : gap, own1 ? (1 - own1) * (leaving ? (mobile ? 0.7 : 3.4) : -3) : -0.6)
     own.lean.value = [turn.y * (mobile ? 8 : 16), -1.1 - turn.x * 8]
-    if (time - drawn < 1 / 30) return
+    if (time - drawn < 1 / 24) return
     // Built over time, not scroll, so stopping half way never leaves it unfinished.
-    shown = Math.min(1, shown + Math.min(0.25, time - drawn) * (own1 ? 0.42 : 1.3))
+    shown = Math.min(1, shown + Math.min(0.25, time - drawn) * (own1 ? 0.95 : 2.2))
     drawn = time
     lum.fill(0)
     solid.fill(0)
