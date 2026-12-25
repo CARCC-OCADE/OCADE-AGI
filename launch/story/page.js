@@ -1,4 +1,5 @@
 import { HUES } from './colour.mjs'
+import { mountSound } from './sound.js'
 
 const $ = selector => document.querySelector(selector)
 // ?color=ocean shows the page in another colour; the published one is COLOUR in config.mjs.
@@ -127,13 +128,16 @@ addEventListener('resize', progress)
 addEventListener('scroll', onScroll, { passive: true })
 progress()
 // Endless small movements run only while their chapter is on the screen.
+mountSound($('#sound'), sections)
 const awake = new IntersectionObserver(entries => {
   for (const entry of entries) entry.target.classList.toggle('awake', entry.isIntersecting)
 })
 for (const section of sections) awake.observe(section)
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
 preference.onchange = () => location.reload()
-if (!preference.matches) {
+if (preference.matches) $('.opening').remove()
+else {
+  import('/investor-assets/planet.js').then(({ mountPlanet }) => mountPlanet('/investor-assets/land.webp')).catch(() => $('.opening')?.remove())
   import('/investor-assets/motion.js').then(({ start }) => {
     scroller = start(sections)
     if (modal.open) scroller.stop()

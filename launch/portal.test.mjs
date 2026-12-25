@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 import worker from './dist/worker.mjs'
+import { createUniverse, createWatcher, laws } from './story/universe.js'
 const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
 const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
 for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/contact', '/auth/callback']) {
@@ -15,7 +17,7 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptabl
       assert.equal(page.match(/<form/g).length, 1)
       assert.match(page, /<form class="waitlist" id="waitlist"/)
       assert.doesNotMatch(page, /See it working|gmail\.com"|caeracadane/)
-      for (const id of ['market', 'roadmap', 'agi', 'asi', 'agsi', 'team', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
+      for (const id of ['market', 'now', 'roadmap', 'agi', 'asi', 'agsi', 'universe', 'team', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
       assert.match(page, /<a href="#team">Team<\/a>/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
@@ -70,6 +72,13 @@ test('www, callbacks, account service and desktop KV', async () => {
     assert.equal(icon.readUInt32BE(16), size)
     assert.equal(icon.readUInt32BE(20), size)
   }
+  // In a tab the mark stands alone: no square behind it. Phones get a full, white one.
+  const corner = async name => (await sharp(Buffer.from(await (await get('/' + name)).arrayBuffer())).ensureAlpha().raw().toBuffer()).subarray(0, 4)
+  assert.equal((await corner('favicon.png'))[3], 0)
+  assert.deepEqual([...(await corner('apple-touch-icon.png'))], [255, 255, 255, 255])
+  const svg = await (await get('/favicon.svg')).text()
+  assert.doesNotMatch(svg, /<rect/)
+  assert.match(svg, /prefers-color-scheme:\s*dark/)
 })
 
 test('the web app serves its page and fails closed without a key', async () => {
@@ -252,5 +261,24 @@ test('every page turns off what OCADE never uses and keeps the rest to this site
     const policy = (await get(path)).headers.get('permissions-policy')
     assert.match(policy, /microphone=\(self\).*geolocation=\(self\)/)
     assert.match(policy, /usb=\(\).*payment=\(\).*serial=\(\)/)
+  }
+})
+
+test('the watcher works out a law from places alone', () => {
+  for (const [name, make] of Object.entries(laws)) {
+    const law = make(), universe = createUniverse(210, 1.6), watcher = createWatcher(universe)
+    const { x, v } = universe
+    const shake = () => {
+      for (let k = 0; k < v.length; k++) v[k] += (Math.random() + Math.random() - 1) * 0.3
+      watcher.blink()
+    }
+    shake()
+    for (let i = 1; i <= 300; i++) {
+      universe.step(law, x, v)
+      watcher.look(x, 2)
+      if (i % 100 === 0) shake() // a universe at rest shows nothing about its law
+    }
+    watcher.think()
+    assert.ok(watcher.match(law) > 0.85, `${name}: ${watcher.match(law)}`)
   }
 })

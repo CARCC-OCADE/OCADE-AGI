@@ -53,7 +53,7 @@ function add(name, mime, bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
   assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64'), hash]
 }
-for (const name of ['page', 'motion', 'space', 'navigation']) {
+for (const name of ['page', 'planet', 'motion', 'space', 'navigation']) {
   const result = await build({
     entryPoints: ['story/' + name + '.js'],
     bundle: true,
@@ -65,20 +65,20 @@ for (const name of ['page', 'motion', 'space', 'navigation']) {
   })
   add(name + '.js', 'text/javascript', result.outputFiles[0].contents)
 }
-// Icons: the OCADE mark in white on the site's near-black, on a rounded square (full bleed for touch icons,
-// which the platform masks itself).
+// Icons: in a browser tab the OCADE mark stands alone, black, and white where the browser is dark. Phones put their own shape
+// around an icon and fill what is transparent with black, so theirs is the black mark on white.
 const markSvg = readFileSync('brand/mark.svg', 'utf8')
 const [, vx, vy, vw, vh] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(markSvg).map(Number)
 const markPath = /<path [^>]*d="([^"]+)"/.exec(markSvg)[1]
-const icon = (radius, pad) => {
+const icon = (pad, ground = '', style = '') => {
   const side = Math.max(vw, vh) * (1 + 2 * pad)
   const ox = vx - (side - vw) / 2, oy = vy - (side - vh) / 2
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ox} ${oy} ${side} ${side}"><rect x="${ox}" y="${oy}" width="${side}" height="${side}" rx="${side * radius}" fill="#070b0a"/><path fill="#ffffff" fill-rule="evenodd" d="${markPath}"/></svg>`)
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ox} ${oy} ${side} ${side}">${style}${ground && `<rect x="${ox}" y="${oy}" width="${side}" height="${side}" fill="${ground}"/>`}<path fill-rule="evenodd" d="${markPath}"/></svg>`)
 }
-const tabIcon = icon(0.22, 0.1), touchIcon = icon(0, 0.18)
+const tabIcon = icon(0.02), touchIcon = icon(0.2, '#fff')
 const png = (svg, size) => sharp(svg, { density: 300 }).resize(size, size).png().toBuffer()
 const favicon32 = await png(tabIcon, 32)
-add('favicon.svg', 'image/svg+xml', tabIcon)
+add('favicon.svg', 'image/svg+xml', icon(0.02, '', '<style>@media (prefers-color-scheme:dark){path{fill:#fff}}</style>'))
 add('favicon.png', 'image/png', favicon32)
 // favicon.ico: one 32 px PNG image inside an ICO container.
 const ico = Buffer.alloc(22)
@@ -103,6 +103,8 @@ for (const family of [
 ]) {
   add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
 }
+// The land of the Earth on the first screen (Natural Earth, public domain).
+add('land.webp', 'image/webp', readFileSync('story/land.webp'))
 // Artwork: AVIF and WebP, full size and a 960 px variant for phones and small windows.
 for (const name of ['world', 'studio']) {
   add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))

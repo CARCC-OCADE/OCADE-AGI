@@ -3,8 +3,8 @@
 // touch, key, click, focus in a field, dragging the scrollbar) stops it at once. The button always shows the state.
 // Phones wait longer: reading the first screen and its form takes more time there.
 const IDLE_START = matchMedia('(pointer: coarse)').matches ? 10000 : 4500
-const READING = 0.105 // screens per second while a chapter is centred
-const TRAVEL = 1.15 // and between chapters
+const READING = 0.16 // screens per second while a chapter is centred
+const TRAVEL = 0.9 // and between chapters
 
 export function createTour(sections, ticker) {
   const button = document.createElement('button')
@@ -40,17 +40,18 @@ export function createTour(sections, ticker) {
   function between() {
     let nearest = Infinity
     for (const [top, bottom] of centres) nearest = Math.min(nearest, y < top ? top - y : y > bottom ? y - bottom : 0)
-    return Math.min(1, nearest / (innerHeight * 0.5))
+    const t = Math.min(1, nearest / (innerHeight * 0.5))
+    return t * t * (3 - 2 * t)
   }
   function tick() {
     if (document.hidden) return
     // The page moved without us (scrollbar, find in page, a script): the visitor is driving.
-    if (Math.abs(scrollY - y) > 3) return stop()
+    if (Math.abs(scrollY - y) > 60) return stop()
     // Real time, not frames, so a slow computer scrolls at the same speed.
     const now = performance.now()
     const step = Math.min(now - before, 250) / 1000
     before = now
-    pace += (READING + (TRAVEL - READING) * between() - pace) * Math.min(1, step * 4)
+    pace += (READING + (TRAVEL - READING) * between() - pace) * Math.min(1, step * 3)
     y = Math.min(range, y + pace * innerHeight * step)
     scrollTo({ top: y, behavior: 'instant' })
     if (y >= range - 1) stop()
@@ -89,10 +90,16 @@ export function createTour(sections, ticker) {
     rest = setTimeout(() => button.classList.add('resting'), 2500)
     if (!playing) show()
   }, { passive: true })
-  // Only a visitor still on the untouched first screen gets the automatic start.
-  const idle = setTimeout(() => {
+  // Only a visitor still on the untouched first screen gets the automatic start, and never before the opening (planet.js) is over.
+  const opening = () => document.querySelector('.opening')
+  let idle
+  const wait = time => (idle = setTimeout(() => {
+    if (opening()) return wait(1000)
     if (scrollY < 4 && !document.hidden && !document.querySelector('dialog[open]')) play()
-  }, IDLE_START)
+  }, time))
+  wait(IDLE_START + (opening() ? 3000 : 0))
+  // Chapters change their height when fonts arrive or the window turns; the way is measured again, so it never ends early.
+  new ResizeObserver(measure).observe(document.body)
   measure()
   progress()
   show()

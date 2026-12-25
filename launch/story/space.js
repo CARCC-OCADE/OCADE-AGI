@@ -15,6 +15,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
   WebGLRenderer,
+  WebGLRenderTarget,
   DoubleSide,
   Group
 } from 'three'
@@ -53,18 +54,6 @@ const fade = edges => {
   scene.add(mesh)
   return scene
 }
-const noise = `
-float hash(vec2 p) {
- vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
- a+=dot(a,a.yzx+33.33);
- return fract((a.x+a.y)*a.z);
-}
-float noise(vec2 p) {
- vec2 i=floor(p), f=fract(p);
- f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-            mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-}`
 const uvVertex = `varying vec2 v;
 void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
 // The world fills the page behind everything, so its canvas is opaque and the browser need not blend it. The pictures fade at
@@ -211,36 +200,17 @@ function buildHero(texture, uniforms, mobile) {
    float r=length(p);
    vec3 rgb=texture2D(plate,v).rgb;
    vec3 sky=vec3(.006,.03,.024)*(.9+.1*sin(time));
-   float fading=(1.-smoothstep(112.,155.,r))*smoothstep(.0,.17,phase);
+   // The planet of the picture stays hidden: the living one (planet.js) lies over its place. Its glow goes when it dissolves.
+   float fading=1.-smoothstep(mix(109.,112.,phase),mix(116.,155.,smoothstep(0.,.17,phase)),r);
    gl_FragColor=vec4(mix(rgb,sky,fading),1.);
    #include <colorspace_fragment>
   }`
     })
   )
   plate.position.set(W / 2, -H / 2, -120)
-  const globe = new Mesh(
-    project(new SphereGeometry(111.3, 64, 40), 540, 162),
-    new ShaderMaterial({
-      uniforms: { ...uniforms, plate: { value: texture } },
-      vertexShader: uvVertex,
-      fragmentShader: `uniform sampler2D plate;uniform float phase,time;varying vec2 v;
-  ${noise}
-  void main(){
-   float edge=noise(v*43.)*.24+noise(v*140.)*.14+(v.y-.41)*1.15;
-   float cut=phase*1.06;
-   if(edge<cut)discard;
-   vec3 rgb=texture2D(plate,v).rgb;
-   rgb+=vec3(.36,.95,.76)*(1.-smoothstep(0.,.026,edge-cut));
-   rgb+=vec3(.004,.03,.022)*(.5+.5*sin(time*1.2))*noise(v*40.+time*.12);
-   gl_FragColor=vec4(rgb,1.);
-   #include <colorspace_fragment>
-  }`
-    })
-  )
-  globe.position.set(540, -162, 1)
   const arm = hand(new MeshBasicMaterial({ map: texture, side: DoubleSide }))
-  scene.add(plate, arm, globe, particles(uniforms, mobile ? 1050 : 3800))
-  return { scene, arm, globe }
+  scene.add(plate, arm, particles(uniforms, mobile ? 1050 : 3800))
+  return { scene, arm }
 }
 function studio(texture) {
   const scene = new Scene(),
@@ -318,21 +288,20 @@ export async function render(art, room, pointer) {
   let night,
     current,
     last = 0
-  const observer = new IntersectionObserver(
-    entries => {
-      if (entries[0].isIntersecting) {
-        observer.disconnect()
-        texture('studio').then(async t => {
-          const scene = studio(t)
-          colour([scene], Number(document.documentElement.dataset.hue) || 0)
-          await stage.compileAsync(scene, camera)
-          night = scene
-        })
-      }
-    },
-    { rootMargin: '100%' }
-  )
-  observer.observe(room)
+  // The studio picture is fetched, decoded, uploaded and drawn once while the page rests, so no scroll ever waits for it.
+  async function prepareStudio() {
+    room.classList.add('near')
+    if (level === LEVELS.length - 1) return // shown there as a plain picture
+    const scene = studio(await texture('studio'))
+    colour([scene], Number(document.documentElement.dataset.hue) || 0)
+    await stage.compileAsync(scene, camera)
+    const tiny = new WebGLRenderTarget(8, 8)
+    stage.setRenderTarget(tiny)
+    stage.render(scene, camera)
+    stage.setRenderTarget(null)
+    tiny.dispose()
+    night = scene
+  }
   let level = mobile ? 1 : 0
   function resize() {
     const [most, part, share] = LEVELS[level]
@@ -343,21 +312,32 @@ export async function render(art, room, pointer) {
     current = null
     last = 0
   }
+  const fit = width => {
+    const w = Math.min(LEVELS[level][0], Math.round(width * Math.min(devicePixelRatio, 1) * Math.sqrt(LEVELS[level][1])))
+    stage.setSize(w, Math.round((w * H) / W), false)
+  }
   // Drawing is only asked for; reading one pixel back waits until it is done, so this measures the graphics chip itself.
-  const gl = sky.getContext(), pixel = new Uint8Array(4)
-  function cost() {
-    const frame = at => {
-      world.render(sky, at)
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
-    }
+  const pixel = new Uint8Array(4)
+  function time(target, frame) {
+    const gl = target.getContext()
     // The best of a few: a chip that was asleep needs a frame or two to wake up.
     let best = Infinity
     for (let i = 0; i < 4 && (i < 2 || best > IN_TIME); i++) {
       const start = performance.now()
       frame(0.01 + i * 0.02)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
       best = Math.min(best, (performance.now() - start) / 1000)
     }
     return best
+  }
+  // The heaviest moment decides, not the first screen: the word in characters over the world, or the world with the hero picture
+  // (drawn every second frame), whichever takes longer.
+  function cost() {
+    const plain = time(sky, at => world.render(sky, at)),
+      heavy = time(sky, at => world.heavy(sky, at))
+    if (level === LEVELS.length - 1 || Math.max(plain, heavy) > IN_TIME) return Math.max(plain, heavy)
+    fit(art.clientWidth)
+    return Math.max(heavy, plain + time(stage, () => stage.render(hero.scene, camera)) / 2)
   }
   resize()
   while (level < LEVELS.length - 1 && cost() > IN_TIME) {
@@ -368,6 +348,7 @@ export async function render(art, room, pointer) {
   document.body.dataset.level = level
   addEventListener('resize', resize)
   world.prepare()
+  ;(window.requestIdleCallback ?? setTimeout)(() => prepareStudio().catch(() => {}))
   // Rolling mean of the frame interval while the page is on the screen.
   let previous = 0,
     mean = 1 / 60,
@@ -379,7 +360,7 @@ export async function render(art, room, pointer) {
     if (step <= 0 || step > 0.4) return
     mean += (step - mean) * Math.min(0.5, step * 3)
     watched += step
-    if (level === LEVELS.length - 1 || watched < 1.2 || mean < 0.021 || (world.moving() && watched < 5)) return
+    if (level === LEVELS.length - 1 || watched < 1.2 || mean < 0.021 || (world.moving() && watched < 2)) return
     level++
     document.body.dataset.level = level
     watched = 0
@@ -401,9 +382,9 @@ export async function render(art, room, pointer) {
     const rect = art.getBoundingClientRect()
     let target = rect.bottom > 0 ? art : null
     let covered = false
-    if (!target && night) {
+    if (!target) {
       const box = room.getBoundingClientRect()
-      if (box.top < innerHeight && box.bottom > 0) target = room
+      if (night && box.top < innerHeight && box.bottom > 0) target = room
       covered = box.top <= 0 && box.bottom >= innerHeight && !(room.style.opacity < 1)
     }
     uniforms.time.value = time
@@ -425,9 +406,7 @@ export async function render(art, room, pointer) {
     drawn = time
     if (current !== target) {
       fallback()
-      const ratio = Math.min(devicePixelRatio, 1) * Math.sqrt(LEVELS[level][1])
-      const w = Math.min(LEVELS[level][0], Math.round(target.clientWidth * ratio))
-      stage.setSize(w, Math.round((w * H) / W), false)
+      fit(target.clientWidth)
       target.prepend(stage.domElement)
       target.classList.add('live')
       current = target
@@ -441,9 +420,7 @@ export async function render(art, room, pointer) {
         (-(pointer.y * innerHeight - rect.top) * H) / rect.height
       ]
       uniforms.phase.value = Number(art.dataset.dissolve || 0)
-      hero.globe.rotation.y = yaw + 0.018 * Math.sin(time * 0.45)
       hero.arm.rotation.y = yaw
-      hero.globe.rotation.x = pitch
       hero.arm.rotation.x = pitch * 0.5 + 0.01 * Math.sin(time * 0.78)
       stage.clear()
       stage.render(hero.scene, camera)

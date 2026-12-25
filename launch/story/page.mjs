@@ -18,13 +18,32 @@ const loop = [
   ['Verify', 'Check the evidence and reproduce the result.'],
   ['Learn', 'Retain improvements that pass verification.']
 ]
-// Every figure names its publisher and date and links to it. Check them again before changing one.
+// Every figure names its publisher and date and links to it; the drawings show the same numbers and nothing else. Check them again
+// before changing one.
+const bars = (rows, top) => `<div class="chart bars" aria-hidden="true">${rows.map(([label, value, note]) => `<div><b>${note}</b><i style="--part:${(value / top).toFixed(4)}"></i><span>${label}</span></div>`).join('')}</div>`
+const grid = (cols, rows, note) => `<div class="chart grid" aria-hidden="true"><i style="--cols:${cols};--rows:${rows};aspect-ratio:${cols}/${rows}"></i><span>${note}</span></div>`
 const market = [
-  ['2.7', '$', ' trillion', 'Worldwide spending on AI in 2026, up 49.5% in one year.', 'Gartner forecast, September 2026', 'https://www.gartner.com/en/newsroom/press-releases/2026-09-16-gartner-forecasts-worldwide-ai-spending-to-grow-49-point-5-percent-in-2026'],
-  ['3.4', '$', ' trillion', 'Expected world spending on research and development in 2026: the work an inventor would speed up.', 'WIPO, September 2026', 'https://www.wipo.int/pressroom/en/articles/2026/article_0014.html'],
-  ['1', '₹', ' lakh crore', 'India’s fund for research, development and innovation: a trillion rupees of long-term finance for deep technology.', 'Government of India, 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2186327'],
-  ['38,000', '', ' GPUs', 'Computing power opened to researchers and start-ups by the IndiaAI Mission.', 'Government of India, December 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2209737']
+  ['2.7', '$', ' trillion', 'Worldwide spending on AI in 2026, up 49.5% in one year.', 'Gartner forecast, September 2026', 'https://www.gartner.com/en/newsroom/press-releases/2026-09-16-gartner-forecasts-worldwide-ai-spending-to-grow-49-point-5-percent-in-2026',
+    bars([['2025', 1.79, '1.8'], ['2026', 2.67, '2.7'], ['2027', 3.64, '3.6']], 3.64)],
+  ['3.4', '$', ' trillion', 'Expected world spending on research and development in 2026: the work an inventor would speed up.', 'WIPO, September 2026', 'https://www.wipo.int/pressroom/en/articles/2026/article_0014.html',
+    grid(17, 2, 'One square: $100 billion')],
+  ['1', '₹', ' lakh crore', 'India’s fund for research, development and innovation: a trillion rupees of long-term finance for deep technology.', 'Government of India, 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2186327',
+    grid(20, 5, 'One square: ₹1,000 crore')],
+  ['38,000', '', ' GPUs', 'Computing power opened to researchers and start-ups by the IndiaAI Mission, whose first goal was 10,000.', 'Government of India, December 2025', 'https://pib.gov.in/PressReleasePage.aspx?PRID=2209737',
+    bars([['First goal', 10, '10,000'], ['Opened', 38, '38,000']], 38)]
 ]
+// Each stands on the line at its true year; the words are spread out below so that they can be read.
+const events = [
+  [1950, 'Alan Turing asks: can machines think?'],
+  [1997, 'Deep Blue beats the world chess champion.'],
+  [2012, 'AlexNet: neural networks learn to see.'],
+  [2017, 'The transformer, the design behind today’s AI.'],
+  [2020, 'AlphaFold 2 predicts the shapes of proteins.'],
+  [2022, 'ChatGPT brings AI to everyone.'],
+  [2024, 'A Nobel Prize for science done with AI.'],
+  [0, 'A machine that invents. Nobody is there yet. This is our question.']
+]
+const spot = (year, i) => [year ? ((year - 1950) / 84) * 1000 + 8 : 985, (i + 0.5) * 125]
 const worlds = [
   ['AGI', 'Artificial General Intelligence', 'Learns any task a skilled person can learn.'],
   ['ASI', 'Artificial Superintelligence', 'Goes beyond the best experts in almost every field.'],
@@ -41,8 +60,7 @@ const horizons = [
       ['Know its limits', 'Say “I am not sure”, then find out.']
     ],
     test: 'It matches skilled people on tasks it has never seen.',
-    code: ['const seen = examples(2)', 'for (const rule of imagine(moves)) {', '  if (!seen.every(rule.explains)) continue', '  return rule.apply(unseen)', '}'],
-    caption: 'Finds a hidden rule from two examples, then uses it on a new one.'
+    show: 'A robot lands on a world nobody told it about', caption: 'It throws, misses and works out how things fall there. Click anywhere to move the basket.'
   },
   {
     id: 'asi', name: 'ASI', title: 'It sees what experts miss.',
@@ -53,8 +71,7 @@ const horizons = [
       ['Plan whole systems', 'Balance a power grid, a city or a supply chain as one problem.']
     ],
     test: 'It outperforms leading specialists in many fields, not one.',
-    code: ['let best = firstIdea(cities)', 'while (heat > 0) {', '  const next = change(best)', '  if (better(next) || dare(heat)) best = next', '  heat *= 0.9997', '}'],
-    caption: 'Looks for the shortest route through 70 places. The number of possible routes has about 98 digits.'
+    show: 'One van, 70 stops: the shortest round trip', caption: 'There are more possible trips than atoms in the universe. It keeps improving the best one, then the van drives it.'
   },
   {
     id: 'agsi', name: 'AGSI', title: 'It discovers. It invents.',
@@ -65,8 +82,7 @@ const horizons = [
       ['Hand it over', 'Give people a law, a medicine or a machine that any laboratory can check.']
     ],
     test: 'It matches years of work by large expert teams, and the results reproduce.',
-    code: ['const data = measure(nature)', 'for (const law of possible(laws)) {', '  const error = law.fit(data).error', '  if (error < best.error) best = law', '}', 'verify(best, measure(nature))'],
-    caption: 'Finds a law of physics from twelve noisy measurements, then checks it on new ones.'
+    show: 'It finds a law of nature from twelve measurements', caption: 'Nobody tells it the law. It tries one idea after another, keeps the one that fits, and checks it on new measurements.'
   }
 ]
 const milestones = [
@@ -112,16 +128,16 @@ function cards(side) {
   )
 }
 const live = h => `<figure class="glass live" data-live="${h.id}">
-      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>${h.id}.js</span></div>
-      <pre class="source" aria-hidden="true">${h.code.map(line => `<span>${line.replace(/</g, '&lt;').replace(/\b(const|let|for|of|if|while|return|continue)\b/g, '<b>$1</b>')}</span>`).join('')}</pre>
+      <div class="bar"><i aria-hidden="true"></i><strong>Pre-${h.name} preview</strong><span>${h.show}</span></div>
       <div class="screen" aria-hidden="true"></div>
-      <figcaption><strong class="said" aria-hidden="true">Runs live in your browser</strong>${h.caption} <span>A small illustration of the idea, not OCADE itself.</span></figcaption></figure>`
+      <figcaption><strong class="said" aria-hidden="true">Runs live in your browser</strong>${h.caption} <span>An early step toward the idea, not ${h.name}, and not OCADE itself.</span></figcaption></figure>`
 const scenes = [
   [
     'origin',
     'OCADE',
     `
     <div class="art" role="img" aria-label="A hand holding a glowing green planet circled by a ring of symbols.">
+      <div class="planet" aria-hidden="true"></div>
       <div class="glyphs" aria-hidden="true">${['∑', '{ }', 'λ', 'π', '0x', '∫', '∞', '≔', '∂', '&lt;/&gt;', 'φ', 'Δ'].map(x => `<i>${x}</i>`).join('')}</div>
     </div>
     <div class="intro">
@@ -145,8 +161,16 @@ const scenes = [
     'market',
     'The market',
     `<h2>The world is paying for intelligence. Next, it will pay for invention.</h2>
-    <ol class="figures">${market.map(([value, before, after, line, source, href]) => `<li><p class="big"><span>${before}</span><span class="value">${value}</span><span>${after}</span></p><p>${line}</p><a href="${href}" target="_blank" rel="noopener">${source}</a></li>`).join('')}</ol>
+    <ol class="figures">${market.map(([value, before, after, line, source, href, chart]) => `<li>${chart}<p class="big"><span>${before}</span><span class="value">${value}</span><span>${after}</span></p><p>${line}</p><a href="${href}" target="_blank" rel="noopener">${source}</a></li>`).join('')}</ol>
     <p class="note">Public figures about the whole market, not a forecast for OCADE.</p>`
+  ],
+  [
+    'now',
+    'Why now',
+    `<h2>The leaps are coming closer together.</h2>
+    <div class="story"><svg viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true"><path class="axis" d="M0 20H1000"/>${events.map(([year], i) => { const [x, to] = spot(year, i); return `<path class="thread" d="M${x.toFixed(0)} 20C${x.toFixed(0)} 95 ${to} 60 ${to} 150"/>` }).join('')}</svg>
+    ${events.map(([year], i) => `<i class="year${year ? '' : ' next'}" style="left:${(spot(year, i)[0] / 10).toFixed(1)}%" aria-hidden="true"></i>`).join('')}
+    <ol class="events">${events.map(([year, line]) => `<li${year ? '' : ' class="next"'}><strong>${year || 'Next'}</strong><p>${line}</p></li>`).join('')}</ol></div>`
   ],
   ['problem', 'The problem', `<h2>Eight challenges.</h2>${cards(0)}<p class="note">These are the problems that led us to this research, in India and beyond.</p>`],
   [
@@ -169,6 +193,18 @@ const scenes = [
     <p class="proof"><span>How we would know</span>${h.test}</p></div>
     ${live(h)}</div>`
   ]),
+  [
+    'universe',
+    'Your turn',
+    `<div class="lab"><div class="glass space" aria-hidden="true"></div>
+    <div class="desk"><h2>Invent a law of nature. Watch it be discovered.</h2>
+    <p>Draw how things push and pull each other. A small universe obeys. A program that sees only the dots must find your law, then say what happens next.</p>
+    <div class="glass rule"><div class="pad" role="img" aria-label="Your law: how strongly two dots push or pull each other at each distance. Draw on it, or use the buttons below."><span>push</span><span>pull</span><span>near</span><span>far</span></div>
+    <p class="key" aria-hidden="true"><span>Your law</span><span>What it has discovered</span></p></div>
+    <div class="choices">${[['surprise', 'Invent one for me'], ['cells', 'Cells'], ['threads', 'Threads'], ['crystal', 'Crystals']].map(([law, name], i) => `<button class="pill${i ? '' : ' bright'}" type="button" data-law="${law}">${name}</button>`).join('')}</div>
+    <p class="score" aria-hidden="true"></p><p class="said">Runs live in your browser</p>
+    <p class="fine">Really computed, nothing is acted. A small preview of the idea, not AGSI.</p></div></div>`
+  ],
   [
     'research',
     'How we get there',
@@ -242,10 +278,10 @@ HERO_PRELOAD
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
 CRITICAL_CSS<noscript><style>.room{background-image:url(/investor-assets/studio.webp)}</style></noscript>
 <script type="module" src="/investor-assets/page.js"></script></head>
-<body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
+<body><div class="opening" aria-hidden="true"><div class="seal">${mark(58).replace('fill="currentColor"', 'fill="currentColor" pathLength="1"')}<p>From Bengaluru, for the world</p></div></div><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">${mark(26)}OCADE <span class="by"><span>/</span> CARCC</span></a>
 <nav aria-label="Sections"><a href="#market">Market</a><a href="#roadmap">Vision</a><a href="#research">Research</a><a href="#team">Team</a></nav>
-<div class="actions-top"><a class="pill" href="#invest">Invest</a></div></header>
+<div class="actions-top"><button id="sound" type="button" aria-pressed="true" aria-label="Turn sound off"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5.5v9M10 3v14M13.5 6v8M17 8.5v3"/></svg></button><a class="pill" href="#invest">Invest</a></div></header>
 <main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i > 1 && i !== scenes.length - 1 ? `<p class="label chapter">${num(i - 2)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>

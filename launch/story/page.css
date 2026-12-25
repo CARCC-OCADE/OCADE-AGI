@@ -1464,8 +1464,8 @@ body:has(dialog[open]) .tour {
 .world .signal {
   visibility: hidden;
 }
-/* On phones the waitlist form reaches the bottom edge, where the scroll hint would cover its button. */
-@media (max-width: 800px) {
+/* On phones and low screens the waitlist form reaches the bottom edge, where the scroll hint would cover its button. */
+@media (max-width: 800px), (max-height: 719px) {
   .cue {
     display: none;
   }
@@ -1617,7 +1617,7 @@ section.awake {
 /* The market: four large figures, each with its source. */
 #market h2 {
   font-size: clamp(38px, 4.3vw, 76px);
-  max-width: 21ch;
+  max-width: 32ch;
 }
 .figures {
   display: grid;
@@ -1737,42 +1737,27 @@ section.awake {
   border-bottom: 1px solid #ffffff14;
 }
 .bar i {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: #3b4f49;
-}
-.bar i:first-child {
   background: #7cfccd;
+  box-shadow: 0 0 12px #7cfccd;
+}
+.bar strong {
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #92fcd5;
+  white-space: nowrap;
 }
 .bar span {
-  margin-left: 8px;
-  font: 12px/1.5 var(--mono);
-  color: #b9d3cc;
-}
-.source {
-  padding: 12px 0;
-  font: clamp(11.5px, 0.86vw, 15px) / 1.7 var(--mono);
+  margin-left: auto;
+  font-size: 14px;
   color: #cfe7df;
-  animation: none;
-  white-space: pre;
-}
-.source span {
-  display: block;
-  padding: 0 18px;
-  border-left: 2px solid transparent;
-}
-.source b {
-  font-weight: 500;
-  color: #c2b1f6;
-}
-.source .on {
-  border-left-color: #7cfccd;
-  background: #7cfccd1f;
-  color: #fff;
+  text-align: right;
 }
 .screen {
-  height: clamp(190px, 31svh, 330px);
+  height: clamp(230px, 43svh, 440px);
   border-block: 1px solid #ffffff14;
   background: #0a100ecc;
 }
@@ -1784,13 +1769,17 @@ section.awake {
 }
 .said {
   display: block;
-  min-height: 1.5em;
-  margin-bottom: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 500 12.5px/1.5 var(--mono);
+  min-height: 1.45em;
+  margin-bottom: 5px;
+  font: 500 clamp(14px, 1.05vw, 17px)/1.45 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
   color: #92fcd5;
+}
+@media (max-width: 960px) {
+  /* Room for two lines, so the page does not jump when the words change. */
+  .live .said {
+    min-height: 2.9em;
+  }
 }
 .live figcaption span {
   color: #a9c2bb;
@@ -1934,12 +1923,6 @@ section.awake {
   #team .person {
     min-height: 0;
   }
-  .source {
-    font-size: 11px;
-  }
-  .source span {
-    padding: 0 12px;
-  }
 }
 /* Stars and the guarded core in plain CSS, where the 3D world does not run. */
 .sky:before {
@@ -2030,4 +2013,513 @@ section.awake {
 }
 [data-level='4'] .steam {
   display: none;
+}
+
+/* Pictures wider than the screen are cut here: on phones they made the whole page wider and pushed the header out of view. */
+main {
+  overflow-x: clip;
+}
+/* The Earth of the first screen (planet.js), over the planet of the picture. */
+.planet {
+  position: absolute;
+  left: 64.6%;
+  top: 34.35%;
+  width: 39.83%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.planet.on:before {
+  content: '';
+  position: absolute;
+  inset: 16.4%;
+  border-radius: 50%;
+  background: #03100c;
+}
+.planet canvas {
+  position: relative;
+}
+/* The opening: the Earth alone in the dark. Shown only where it can play, and it leaves by itself whatever happens. */
+.opening {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .opening {
+    display: block;
+    animation: away 0.4s 7s forwards;
+  }
+  body:has(.opening:not(.leaving)) :is(.intro, header) {
+    animation: none;
+    opacity: 0;
+  }
+  header {
+    animation: come 0.6s both;
+  }
+  .opening.on .seal path {
+    animation: trace 1.5s 0.25s ease-in-out both;
+  }
+  .opening.on .seal p {
+    animation: come 0.8s 0.9s both;
+  }
+}
+.opening:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #040807;
+  transition: opacity 0.8s;
+}
+.opening.leaving:before,
+.opening.leaving .seal {
+  opacity: 0;
+}
+.opening canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.seal {
+  position: absolute;
+  inset: auto 0 5svh;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  transition: opacity 0.35s;
+}
+.seal p {
+  opacity: 0;
+  font: 500 13px var(--mono);
+  letter-spacing: 0.16em;
+  color: #d9fff1;
+}
+/* The mark draws itself: its outline first, then it fills. */
+.seal path {
+  fill-opacity: 0;
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+@keyframes trace {
+  70% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+  }
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes away {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* Sound on or off. */
+#sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff3d;
+  border-radius: 50%;
+  background: #121a17e0;
+}
+#sound svg {
+  fill: none;
+  stroke: #92fcd5;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+#sound[aria-pressed='false'] svg {
+  stroke: #a9c2bb;
+  transform: scaleY(0.16);
+}
+#sound svg {
+  transition: transform 0.3s;
+}
+/* Drawings of the four figures. Each grows when it comes into view (motion.js). */
+.figures li {
+  display: flex;
+  flex-direction: column;
+  border-top: 0;
+  padding-top: 0;
+}
+#market .figures {
+  margin-top: clamp(20px, 3.4svh, 50px);
+}
+#market .frame {
+  padding: 92px 0 62px; /* the sources stay clear of the auto-scroll button */
+}
+.figures a {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.chart {
+  height: clamp(106px, calc(42svh - 212px), 220px);
+  margin-bottom: 16px;
+  border-bottom: 1px solid #92fcd566;
+  font: 12px var(--mono);
+  color: #cfe7df;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10%;
+}
+.bars div {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: center;
+}
+.bars b {
+  font-weight: 500;
+  color: #f6fffb;
+  margin-bottom: 5px;
+}
+.bars i {
+  flex: none;
+  height: calc((100% - 54px) * var(--part)); /* the rest is room for the two labels, the same for every bar */
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#92fcd5, #1d6b52);
+  transform-origin: 0 100%;
+}
+.bars div:first-child i {
+  background: linear-gradient(#5f8f80, #1a3a30);
+}
+.bars span {
+  padding: 5px 0 6px;
+}
+.grid {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-bottom: 6px;
+}
+.grid i {
+  width: 100%;
+  background: conic-gradient(from 90deg at 24% 24%, #92fcd5 90deg, transparent 0) 0 0 / calc(100% / var(--cols)) calc(100% / var(--rows));
+}
+.alive .chart i {
+  transition: transform 1.1s cubic-bezier(0.2, 0.9, 0.2, 1), clip-path 1.4s steps(17);
+}
+.alive li:not(.grown) .bars i {
+  transform: scaleY(0);
+}
+.alive .grid i {
+  clip-path: inset(0);
+}
+.alive li:not(.grown) .grid i {
+  clip-path: inset(0 100% 0 0);
+}
+.bars div:nth-child(2) i {
+  transition-delay: 0.15s;
+}
+.bars div:nth-child(3) i {
+  transition-delay: 0.3s;
+}
+/* Why now: true years on the line, words spread out below. */
+.story {
+  position: relative;
+  margin-top: clamp(30px, 8vh, 90px);
+}
+.story svg {
+  display: block;
+  width: 100%;
+  height: clamp(90px, 17svh, 170px);
+  fill: none;
+  overflow: visible;
+}
+.story path {
+  vector-effect: non-scaling-stroke;
+  stroke: #92fcd580;
+}
+.story .axis {
+  stroke: #92fcd5;
+  stroke-width: 2;
+}
+.year {
+  position: absolute;
+  top: calc(clamp(90px, 17svh, 170px) * 0.1333);
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  border-radius: 50%;
+  background: #e8fef6;
+  box-shadow: 0 0 16px #7cfccd;
+}
+.year.next {
+  width: 19px;
+  height: 19px;
+  margin: -9.5px;
+  background: none;
+  border: 2px solid #c2b1f6;
+  box-shadow: 0 0 20px #c2b1f6;
+}
+.events {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  margin-top: 14px;
+}
+.events li {
+  padding: 0 8px;
+  text-align: center;
+}
+.events strong {
+  display: block;
+  font: 400 clamp(26px, 2.3vw, 42px) / 1.1 Display, Inter, sans-serif;
+  color: #92fcd5;
+}
+.events .next strong {
+  color: #c2b1f6;
+}
+.events p {
+  margin-top: 8px;
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.alive .story svg {
+  clip-path: inset(-12px -12px 0);
+  transition: clip-path 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.alive .story:not(.grown) svg {
+  clip-path: inset(-12px 100% 0 -12px);
+}
+.alive .story :is(.year, .events li) {
+  transition: opacity 0.5s 0.6s, scale 0.5s 0.6s;
+}
+.alive .story:not(.grown) :is(.year, .events li) {
+  opacity: 0;
+  scale: 0.6;
+}
+/* Invent a law of nature (universe.js). */
+.lab {
+  --live-main: #7cfccd;
+  --live-second: #c2b1f6;
+  --live-dim: #3b524b;
+  --live-text: #e8fef6;
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: clamp(24px, 3vw, 54px);
+  align-items: stretch;
+}
+.space {
+  min-height: min(60svh, 620px);
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #10231d, #070d0b);
+}
+.space canvas {
+  position: absolute;
+  inset: 0;
+}
+.desk h2 {
+  font-size: clamp(34px, min(3.1vw, 5.6svh), 58px);
+}
+.desk > p {
+  font-size: 0.94em;
+}
+.rule {
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.pad {
+  position: relative;
+  height: clamp(112px, 17svh, 190px);
+  cursor: crosshair;
+  touch-action: none;
+}
+.pad span {
+  position: absolute;
+  font: 11px var(--mono);
+  color: #a9c2bb;
+  pointer-events: none;
+}
+.pad span:nth-child(1) {
+  right: 12px;
+  top: 8px;
+}
+.pad span:nth-child(2) {
+  right: 12px;
+  bottom: 8px;
+}
+.pad span:nth-child(3) {
+  left: 14px;
+  bottom: 8px;
+}
+.pad span:nth-child(4) {
+  right: 12px;
+  top: calc(50% + 4px);
+}
+.key {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding: 8px 14px 10px;
+  border-top: 1px solid #ffffff14;
+  font-size: 13px;
+}
+.key span:before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-top: 2px dashed #e8fef6;
+}
+.key span:last-child:before {
+  border-top: 3px solid #7cfccd;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.choices .pill {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+.desk .score {
+  height: 4px;
+  margin: 14px 0 0;
+  max-width: none;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #7cfccd, #c2b1f6) 0 / calc(var(--match, 0) * 100%) 100% no-repeat #ffffff1f;
+}
+.desk .said {
+  margin: 8px 0 0;
+  max-width: none;
+  white-space: normal;
+  min-height: 3em; /* the longest sentence, so nothing below it moves */
+}
+.desk .fine {
+  margin: 0;
+  font-size: 13px;
+  color: #a9c2bb;
+}
+body:not(.alive) :is(.live .screen, .live .said, .space, .rule, .choices, .score, .desk .said) {
+  display: none;
+}
+@media (max-width: 960px) {
+  .lab {
+    grid-template-columns: 1fr;
+  }
+  /* The universe between the words and the law, so that both can be seen while drawing. */
+  .lab {
+    gap: 0;
+  }
+  .desk {
+    display: contents;
+  }
+  .space {
+    min-height: 40svh;
+    margin-top: 18px;
+    order: 1;
+  }
+  .desk > :not(h2, h2 + p) {
+    order: 2;
+  }
+  .story svg,
+  .year {
+    display: none;
+  }
+  .events {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding-left: 22px;
+    border-left: 2px solid #92fcd566;
+  }
+  .events li {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    align-items: baseline;
+    text-align: left;
+    padding: 0;
+  }
+  .events p {
+    margin: 0;
+  }
+  .alive .story .events li {
+    transition-delay: 0s;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .bar span {
+    margin-left: 0;
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+@media (max-width: 700px) {
+  .screen {
+    height: 58vw;
+  }
+  .chart {
+    height: 104px;
+  }
+  .world :is(.story, .desk, .figures) {
+    background: #080e0cc7;
+    box-shadow: 0 0 22px 18px #080e0cc7;
+  }
+}
+/* On a computer these chapters fit the screen whatever its height, so their cards can move in place. */
+@media (min-width: 961px) {
+  :is(#problem, #response, #roadmap, #safety, #team) .frame {
+    padding: 96px 0 34px;
+  }
+  :is(#problem, #response, #roadmap, #safety, #team) .chapter {
+    margin-bottom: clamp(12px, 2svh, 30px);
+  }
+  :is(#problem, #response) h2 {
+    font-size: min(5.5vw, 9svh, 96px);
+  }
+  :is(#problem, #response) .cards {
+    margin-top: clamp(16px, 3svh, 40px);
+  }
+  :is(#problem, #response) :is(.cards li, .front) {
+    padding: clamp(12px, 2.1svh, 28px) clamp(16px, 1.7vw, 32px);
+    font-size: clamp(15px, min(1.42vw, 2.5svh), 23px);
+  }
+  :is(#problem, #response) .cards span {
+    margin-bottom: 1.7svh;
+  }
+  :is(#problem, #response) .note {
+    margin-top: 1.6svh;
+  }
+  #team .people {
+    margin-top: clamp(16px, 3svh, 40px);
+  }
+  #team .person {
+    min-height: clamp(150px, 25svh, 270px);
+  }
+  #roadmap .worlds {
+    margin-top: 2svh;
+  }
+}
+/* A chapter that flies past is moved as one finished picture; drawing its words again at every size would cost each frame. */
+section.awake:not(#origin, #studio, #answers, #problem, #invest) .inner {
+  will-change: transform, opacity;
 }

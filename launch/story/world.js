@@ -154,6 +154,13 @@ const shapes = {
       tall = 0.5 + (bar / 13) ** 2.2 * 5.2
     return [(bar - 6.5) * 1.15 + spread(0.5), -3.1 + rand() * tall, -2.5 + spread(0.5)]
   },
+  // One line of light that climbs, faster and faster, toward the right.
+  now(i, n) {
+    const t = i / n,
+      wide = i % 5 ? 0.07 : 0.9
+    return [(t - 0.5) * 17, -2.6 + t ** 3 * 5.4 + spread(wide), -2 + spread(wide)]
+  },
+  universe: () => [spread(22), spread(12), spread(16) - 5],
   // A folded surface in two halves: a mind.
   agi(i, n) {
     const y = 1 - (2 * (i + 0.5)) / n,
@@ -192,12 +199,14 @@ const poses = {
   origin: [1.4, 0.2, 1, 0.75, 0.05],
   signal: [0, 0, 1, 0.35, 0.05],
   market: [0, 0, 1, 0.55, 0],
+  now: [0, 0, 1, 0.6, 0],
   problem: [0, 0, 1, 0.62, 0.12],
   response: [0, 0, 1.15, 0.55, 0.3],
   roadmap: [0, 0.1, 1, 0.5, 0.1],
   agi: [-0.4, 0, 1.25, 0.5, 1.2],
   asi: [-0.4, 0, 1, 0.5, 1.2],
   agsi: [-0.4, 0, 1.05, 0.6, 0.3],
+  universe: [0, 0, 1, 0.3, 0.1],
   research: [0, 0, 1, 1, 0],
   milestones: [0, -3.05, 0.85, 0.75, 0],
   safety: [2.9, 0, 1.05, 0.95, 1.2],
@@ -210,12 +219,14 @@ const poses = {
 const motions = {
   origin: [1, 0, 0, 0],
   market: [0, 0, 0.12, 0],
+  now: [0, 0, 0.12, 0],
   problem: [0, 0, 0.35, 0],
   roadmap: [1, 0, 0, 0],
   answers: [0, 0, 1, 0],
   milestones: [0, 1, 0, 0],
   signal: [0, 0, 0, 1],
   studio: [0, 0, 0, 1],
+  universe: [0, 0, 0, 1],
   invest: [0, 0, 0, 1]
 }
 // Width, height, depth and centre of the ellipse the orbiting shapes run along.
@@ -539,7 +550,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
     at = 0,
     arrived = 0
   const pose = [0, 0, 1, 1, 0]
-  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], agi: [0.35, 0.85, 1], asi: [0.72, 0.6, 1], agsi: [0.42, 1, 0.74], team: [0.35, 0.8, 1], invest: [0.4, 1, 0.72] }
+  const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], agi: [0.35, 0.85, 1], asi: [0.72, 0.6, 1], agsi: [0.42, 1, 0.74], now: [0.6, 1, 0.8], universe: [0.62, 0.75, 1], team: [0.35, 0.8, 1], invest: [0.4, 1, 0.72] }
   const tintOf = id => tints[id] ?? tints.origin
 
   function update(time) {
@@ -591,7 +602,10 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
     spin.x += spin.vx
     spin.y = Math.max(-0.7, Math.min(0.7, spin.y + spin.vy)) * 0.985
     const mesh = swarm.points
-    mesh.position.set(px, py, 0)
+    // One flight through the whole page: the shape that is left passes the camera, the next one comes from far away. Half way,
+    // where the one becomes the other, both are dark.
+    const flies = b === 'response' ? 0 : 1 - loop
+    mesh.position.set(px, py, flies * (eased < 0.5 ? 7 * (2 * eased) ** 2 : -16 * (2 - 2 * eased) ** 2))
     mesh.scale.setScalar(scale)
     mesh.rotation.y = Math.sin(time * 0.18) * 0.28 * (1 - loop) * Math.min(1, pose[4] * 4) + spin.x + (pointer.x - 0.5) * 0.35 * (1 - loop)
     if (pose[4] > 1) mesh.rotation.y += time * 0.1
@@ -603,7 +617,8 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
     uniforms.tint.value.setRGB(...t1.map((v, k) => v + (t2[k] - v) * eased))
     uniforms.time.value = time
     uniforms.mixer.value = mixer
-    uniforms.bright.value = pose[3] * (0.2 + 0.8 * narrow)
+    const dark = 1 - Math.min(1, Math.abs(2 * eased - 1) * 1.7)
+    uniforms.bright.value = pose[3] * (0.2 + 0.8 * narrow) * (1 - dark * dark * (3 - 2 * dark) * flies)
     uniforms.travel.value = at * 1.6
     uniforms.warp.value = Math.min(1.4, Math.abs(speed) * 0.35)
     uniforms.burstAge.value = time - burstAt
@@ -636,6 +651,22 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
       orb.orbit.rotation.z = time * 0.2
       orb.uniforms.time.value = time
     })
+  }
+
+  function render(renderer, time, full) {
+    update(time)
+    if (full) signal.heavy(time, { pointer, view })
+    uniforms.size.value = renderer.domElement.height * 0.026
+    renderer.autoClear = false
+    if (time - misted > 0.1) {
+      misted = time
+      renderer.setRenderTarget(small)
+      renderer.render(mist, flat)
+      renderer.setRenderTarget(null)
+    }
+    renderer.render(sheet, flat)
+    renderer.render(scene, camera)
+    if (signal.on()) renderer.render(signal.scene, camera)
   }
 
   return {
@@ -676,19 +707,8 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;vec2 d=(
       burstAt = clock
     },
     moving: () => Math.abs(speed) > 0.02 || clock - burstAt < 1.2 || Math.abs(spin.vx) > 0.0005,
-    render(renderer, time) {
-      update(time)
-      uniforms.size.value = renderer.domElement.height * 0.026
-      renderer.autoClear = false
-      if (time - misted > 0.1) {
-        misted = time
-        renderer.setRenderTarget(small)
-        renderer.render(mist, flat)
-        renderer.setRenderTarget(null)
-      }
-      renderer.render(sheet, flat)
-      renderer.render(scene, camera)
-      if (signal.on()) renderer.render(signal.scene, camera)
-    }
+    render: (renderer, time) => render(renderer, time),
+    // The page's heaviest frame, whatever chapter is open: space.js times it to choose how much to draw.
+    heavy: (renderer, time) => render(renderer, time, true)
   }
 }

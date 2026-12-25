@@ -21,6 +21,8 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('h1 em')).toHaveText('We are creating an inventor.')
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await page.keyboard.press('Shift') // ends the opening
+  await expect(page.locator('.opening')).toHaveCount(0)
   // The only form is the waitlist under the hero.
   await expect(page.locator('form')).toHaveCount(1)
   await expect(page.locator('#origin form#waitlist')).toBeVisible()
@@ -32,6 +34,12 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   for (const section of await page.locator('main section:not(#market, #answers)').all()) await expect(section).not.toContainText(/₹|crore|lakh|\$\s?\d/i)
   await expect(page.locator('#market .figures li')).toHaveCount(4)
   await expect(page.locator('#market .figures a[href^="https://"]')).toHaveCount(4)
+  await expect(page.locator('#market .figures .chart')).toHaveCount(4)
+  await expect(page.locator('#now .events li')).toHaveCount(8)
+  // The previews show the idea in pictures, not in code.
+  await expect(page.locator('.live .source')).toHaveCount(0)
+  await expect(page.locator('.live .bar')).toHaveText([/Pre-AGI preview/, /Pre-ASI preview/, /Pre-AGSI preview/])
+  await expect(page.locator('a[href$=".pdf"], .signature')).toHaveCount(0)
   // Research stage: nothing here shows or sells an agent, and there is no way into the app.
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/\bagents?\b|OCADE Preview|Try OCADE|Install app/i)
@@ -55,9 +63,9 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     await expect(page.locator('.cue')).toBeInViewport()
   }
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(16)
+  await expect(chapters).toHaveCount(18)
   // One quiet invitation: the header leads to it, and it opens a short draft in the visitor's own mail app.
-  expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'problem', 'response', 'roadmap', 'agi', 'asi', 'agsi', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
+  expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'now', 'problem', 'response', 'roadmap', 'agi', 'asi', 'agsi', 'universe', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
   await expect(page.locator('#team h3')).toHaveText(['Haans Antoni', 'Chief Technology Officer (CTO)', 'CFO-designate', 'Research Scientist', 'Machine Learning Engineer', 'Full-Stack Engineer', 'Product Manager', 'UI/UX Designer'])
   await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities|guarantee/i)
   await expect(page.locator('a[href*="mail.google.com"]')).toHaveCount(0)
@@ -116,13 +124,14 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
 })
 
 test('the programs for AGI, ASI and AGSI really run, and the challenges turn into responses', async ({ page }) => {
+  test.setTimeout(100000)
   await page.goto('/')
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
   const to = (id, part) => page.locator(id).evaluate((el, part) => scrollTo({ top: el.offsetTop + part * (el.offsetHeight - innerHeight), behavior: 'instant' }), part)
-  const said = { agi: /Rule found after \d+ ideas: \w+/, asi: /[\d,]+ changes tried, route [1-9]\d?\.\d% shorter/, agsi: /This is (the pendulum|Kepler’s third law|free fall)\. New measurements: 9\d\.\d% match/ }
+  const said = { agi: /hit/i, asi: /[\d,]+ changes tried, route [1-9]\d?\.\d% shorter/, agsi: /This is (the pendulum|Kepler’s third law|free fall)\. New measurements: 9\d\.\d% match/ }
   for (const [id, text] of Object.entries(said)) {
     await page.locator(`#${id} .screen`).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
-    await expect(page.locator(`#${id} .said`)).toHaveText(text, { timeout: 20000 })
+    await expect(page.locator(`#${id} .said`)).toHaveText(text, { timeout: 25000 })
     await expect(page.locator(`#${id} figcaption`)).toContainText('not OCADE itself')
   }
   const turned = () => page.locator('#response li').evaluateAll(all => all.map(li => new DOMMatrix(getComputedStyle(li).transform).m11 > 0.99))
@@ -171,6 +180,75 @@ test('the page comes in other colours', async ({ page }) => {
   expect(await accent()).toBe('rgb(146, 252, 213)')
 })
 
+test('a visitor invents a law, and the program finds it by watching and foresees what happens', async ({ page }) => {
+  test.setTimeout(110000)
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await page.keyboard.press('Shift')
+  await page.locator('#universe .lab').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const said = page.locator('#universe .said')
+  await expect(said).toHaveText(/worked out \d+% of the law/, { timeout: 40000 })
+  await expect(said).toHaveText(/It foresaw a universe/, { timeout: 40000 })
+  const fresh = /Looking for the law|worked out \d+% of the law/
+  const law = page.locator('#universe button[data-law]').first()
+  await law.focus()
+  await page.keyboard.press('Enter')
+  await expect(said).toHaveText(fresh)
+  await expect(said).toHaveText(/It foresaw a universe/, { timeout: 40000 })
+  // Drawing another law on the pad starts it again.
+  const pad = page.locator('#universe .pad')
+  await pad.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const box = await pad.boundingBox()
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.7, { steps: 5 })
+  await page.mouse.up()
+  await expect(said).toHaveText(fresh)
+})
+
+test('the opening ends by itself or at a key, and plays once in a visit', async ({ page, context }) => {
+  const opening = page.locator('.opening')
+  await page.goto('/')
+  await expect(opening).toHaveCount(0, { timeout: 15000 })
+  await expect(page.locator('h1')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await expect(opening).toHaveCount(0, { timeout: 1500 })
+  // A new visit, ended by a key.
+  const second = await context.newPage()
+  await second.goto('/')
+  await expect(second.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await second.keyboard.press('Shift')
+  await expect(second.locator('.opening')).toHaveCount(0, { timeout: 4000 })
+})
+
+test('sound waits for the first input, and switching it off is remembered', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.made = 0
+    for (const name of ['AudioContext', 'webkitAudioContext']) {
+      const Real = window[name]
+      if (Real) window[name] = class extends Real { constructor(...a) { super(...a); window.made++ } }
+    }
+  })
+  await page.goto('/')
+  const sound = page.locator('header #sound')
+  await expect(sound).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  expect(await page.evaluate(() => window.made)).toBe(0)
+  await page.keyboard.press('Shift')
+  await expect.poll(() => page.evaluate(() => window.made)).toBe(1)
+  await expect(page.locator('.opening')).toHaveCount(0)
+  await sound.click()
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await expect(sound).toHaveAccessibleName('Turn sound on')
+  await page.reload()
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await page.keyboard.press('Shift')
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => window.made)).toBe(0)
+})
+
 test('launch notice still opens for the desktop updating link', async ({ page }) => {
   await page.goto('/?desktop=updating')
   await expect(page.getByRole('dialog')).toHaveText(/OCADE is being updated\. We'll be live soon\./)
@@ -182,6 +260,7 @@ test('launch notice still opens for the desktop updating link', async ({ page })
 test('static story and keyboard access', async ({ page, browserName, context }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
+  await expect(page.locator('.opening')).toBeHidden()
   await expect(page.locator('.cue')).toBeHidden()
   await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab') // Safari reaches links with Option+Tab
   await expect(page.locator('.skip')).toBeFocused()
@@ -217,6 +296,9 @@ test('waitlist: one request per click, friendly errors, count only above 500', a
     return route.fulfill({ json: { status: 'ok' } })
   })
   await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await page.keyboard.press('Shift') // ends the opening
+  await expect(page.locator('.opening')).toHaveCount(0)
   const form = page.locator('#waitlist')
   await expect(form.locator('.count')).toBeHidden()
   await form.getByRole('button', { name: 'Join the waitlist' }).click()

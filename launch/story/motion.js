@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { mountLive } from './live.js'
+import { mountUniverse } from './universe.js'
 import { createTour } from './tour.js'
 
 function split(heading, letters) {
@@ -64,6 +65,7 @@ function touchWorld(world) {
 
 export function start(sections) {
   gsap.registerPlugin(ScrollTrigger)
+  document.body.classList.add('alive')
   // Native scrolling: the browser's own momentum (as on macOS and iOS) is smoother and lighter than an
   // eased scroll emulation, which lags behind the wheel and makes the page feel heavy.
   const scroller = {
@@ -133,9 +135,8 @@ export function start(sections) {
   gsap.ticker.add(time => {
     if (heroVisible) orbit(time)
   })
-  gsap.from(art, { y: '26vh', scale: 0.94, duration: 1.15, ease: 'power3.out' })
-  // Extra scroll each pinned chapter holds; kept short so the page never feels like it drags.
-  const lengths = { origin: 0.35, signal: 0.6, market: 0.3, problem: 0.25, response: 0.6, roadmap: 0.35, agi: 0.45, asi: 0.45, agsi: 0.45, research: 0.6, milestones: 0.4, safety: 0.3, studio: 0.4 }
+  // Extra scroll where a chapter stands still because something in it moves instead. Everywhere else the page always moves with the hand.
+  const lengths = { origin: 0.85, signal: 0.4, problem: 0.1, response: 0.5, research: 0.5, studio: 0.2 }
   // Where both card chapters fit the screen, the second lies exactly on the first and its cards turn in place.
   const [problem, response] = ['problem', 'response'].map(id => sections.find(s => s.id === id))
   let joined = false
@@ -202,41 +203,50 @@ export function start(sections) {
           scrollTrigger: { trigger: item, start: 'top 100%', end: 'top 74%', scrub: 0.15 }
         })
       })
-    // Each chapter tips back into the distance as the next one arrives.
+    // The visitor flies on: each chapter comes closer and passes as the next one arrives out of the distance.
     // The studio is a full-bleed photograph pinned to its frame, so it stays put.
     if (section !== hero && section !== sections.at(-1) && section.id !== 'studio' && section.id !== 'answers' && section !== problem)
       gsap.to(q('.inner'), {
-        rotationX: 12,
-        z: -240,
-        yPercent: -5,
-        opacity: 0.12,
-        transformPerspective: 1300,
-        transformOrigin: '50% 0%',
+        scale: 1.16,
+        opacity: 0,
+        transformOrigin: '50% 70%',
         ease: 'power1.in',
-        scrollTrigger: { trigger: section, start: 'bottom 78%', end: 'bottom 12%', scrub: 0.15 }
+        scrollTrigger: { trigger: section, start: 'bottom 62%', end: 'bottom 8%', scrub: 0.15 }
       })
     switch (section.id) {
       case 'origin': {
         const marks = q('.glyphs')
-        // Fly past the planet: the artwork grows and slides aside while the headline falls behind it.
-        const flight = { trigger: section, start: 'top top', end: 'bottom 20%', scrub: 0.15 }
-        gsap.to(art, { scale: 1.42, xPercent: 7, rotation: 5, ease: 'power1.in', scrollTrigger: flight })
-        gsap.fromTo(q('.intro'), { z: 0, rotationX: 0, opacity: 1 }, { z: -260, rotationX: 14, opacity: 0, transformPerspective: 1100, ease: 'power1.in', scrollTrigger: { ...flight, start: 'top -18%', end: 'bottom 48%' } })
+        // Fly into the planet: it comes to the middle and grows until it fills the view, opens, and the word behind it begins.
+        // All of it happens while the first screen stands still, so nothing has to run against the scroll. Where the screen is too
+        // small for that (phones), the planet only swells and opens on its way out of view.
+        const still = () => section.classList.contains('pinned')
+        const when = (pinned, free) => () => (still() ? pinned : free)
+        const flight = { trigger: section, start: 'top top', end: when('bottom 94%', 'bottom 45%'), scrub: 0.15, invalidateOnRefresh: true }
+        gsap.set(art, { transformOrigin: '64.6% 34.4%' })
+        gsap.to(art, {
+          scale: when(3.4, 1.35),
+          x: () => !still() ? 0 : innerWidth / 2 - (art.offsetLeft + art.offsetWidth * 0.646),
+          y: () => !still() ? 0 : innerHeight / 2 - (art.offsetTop + art.offsetHeight * 0.344),
+          rotation: when(5, 0),
+          ease: 'power1.in',
+          scrollTrigger: flight
+        })
+        gsap.fromTo(q('.intro'), { scale: 1, opacity: 1 }, { scale: 0.84, opacity: 0, ease: 'power1.in', immediateRender: false, scrollTrigger: { ...flight, start: when('top -4%', 'top -30%'), end: when('top -46%', 'top -80%') } })
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
-          end: 'bottom 85%',
+          end: when('bottom 98%', 'top -42%'),
           onUpdate: t => {
             const p = t.progress
             art.dataset.dissolve = p
-            gsap.set(marks, { opacity: 1 - p })
+            gsap.set(marks, { opacity: Math.max(0, 1 - p * 2) })
           }
         })
-        // The hand sinks into the dark after its planet has gone, before the next chapter fills the screen.
+        // The hand is gone by the time the planet has opened.
         ScrollTrigger.create({
           trigger: section,
-          start: 'bottom 96%',
-          end: 'bottom 45%',
+          start: when('bottom 130%', 'top -22%'),
+          end: when('bottom 97%', 'top -46%'),
           onUpdate: t => (art.style.opacity = art.dataset.fade = 1 - t.progress)
         })
         break
@@ -273,8 +283,8 @@ export function start(sections) {
             ease: 'power2.inOut',
             scrollTrigger: {
               trigger: li,
-              start: () => (joined ? top() + innerHeight * (0.05 + i * 0.045) : 'top 84%'),
-              end: () => (joined ? top() + innerHeight * (0.3 + i * 0.045) : 'top 52%'),
+              start: () => (joined ? top() + innerHeight * (0.04 + i * 0.034) : 'top 84%'),
+              end: () => (joined ? top() + innerHeight * (0.22 + i * 0.034) : 'top 52%'),
               scrub: 0.15
             }
           })
@@ -326,12 +336,19 @@ export function start(sections) {
         )
         break
       case 'market':
+        q('.figures li').forEach(li => ScrollTrigger.create({ trigger: li, start: 'top 80%', once: true, onEnter: () => li.classList.add('grown') }))
         line('.figures li', { y: 46, rotationX: -28, transformPerspective: 900, duration: 0.7, stagger: 0.09 })
         q('.value').forEach(node => {
           const goal = Number(node.textContent.replace(',', '')), digits = (node.textContent.split('.')[1] ?? '').length, count = { v: 0 }
           ScrollTrigger.create({ trigger: node, start: 'top 92%', once: true, onEnter: () =>
             gsap.to(count, { v: goal, duration: 1.1, ease: 'expo.out', onUpdate: () => (node.textContent = count.v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })) }) })
         })
+        break
+      case 'now':
+        ScrollTrigger.create({ trigger: q('.story')[0], start: 'top 82%', once: true, onEnter: () => q('.story')[0].classList.add('grown') })
+        break
+      case 'universe':
+        line('.desk > *:not(h2, .fine, .score)', { y: 22 })
         break
       case 'agi':
       case 'asi':
@@ -386,6 +403,7 @@ export function start(sections) {
   }
   step()
   mountLive(gsap.ticker)
+  mountUniverse(gsap.ticker)
   const tour = createTour(sections, gsap.ticker)
   scroller.stop = (halt => () => {
     tour.stop()

@@ -45,7 +45,7 @@ const LINES = SOURCE.split('\n').map(text => {
   for (const m of text.matchAll(/\b(?:type|struct|fn|let|mut|for|in|if|return|as)\b|\d+(?:\.\d+)?/g)) pink.fill(1, m.index, m.index + m[0].length)
   return [text, pink]
 })
-const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'VISION', market: 'MARKET', agi: 'AGI', asi: 'ASI', agsi: 'AGSI', answers: 'ASK', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA' }
+const WORDS = { signal: 'OCADE', problem: 'WORK', response: 'INVENT', research: 'LEARN', roadmap: 'VISION', market: 'MARKET', now: 'NOW', universe: 'CREATE', agi: 'AGI', asi: 'ASI', agsi: 'AGSI', answers: 'ASK', milestones: 'NEXT', safety: 'SAFE', team: 'TEAM', studio: 'INDIA' }
 // 5 × 7 letters, one number per row.
 const FONT = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
@@ -129,6 +129,9 @@ export function createSignal({ mobile, uniforms }) {
 vec4 at(vec2 cell){return texture2D(map,(cell+.5)/grid);}
 void main(){
  vec2 g=vec2(v.x,1.-v.y)*grid;vec2 cell=floor(g);vec4 d=at(cell);
+ // Most of the screen is empty: nothing written here, and no letter near enough to show its side.
+ bool inside=cell.x>=box.x&&cell.y>=box.y&&cell.x<=box.z&&cell.y<=box.w;
+ if(d.g<.004&&!inside)discard;
  float i=floor(d.r*255.+.5);
  float ink=texture2D(glyphs,(vec2(mod(i,16.),floor(i/16.))+clamp(g-cell,.03,.97))/vec2(16.,8.)).r*d.g;
  vec3 paper=mix(mix(tint,vec3(1.),.35),vec3(1.,.93,.84),warm);
@@ -138,7 +141,7 @@ void main(){
  vec3 c=face*ink*(1.+sweep*.55*step(.5,d.a));
  // Solid blocks have sides: the way back through the word, seen at the angle the plane is turned to.
  // Only cells near a letter can see one behind them; the rest of the screen skips the search.
- if(d.a<.5&&cell.x>=box.x&&cell.y>=box.y&&cell.x<=box.z&&cell.y<=box.w){
+ if(d.a<.5&&inside){
   for(int k=1;k<=DEPTH;k++){
    float f=float(k)/float(DEPTH);
    vec4 b=at(floor(g-lean*f));
@@ -327,5 +330,13 @@ void main(){
     }
     map.needsUpdate = true
   }
-  return { scene, measure, update, on: () => own.power.value > 0 }
+  // The finished scene at full strength, only to be timed; afterwards it starts from nothing again.
+  function heavy(time, at) {
+    shown = 1
+    drawn = -1
+    update(time, { ...at, from: 'signal', to: 'market', eased: 0, gap: 0 })
+    shown = 0
+    drawn = -1
+  }
+  return { scene, measure, update, heavy, on: () => own.power.value > 0 }
 }
