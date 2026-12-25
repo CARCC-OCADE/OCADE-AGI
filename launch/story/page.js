@@ -33,50 +33,6 @@ $('#copy').onclick = async () => {
   clearTimeout(toast)
   toast = setTimeout(() => (out.textContent = ''), 3200)
 }
-// Waitlist: one request at a time (double clicks are ignored), a hidden field and the time on the page
-// screen out bots, and the server ignores repeats. The count appears only once it is above 500.
-const form = $('#waitlist')
-const opened = performance.now()
-const status = form.querySelector('.status')
-const say = (text, error = false) => {
-  status.textContent = text
-  status.classList.toggle('error', error)
-}
-form.onsubmit = async event => {
-  event.preventDefault()
-  const button = form.querySelector('button')
-  if (button.disabled) return
-  const email = form.email.value.trim()
-  if (!form.email.checkValidity() || !email) return say('Enter a valid email address.', true)
-  button.disabled = true
-  say('Joining…')
-  try {
-    const params = new URLSearchParams(location.search)
-    const r = await fetch('/api/waitlist', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, website: form.website.value, elapsed: Math.round(performance.now() - opened), source: params.get('utm_source') || document.referrer.replace(/^https?:\/\/([^/]+).*/, '$1') || '' })
-    })
-    if (r.ok) {
-      form.email.value = ''
-      say("You're on the list. We'll email you when there's news.")
-    } else say(r.status === 429 ? 'Too many sign-ups from this network. Try again later.' : r.status === 400 ? 'Enter a valid email address.' : 'The waitlist is not available right now. Try again soon.', true)
-  } catch {
-    say('Could not reach OCADE. Check your connection and try again.', true)
-  } finally {
-    button.disabled = false
-  }
-}
-fetch('/api/waitlist')
-  .then(r => (r.ok ? r.json() : null))
-  .then(data => {
-    if (Number.isInteger(data?.count) && data.count > 500) {
-      const count = form.querySelector('.count')
-      count.textContent = `${data.count.toLocaleString('en-IN')} people are on the waitlist.`
-      count.hidden = false
-    }
-  })
-  .catch(() => {})
 const code = `async function discover(goal) {
   const context = await understand(goal)
   for (const idea of explore(context)) {

@@ -1,4 +1,4 @@
-import { COLOUR, INVEST_EMAIL, INVEST_MAILTO } from '../config.mjs'
+import { COLOUR, INVEST_EMAIL, INVEST_GMAIL } from '../config.mjs'
 import { HUES } from './colour.mjs'
 import { mark, siteFooter } from './footer.mjs'
 const challenges = [
@@ -114,6 +114,7 @@ const answers = [
   ['How can this become a business?', 'Each step is meant to be useful by itself. The first users are developers, on real debugging and maintenance work. Discovery and industry come after.'],
   ['What could go wrong?', 'This is long research. It can take more time than planned, cost more, or fail. So the steps are small, tested, and stop if safety tests fail.']
 ]
+const write = `href="${INVEST_GMAIL.replaceAll('&', '&amp;')}" target="_blank" rel="noopener"`
 const num = i => String(i + 1).padStart(2, '0')
 function cards(side) {
   return (
@@ -144,14 +145,7 @@ const scenes = [
       <p class="label">AGI research <span>·</span> Bengaluru, India</p>
       <h1>We are not creating an invention. <em data-text="We are creating an inventor.">We are creating an inventor.</em></h1>
       <p class="sub">Welcome. We are researching machines that can learn, test their own ideas and help people discover what nobody knows yet.</p>
-      <p class="hero-link"><a class="pill bright" href="#invest">Write to the founder</a></p>
-      <form class="waitlist" id="waitlist" novalidate>
-        <label for="waitlist-email">Join the waitlist for research updates.</label>
-        <div class="row"><input id="waitlist-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
-        <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="pill" type="submit">Join the waitlist</button></div>
-        <p class="status" role="status" aria-live="polite"></p><p class="count" hidden></p>
-      </form>
+      <p class="hero-link"><a class="pill bright" ${write}>Write to the founder</a></p>
     </div>
 `
   ],
@@ -255,7 +249,7 @@ const scenes = [
     'Write to us',
     `<div class="end"><div class="orb home" aria-hidden="true"></div><h2>Build what comes next, with us.</h2>
     <p>If you want this research to exist, write to Haans. A few lines are enough.</p>
-    <div class="actions"><a class="pill bright" id="email" href="${INVEST_MAILTO.replaceAll('&', '&amp;')}">Write to the founder</a></div>
+    <div class="actions"><a class="pill bright" id="email" ${write}>Write to the founder</a></div>
     <p class="alt"><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
     <output role="status" aria-live="polite"></output>
     <p class="fine">Built in India. Built for the world. This page is information, not an <a href="/disclaimer">offer of securities</a>.</p>${siteFooter()}</div>`

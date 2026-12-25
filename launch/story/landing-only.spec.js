@@ -7,11 +7,11 @@ test('the landing page offers no way into the app, and the mail goes to the foun
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
   const links = await page.locator('a').evaluateAll(list => list.map(a => a.getAttribute('href')))
-  expect(links.filter(h => !/^(#|\/#|\/$|mailto:|https:\/\/(www\.gartner\.com|www\.wipo\.int|pib\.gov\.in)\/|\/(terms|privacy|cookies|acceptable-use|disclaimer|what-leaves)$)/.test(h))).toEqual([])
+  expect(links.filter(h => !/^(#|\/#|\/$|mailto:|https:\/\/(mail\.google\.com|www\.gartner\.com|www\.wipo\.int|pib\.gov\.in)\/|\/(terms|privacy|cookies|acceptable-use|disclaimer|what-leaves)$)/.test(h))).toEqual([])
   await expect(page.locator('#install')).toHaveCount(0)
   await expect(page.getByText(/Try OCADE|Install app/)).toHaveCount(0)
   await expect(page.locator('link[rel=manifest]')).toHaveCount(0)
-  expect(await page.locator('#email').getAttribute('href')).toMatch(/^mailto:haans@ocade\.in\?subject=/)
+  expect(await page.locator('#email').getAttribute('href')).toMatch(/^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=haans%40ocade\.in&su=/)
   await expect(page.locator('#address')).toHaveText('haans@ocade.in')
 })
 test('every other address leads to the landing page', async ({ request }) => {

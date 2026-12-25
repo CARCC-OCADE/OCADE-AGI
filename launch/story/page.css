@@ -1060,57 +1060,6 @@ html {
   background: radial-gradient(circle at 30% 25%, #2b4a40, #0f1715);
   border: 1px solid var(--line);
 }
-/* Waitlist under the hero. */
-.waitlist {
-  margin-top: clamp(16px, 2.4vh, 28px);
-  max-width: 34rem;
-}
-.waitlist label {
-  display: block;
-  font-size: 0.95em;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-.waitlist .row {
-  display: flex;
-  gap: 8px;
-}
-.waitlist input[type='email'] {
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: #0b1210cc;
-  color: var(--ink);
-  font: inherit;
-}
-.waitlist input[type='email']:focus-visible {
-  outline: 2px solid #bdfde6;
-  outline-offset: 2px;
-}
-.waitlist .trap {
-  position: absolute;
-  left: -9999px;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.waitlist button[disabled] {
-  opacity: 0.6;
-  cursor: progress;
-}
-.waitlist .status,
-.waitlist .count {
-  margin-top: 8px;
-  font-size: 0.9em;
-  min-height: 1.4em;
-  color: #bdfde6;
-}
-.waitlist .status.error {
-  color: #ffb4a8;
-}
 .alt {
   margin-top: 1.4em;
   display: flex;
@@ -1238,9 +1187,6 @@ html {
     margin-bottom: 8px;
   }
   .person {
-    flex-direction: column;
-  }
-  .waitlist .row {
     flex-direction: column;
   }
   .glass {
@@ -1464,7 +1410,7 @@ body:has(dialog[open]) .tour {
 .world .signal {
   visibility: hidden;
 }
-/* On phones and low screens the waitlist form reaches the bottom edge, where the scroll hint would cover its button. */
+/* On phones and low screens the first screen is full to the bottom edge, where the scroll hint would cover its words. */
 @media (max-width: 800px), (max-height: 719px) {
   .cue {
     display: none;

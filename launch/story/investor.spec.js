@@ -23,10 +23,9 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
   await page.keyboard.press('Shift') // ends the opening
   await expect(page.locator('.opening')).toHaveCount(0)
-  // The only form is the waitlist under the hero.
-  await expect(page.locator('form')).toHaveCount(1)
-  await expect(page.locator('#origin form#waitlist')).toBeVisible()
-  await expect(page.locator('#waitlist .count')).toBeHidden()
+  // Nothing to sign up for: the page asks for a mail and nothing else.
+  await expect(page.locator('form, input')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(/wait ?list/i)
   await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
   await expect(page.locator('.art')).not.toContainText('HAANS')
   await expect(page.locator('.meter')).toHaveCount(0)
@@ -49,10 +48,10 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('footer a[href="mailto:haans@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
     await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
-  // The scroll hint is for large screens; on phones the form fills the first screen and nothing may cover it.
+  // The scroll hint is for large screens; on phones nothing may cover the button.
   if (info.project.name.endsWith('mobile')) {
     await expect(page.locator('.cue')).toBeHidden()
-    const join = page.getByRole('button', { name: 'Join the waitlist' })
+    const join = page.locator('#origin').getByRole('link', { name: 'Write to the founder' })
     await join.scrollIntoViewIfNeeded()
     expect(await join.evaluate(b => {
       const r = b.getBoundingClientRect()
@@ -68,13 +67,20 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   expect(await chapters.evaluateAll(all => all.map(s => s.id))).toEqual(['origin', 'signal', 'market', 'now', 'problem', 'response', 'roadmap', 'agi', 'asi', 'agsi', 'universe', 'research', 'milestones', 'safety', 'team', 'studio', 'answers', 'invest'])
   await expect(page.locator('#team h3')).toHaveText(['Haans Antoni', 'Chief Technology Officer (CTO)', 'CFO-designate', 'Research Scientist', 'Machine Learning Engineer', 'Full-Stack Engineer', 'Product Manager', 'UI/UX Designer'])
   await expect(page.locator('body')).not.toContainText(/pre-seed|deck|raising|round funds|capital priorities|guarantee/i)
-  await expect(page.locator('a[href*="mail.google.com"]')).toHaveCount(0)
   await expect(page.locator('header').getByRole('link', { name: 'Invest' })).toHaveAttribute('href', '#invest')
-  await expect(page.locator('#invest a[href^="mailto:"]')).toHaveCount(2)
-  const mail = new URL(await page.locator('#invest').getByRole('link', { name: 'Write to the founder' }).getAttribute('href'))
-  expect(mail.protocol + mail.pathname).toBe('mailto:haans@ocade.in')
-  expect(mail.searchParams.get('subject')).toBe('Investing in OCADE')
-  expect(mail.searchParams.get('body')).toMatch(/^Hello Haans,\r\n\r\nI read about OCADE/)
+  await expect(page.locator('#invest a[href^="mailto:"]')).toHaveCount(1)
+  // Both buttons open Gmail in a new tab, addressed to the founder, with a subject and a short draft.
+  const write = page.getByRole('link', { name: 'Write to the founder' })
+  await expect(write).toHaveCount(2)
+  for (const button of await write.all()) {
+    await expect(button).toHaveAttribute('target', '_blank')
+    const mail = new URL(await button.getAttribute('href'))
+    expect(mail.origin + mail.pathname).toBe('https://mail.google.com/mail/')
+    expect(mail.searchParams.get('view')).toBe('cm')
+    expect(mail.searchParams.get('to')).toBe('haans@ocade.in')
+    expect(mail.searchParams.get('su')).toBe('Investing in OCADE')
+    expect(mail.searchParams.get('body')).toMatch(/^Hello Haans,\r\n\r\nI read about OCADE/)
+  }
   await expect(page.locator('#address')).toHaveText('haans@ocade.in')
   await expect(page.locator('#safety h3')).toHaveText(['Protect', 'Test', 'Release'])
   const og = await page.request.get('/investor-assets/preview.jpg')
@@ -282,46 +288,6 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   }
 })
 
-test('waitlist: one request per click, friendly errors, count only above 500', async ({ page }) => {
-  let posts = 0
-  let count = 120
-  await page.route('**/api/waitlist', async route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { count } })
-    posts++
-    const body = route.request().postDataJSON()
-    expect(body.website).toBe('')
-    expect(body.elapsed).toBeGreaterThan(0)
-    await new Promise(r => setTimeout(r, 300))
-    if (body.email === 'busy@example.com') return route.fulfill({ status: 429, json: { error: 'limited' } })
-    return route.fulfill({ json: { status: 'ok' } })
-  })
-  await page.goto('/')
-  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
-  await page.keyboard.press('Shift') // ends the opening
-  await expect(page.locator('.opening')).toHaveCount(0)
-  const form = page.locator('#waitlist')
-  await expect(form.locator('.count')).toBeHidden()
-  await form.getByRole('button', { name: 'Join the waitlist' }).click()
-  await expect(form.locator('.status')).toHaveText('Enter a valid email address.')
-  expect(posts).toBe(0)
-  await form.getByLabel('Join the waitlist').fill('investor@example.com')
-  await page.waitForTimeout(1600)
-  const button = form.getByRole('button', { name: 'Join the waitlist' })
-  // A double click sends one request: the button is disabled while the first is in flight.
-  await button.dblclick()
-  await expect(form.locator('.status')).toHaveText("You're on the list. We'll email you when there's news.")
-  expect(posts).toBe(1)
-  await expect(form.getByLabel('Join the waitlist')).toHaveValue('')
-  await form.getByLabel('Join the waitlist').fill('busy@example.com')
-  await button.click()
-  await expect(form.locator('.status')).toHaveText('Too many sign-ups from this network. Try again later.')
-  // The browser logs the refused request itself; that is the expected answer here.
-  page.errorsSeen.splice(0, Infinity, ...page.errorsSeen.filter(text => !/\b429\b/.test(text)))
-  count = 1234
-  await page.reload()
-  await expect(page.locator('#waitlist .count')).toHaveText('1,234 people are on the waitlist.')
-})
-
 test('auto-scroll plays the page, and any input hands it back', async ({ page }, info) => {
   await page.goto('/')
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
@@ -364,14 +330,18 @@ test('the 3D world draws behind the chapters and follows the roadmap planets', a
 test('the OCADE scene is drawn in characters by the 3D world, and in plain text without it', async ({ page, browserName }, info) => {
   test.skip(browserName !== 'chromium' || info.project.name.endsWith('mobile'), 'needs the software WebGL2 of headless Chromium')
   await page.goto('/')
-  await page.evaluate(() => {
+  const centre = () => page.evaluate(() => {
     const s = document.querySelector('#signal')
     scrollTo({ top: s.offsetTop + (s.offsetHeight - innerHeight) / 2, behavior: 'instant' })
   })
+  await centre()
   await expect(page.locator('.signal')).toBeVisible()
   await page.mouse.move(700, 300)
   await expect(page.locator('body')).toHaveClass(/world/, { timeout: 60000 })
   await expect(page.locator('.signal')).toBeHidden()
+  // The chapters have their final heights only now, so the first scroll may have landed beside the word.
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  await centre()
   await page.waitForTimeout(6000)
   // The word is the brightest thing on the dark page, in its middle.
   const { default: sharp } = await import('sharp')

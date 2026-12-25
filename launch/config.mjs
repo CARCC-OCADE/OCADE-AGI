@@ -6,10 +6,10 @@ export const PRIVACY_EMAIL = 'privacy@ocade.in'
 export const HELLO_EMAIL = 'haans@ocade.in'
 export const COMPANY = 'CARCC Private Limited'
 export const COMPANY_ADDRESS = 'Bengaluru, Karnataka, India'
-export const LEGAL_UPDATED = '23 December 2026'
+export const LEGAL_UPDATED = '25 December 2026'
 
-// "Email us" opens the visitor's own mail app with a short draft.
-export const INVEST_MAILTO = `mailto:${INVEST_EMAIL}?subject=${encodeURIComponent('Investing in OCADE')}&body=${encodeURIComponent(
+// "Write to the founder" opens Gmail with the address, the subject and a short draft filled in.
+export const INVEST_GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(INVEST_EMAIL)}&su=${encodeURIComponent('Investing in OCADE')}&body=${encodeURIComponent(
   ['Hello Haans,', '', 'I read about OCADE and would like to talk.', '', 'Name:', 'Firm or city:', 'What I would like to know:', ''].join('\r\n'))}`
 
 /** Built with LANDING_ONLY=1, the site shows only the landing page: no way into the app, and every other address leads to it. */

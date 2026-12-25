@@ -330,7 +330,7 @@ ${turns}<footer>Made with OCADE. <a href="/app">Start your own chat</a></footer>
     'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
 }
 // While only the landing page is open (config.mjs), these addresses answer; everything else leads to it.
-const OPEN = new Set(['/', '/api/waitlist', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml',
+const OPEN = new Set(['/', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml',
   '/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/.well-known/security.txt'])
 // A browser that has used the app keeps a copy of it. Its next look for an update takes that copy away and shows the landing
 // page. What the person made, and the downloaded offline model, stay in the browser.
@@ -363,7 +363,6 @@ async function routeSite(request, env, url, ctx) {
     if (!back.get('state')) back.set('state', '-')
     return new Response(null, { status: 302, headers: { location: url.origin + '/app#/apps/connected?' + back, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
   }
-  if (path === '/api/waitlist') return waitlist(request, env, url, SUPABASE)
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
   // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
   if (path === '/auth/callback' && /(?:^|;\s*)ocade_next=app(?:;|$)/.test(request.headers.get('cookie') || ''))
