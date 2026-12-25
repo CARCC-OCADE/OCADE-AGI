@@ -142,6 +142,23 @@ test('the questions of an investor open one at a time, also by keyboard', async 
   await expect(open.locator('summary')).toHaveText('What could go wrong?')
 })
 
+test('nothing covers the last cards of the team', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const card = page.locator('#team .person').last()
+  await card.evaluate(el => scrollBy({ top: el.getBoundingClientRect().bottom - innerHeight + 90, behavior: 'instant' }))
+  await page.waitForTimeout(1200)
+  expect(await card.locator('p').evaluate(p => {
+    const r = p.getBoundingClientRect()
+    const order = el => [...document.elementsFromPoint(r.left + 20, r.top + r.height / 2)].indexOf(el)
+    const room = document.querySelector('.room'), pointer = room.style.pointerEvents
+    room.style.pointerEvents = 'auto' // so that it is found if it lies there
+    const on = order(p), over = order(room)
+    room.style.pointerEvents = pointer
+    return on >= 0 && (over < 0 || over > on)
+  })).toBe(true)
+})
+
 test('the page comes in other colours', async ({ page }) => {
   const accent = () => page.locator('#market .value').first().evaluate(el => getComputedStyle(el).color)
   await page.goto('/')

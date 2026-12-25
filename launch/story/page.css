@@ -1795,6 +1795,11 @@ section.awake {
 .live figcaption span {
   color: #a9c2bb;
 }
+/* The studio picture reaches up behind the end of the team, never over it. */
+#team {
+  position: relative;
+  z-index: 1;
+}
 /* Eight equal cards, the founder first. */
 #team .people {
   max-width: none;
@@ -2013,14 +2018,10 @@ section.awake {
     background: radial-gradient(38% 66% at 64% 50%, #080e0cd9 55%, transparent);
   }
 }
-/* Computers without a graphics chip (space.js picks the level): the studio ends in painted shade instead of a mask,
-   which would be worked out again for every frame. */
-[data-level='4'] :is(.room, .monitor) {
+/* Computers without a graphics chip (space.js picks the level): the small movements inside the studio picture stop, because
+   each of them would have the whole picture worked out again. */
+[data-level='4'] .monitor {
   mask-image: none;
-}
-[data-level='4'] .room:after {
-  background:
-    linear-gradient(#070b0a, #070b0a00 14% 86%, #070b0a), linear-gradient(90deg, #080b0acf, transparent 48%);
 }
 [data-level='4'] pre,
 [data-level='4'] .steam,
